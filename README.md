@@ -11,7 +11,8 @@ sees the same books, and your notes stay yours.
   draws the shelf and the books with three.js and reads PDFs with pdf.js.
 - **Styling:** Tailwind CSS, in `assets/css/app.css`.
 
-Books still live in one browser, in IndexedDB. The pictures, fonts and typefaces
+The server can keep books already, but the page doesn't use that yet: there,
+books still live in one browser, in IndexedDB. The pictures, fonts and typefaces
 that the engine loads are in `priv/static/`.
 
 ## Getting started
@@ -52,12 +53,29 @@ or in a file called `.env.dev`, which git ignores.
 | `GOOGLE_CLIENT_ID` | none     | The Google client. Without it, you sign in through a fake Google |
 | `GOOGLE_CLIENT_SECRET` | none | Its secret. Needed once you set the ID      |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:4000/auth/user/google/callback` | Where Google sends people back to. The default follows `PORT` |
+| `STORAGE_PATH`  | `priv/storage` | The folder for the books' files          |
+| `PLUG_TMPDIR`   | the system's | Where an upload is kept until it is checked |
 
-Production has no default for these, and does not start without the first seven:
-`DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `CLOAK_KEY`,
+Production has no default for these, and does not start without the first eight:
+`DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `CLOAK_KEY`, `STORAGE_PATH`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`,
 `AUTH_USERNAME` and `AUTH_PASSWORD`. `/sysadmin` answers 404 until the last two
 are set.
+
+### The files of books
+
+`STORAGE_PATH` holds each book's PDF, cover, source text and line map, under
+random names. In production it has to outlive a deploy. Back it up together with
+the database: either is useless without the other. Deleting a book keeps its
+files.
+
+An upload can take up to 276 MB in `PLUG_TMPDIR`, or in the system's temporary
+folder without it. If that folder is kept in memory, as `/tmp` is on some
+systems, set `PLUG_TMPDIR` to one on disk. A proxy in front of Folio has to let
+through uploads of that size.
+
+`mix setup` puts two short books on the shelf. To add them again, run
+`mix ecto.seed`.
 
 ### Sign in with Google
 

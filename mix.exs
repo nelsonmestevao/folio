@@ -104,9 +104,10 @@ defmodule Folio.MixProject do
       # A module goes in the first group it matches
       groups_for_modules: [
         Accounts: ~r/^Folio\.Accounts/,
+        Library: ~r"^Folio\.(Library|Storage)",
         Web: ~r/^FolioWeb/
       ],
-      nest_modules_by_prefix: [Folio.Accounts]
+      nest_modules_by_prefix: [Folio.Accounts, Folio.Library, Folio.Storage]
     ]
   end
 
@@ -130,6 +131,9 @@ defmodule Folio.MixProject do
 
       # database
       {:ash_postgres, "~> 2.0"},
+      # Not on Hex yet, so pinned to one commit. Read the changes before moving it.
+      {:ash_storage,
+       github: "ash-project/ash_storage", ref: "86887abaa1a1d86b14d67ad5cfde1e2f13ce5dd5"},
       {:ecto_sql, "~> 3.13"},
       {:phoenix_ecto, "~> 4.5"},
       {:postgrex, ">= 0.0.0"},

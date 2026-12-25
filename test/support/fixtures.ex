@@ -7,6 +7,69 @@ defmodule Folio.Fixtures do
   alias AshAuthentication.Strategy
   alias Folio.Accounts.User
 
+  @jpeg <<0xFF, 0xD8, 0xFF, 0xE0>> <> "a picture"
+
+  @doc "A book on the shelf, uploaded by `user`. `attrs` go to `book_meta/1`."
+  def book(user, attrs \\ %{}) do
+    {:ok, book} =
+      attrs
+      |> book_meta()
+      |> Map.merge(%{pdf: pdf(), cover: file(@jpeg)})
+      |> Folio.Library.upload_book(actor: user)
+
+    book
+  end
+
+  @doc """
+  A PDF like no other. The same file is on the shelf only once, so two tests that
+  add the same one at the same time wait for each other.
+  """
+  def pdf, do: file("%PDF-1.7 #{System.unique_integer([:positive])}")
+
+  @doc "What the browser finds out about a PDF."
+  def book_meta(attrs \\ %{}) do
+    Map.merge(
+      %{
+        title: "The Lamps",
+        author: "A. Keeper",
+        pages: 12,
+        aspect: 0.7,
+        page_w: 420.0,
+        page_h: 600,
+        file_name: "lamps.pdf",
+        outline: [%{title: "One", page: 1, depth: 0}, %{title: "Nowhere", page: nil, depth: 1}],
+        look: book_look(),
+        cover_v: 2,
+        cut: 3
+      },
+      Map.new(attrs)
+    )
+  end
+
+  @doc "How a book is bound, as `chooseLook` in the engine picks it."
+  def book_look(attrs \\ %{}) do
+    Map.merge(
+      %{
+        cloth: "#7c1d25",
+        ink: "#efebe2",
+        accent: "#d9ab5f",
+        spine_style: "serif",
+        type: 2,
+        motif: "rings",
+        cover_mode: "cloth",
+        material: "cloth"
+      },
+      Map.new(attrs)
+    )
+  end
+
+  @doc "A temporary file with `bytes` in it, as an upload gives us."
+  def file(bytes) do
+    path = Plug.Upload.random_file!("fixture")
+    File.write!(path, bytes)
+    %Plug.Upload{path: path, filename: "whatever.exe", content_type: "text/html"}
+  end
+
   @doc """
   A person who has signed in once. `attrs` change what Google says about them:
   `:sub`, `:email`, `:email_verified`, `:name` and `:picture`.

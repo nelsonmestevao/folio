@@ -85,7 +85,7 @@ config :spark,
 config :folio,
   ecto_repos: [Folio.Repo],
   generators: [timestamp_type: :utc_datetime],
-  ash_domains: [Folio.Accounts]
+  ash_domains: [Folio.Accounts, Folio.Library, Folio.Storage]
 
 # Configure the endpoint
 config :folio, FolioWeb.Endpoint,

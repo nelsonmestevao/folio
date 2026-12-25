@@ -4,6 +4,7 @@
 
 
 export type UUID = string;
+export type UtcDateTimeUsec = string;
 
 // User Schema
 export type UserResourceSchema = {
@@ -24,6 +25,257 @@ export type UserAttributesOnlySchema = {
   email: string;
   id: UUID;
   name: string | null;
+};
+
+
+// Book Schema
+export type BookResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "aspect" | "author" | "canEdit" | "coverV" | "cut" | "fileName" | "fingerprint" | "from" | "id" | "insertedAt" | "pageH" | "pageW" | "pages" | "rtl" | "size" | "title" | "uploaderId";
+  aspect: number;
+  author: string;
+  canEdit: boolean;
+  coverV: number | null;
+  cut: number | null;
+  fileName: string;
+  fingerprint: string;
+  from: number | null;
+  id: UUID;
+  insertedAt: UtcDateTimeUsec;
+  pageH: number | null;
+  pageW: number | null;
+  pages: number;
+  rtl: boolean;
+  size: number;
+  title: string;
+  uploaderId: UUID;
+  look: { __type: "Relationship"; __resource: BookLookResourceSchema; };
+  outline: { __type: "Relationship"; __array: true; __resource: BookOutlineEntryResourceSchema; };
+  text: { __type: "Relationship"; __resource: BookTextResourceSchema | null; };
+};
+
+
+
+export type BookAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "aspect" | "author" | "coverV" | "cut" | "fileName" | "fingerprint" | "from" | "id" | "insertedAt" | "pageH" | "pageW" | "pages" | "rtl" | "size" | "title" | "uploaderId";
+  aspect: number;
+  author: string;
+  coverV: number | null;
+  cut: number | null;
+  fileName: string;
+  fingerprint: string;
+  from: number | null;
+  id: UUID;
+  insertedAt: UtcDateTimeUsec;
+  pageH: number | null;
+  pageW: number | null;
+  pages: number;
+  rtl: boolean;
+  size: number;
+  title: string;
+  uploaderId: UUID;
+  look: { __type: "Relationship"; __resource: BookLookAttributesOnlySchema; };
+  outline: { __type: "Relationship"; __array: true; __resource: BookOutlineEntryAttributesOnlySchema; };
+  text: { __type: "Relationship"; __resource: BookTextAttributesOnlySchema | null; };
+};
+
+
+// BookLook Schema
+export type BookLookResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "accent" | "cloth" | "coverMode" | "ink" | "material" | "motif" | "spineStyle" | "type";
+  accent: string;
+  cloth: string;
+  coverMode: "cloth" | "image";
+  ink: string;
+  material: "cloth" | "leather" | null;
+  motif: "grid" | "orbit" | "rings" | "stack" | "waves" | null;
+  spineStyle: "mono" | "sans" | "serif" | null;
+  type: number | null;
+};
+
+
+
+export type BookLookAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "accent" | "cloth" | "coverMode" | "ink" | "material" | "motif" | "spineStyle" | "type";
+  accent: string;
+  cloth: string;
+  coverMode: "cloth" | "image";
+  ink: string;
+  material: "cloth" | "leather" | null;
+  motif: "grid" | "orbit" | "rings" | "stack" | "waves" | null;
+  spineStyle: "mono" | "sans" | "serif" | null;
+  type: number | null;
+};
+
+
+export type BookLookInputSchema = {
+  accent: string;
+  cloth: string;
+  coverMode: "cloth" | "image";
+  ink: string;
+  material?: "cloth" | "leather" | null | undefined;
+  motif?: "grid" | "orbit" | "rings" | "stack" | "waves" | null | undefined;
+  spineStyle?: "mono" | "sans" | "serif" | null | undefined;
+  type?: number | null | undefined;
+};
+
+
+// BookOutlineEntry Schema
+export type BookOutlineEntryResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "depth" | "page" | "title";
+  depth: number;
+  page: number | null;
+  title: string;
+};
+
+
+
+export type BookOutlineEntryAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "depth" | "page" | "title";
+  depth: number;
+  page: number | null;
+  title: string;
+};
+
+
+export type BookOutlineEntryInputSchema = {
+  depth?: number | undefined;
+  page?: number | null | undefined;
+  title: string;
+};
+
+
+// BookText Schema
+export type BookTextResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "author" | "best" | "front" | "kind" | "lang" | "notes" | "style" | "subtitle" | "suits" | "title" | "year";
+  author: string | null;
+  best: string | null;
+  front: number | null;
+  kind: string | null;
+  lang: string | null;
+  notes: number | null;
+  style: string;
+  subtitle: string | null;
+  suits: Array<string> | null;
+  title: string | null;
+  year: number | null;
+  choice: { __type: "Relationship"; __resource: BookTextChoiceResourceSchema | null; };
+  sheet: { __type: "Relationship"; __resource: BookTextSheetResourceSchema | null; };
+};
+
+
+
+export type BookTextAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "author" | "best" | "front" | "kind" | "lang" | "notes" | "style" | "subtitle" | "suits" | "title" | "year";
+  author: string | null;
+  best: string | null;
+  front: number | null;
+  kind: string | null;
+  lang: string | null;
+  notes: number | null;
+  style: string;
+  subtitle: string | null;
+  suits: Array<string> | null;
+  title: string | null;
+  year: number | null;
+  choice: { __type: "Relationship"; __resource: BookTextChoiceAttributesOnlySchema | null; };
+  sheet: { __type: "Relationship"; __resource: BookTextSheetAttributesOnlySchema | null; };
+};
+
+
+export type BookTextInputSchema = {
+  author?: string | null | undefined;
+  best?: string | null | undefined;
+  choice?: BookTextChoiceInputSchema | null | undefined;
+  front?: number | null | undefined;
+  kind?: string | null | undefined;
+  lang?: string | null | undefined;
+  notes?: number | null | undefined;
+  sheet?: BookTextSheetInputSchema | null | undefined;
+  style: string;
+  subtitle?: string | null | undefined;
+  suits?: Array<string> | null | undefined;
+  title?: string | null | undefined;
+  year?: number | null | undefined;
+};
+
+
+// BookTextChoice Schema
+export type BookTextChoiceResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "easy" | "endnotes" | "even" | "head" | "hyphens" | "lead" | "size" | "spaced" | "style" | "type" | "wide";
+  easy: boolean | null;
+  endnotes: boolean | null;
+  even: boolean | null;
+  head: boolean | null;
+  hyphens: boolean | null;
+  lead: number | null;
+  size: number | null;
+  spaced: boolean | null;
+  style: string | null;
+  type: string | null;
+  wide: number | null;
+};
+
+
+
+export type BookTextChoiceAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "easy" | "endnotes" | "even" | "head" | "hyphens" | "lead" | "size" | "spaced" | "style" | "type" | "wide";
+  easy: boolean | null;
+  endnotes: boolean | null;
+  even: boolean | null;
+  head: boolean | null;
+  hyphens: boolean | null;
+  lead: number | null;
+  size: number | null;
+  spaced: boolean | null;
+  style: string | null;
+  type: string | null;
+  wide: number | null;
+};
+
+
+export type BookTextChoiceInputSchema = {
+  easy?: boolean | null | undefined;
+  endnotes?: boolean | null | undefined;
+  even?: boolean | null | undefined;
+  head?: boolean | null | undefined;
+  hyphens?: boolean | null | undefined;
+  lead?: number | null | undefined;
+  size?: number | null | undefined;
+  spaced?: boolean | null | undefined;
+  style?: string | null | undefined;
+  type?: string | null | undefined;
+  wide?: number | null | undefined;
+};
+
+
+// BookTextSheet Schema
+export type BookTextSheetResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "type";
+  type: string;
+};
+
+
+
+export type BookTextSheetAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "type";
+  type: string;
+};
+
+
+export type BookTextSheetInputSchema = {
+  type: string;
 };
 
 
@@ -85,14 +337,672 @@ export type UserFilterInput = {
 
 
 };
+export type BookFilterInput = {
+  and?: Array<BookFilterInput>;
+  or?: Array<BookFilterInput>;
+  not?: Array<BookFilterInput>;
+
+  aspect?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  author?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  canEdit?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  coverV?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  cut?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  fileName?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  fingerprint?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  from?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  insertedAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  look?: {
+
+  };
+
+  outline?: {
+
+  };
+
+  pageH?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  pageW?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  pages?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  rtl?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  size?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  text?: {
+    isNil?: boolean;
+  };
+
+  title?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  uploaderId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+
+};
+export type BookLookFilterInput = {
+  and?: Array<BookLookFilterInput>;
+  or?: Array<BookLookFilterInput>;
+  not?: Array<BookLookFilterInput>;
+
+  accent?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  cloth?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  coverMode?: {
+    eq?: "cloth" | "image";
+    notEq?: "cloth" | "image";
+    in?: Array<"cloth" | "image">;
+    lessThan?: "cloth" | "image";
+    greaterThan?: "cloth" | "image";
+    lessThanOrEqual?: "cloth" | "image";
+    greaterThanOrEqual?: "cloth" | "image";
+  };
+
+  ink?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  material?: {
+    isNil?: boolean;
+    eq?: "cloth" | "leather";
+    notEq?: "cloth" | "leather";
+    in?: Array<"cloth" | "leather">;
+    lessThan?: "cloth" | "leather";
+    greaterThan?: "cloth" | "leather";
+    lessThanOrEqual?: "cloth" | "leather";
+    greaterThanOrEqual?: "cloth" | "leather";
+  };
+
+  motif?: {
+    isNil?: boolean;
+    eq?: "grid" | "orbit" | "rings" | "stack" | "waves";
+    notEq?: "grid" | "orbit" | "rings" | "stack" | "waves";
+    in?: Array<"grid" | "orbit" | "rings" | "stack" | "waves">;
+    lessThan?: "grid" | "orbit" | "rings" | "stack" | "waves";
+    greaterThan?: "grid" | "orbit" | "rings" | "stack" | "waves";
+    lessThanOrEqual?: "grid" | "orbit" | "rings" | "stack" | "waves";
+    greaterThanOrEqual?: "grid" | "orbit" | "rings" | "stack" | "waves";
+  };
+
+  spineStyle?: {
+    isNil?: boolean;
+    eq?: "mono" | "sans" | "serif";
+    notEq?: "mono" | "sans" | "serif";
+    in?: Array<"mono" | "sans" | "serif">;
+    lessThan?: "mono" | "sans" | "serif";
+    greaterThan?: "mono" | "sans" | "serif";
+    lessThanOrEqual?: "mono" | "sans" | "serif";
+    greaterThanOrEqual?: "mono" | "sans" | "serif";
+  };
+
+  type?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+
+};
+export type BookOutlineEntryFilterInput = {
+  and?: Array<BookOutlineEntryFilterInput>;
+  or?: Array<BookOutlineEntryFilterInput>;
+  not?: Array<BookOutlineEntryFilterInput>;
+
+  depth?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  page?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  title?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+
+};
+export type BookTextFilterInput = {
+  and?: Array<BookTextFilterInput>;
+  or?: Array<BookTextFilterInput>;
+  not?: Array<BookTextFilterInput>;
+
+  author?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  best?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  choice?: {
+    isNil?: boolean;
+  };
+
+  front?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  kind?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  lang?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  notes?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  sheet?: {
+    isNil?: boolean;
+  };
+
+  style?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  subtitle?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  suits?: {
+    isNil?: boolean;
+    eq?: Array<string>;
+    notEq?: Array<string>;
+    in?: Array<Array<string>>;
+    has?: string;
+  };
+
+  title?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  year?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+
+};
+export type BookTextChoiceFilterInput = {
+  and?: Array<BookTextChoiceFilterInput>;
+  or?: Array<BookTextChoiceFilterInput>;
+  not?: Array<BookTextChoiceFilterInput>;
+
+  easy?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  endnotes?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  even?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  head?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  hyphens?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  lead?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  size?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  spaced?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  style?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  type?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  wide?: {
+    isNil?: boolean;
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+
+};
+export type BookTextSheetFilterInput = {
+  and?: Array<BookTextSheetFilterInput>;
+  or?: Array<BookTextSheetFilterInput>;
+  not?: Array<BookTextSheetFilterInput>;
+
+  type?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+
+};
 
 
 export const userFilterFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserFilterField = (typeof userFilterFields)[number];
 
+export const bookFilterFields = ["aspect", "author", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
+export type BookFilterField = (typeof bookFilterFields)[number];
+
+export const bookLookFilterFields = ["accent", "cloth", "coverMode", "ink", "material", "motif", "spineStyle", "type"] as const;
+export type BookLookFilterField = (typeof bookLookFilterFields)[number];
+
+export const bookOutlineEntryFilterFields = ["depth", "page", "title"] as const;
+export type BookOutlineEntryFilterField = (typeof bookOutlineEntryFilterFields)[number];
+
+export const bookTextFilterFields = ["author", "best", "choice", "front", "kind", "lang", "notes", "sheet", "style", "subtitle", "suits", "title", "year"] as const;
+export type BookTextFilterField = (typeof bookTextFilterFields)[number];
+
+export const bookTextChoiceFilterFields = ["easy", "endnotes", "even", "head", "hyphens", "lead", "size", "spaced", "style", "type", "wide"] as const;
+export type BookTextChoiceFilterField = (typeof bookTextChoiceFilterFields)[number];
+
+export const bookTextSheetFilterFields = ["type"] as const;
+export type BookTextSheetFilterField = (typeof bookTextSheetFilterFields)[number];
+
 
 export const userSortFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserSortField = (typeof userSortFields)[number];
+
+export const bookSortFields = ["aspect", "author", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
+export type BookSortField = (typeof bookSortFields)[number];
+
+export const bookLookSortFields = ["accent", "cloth", "coverMode", "ink", "material", "motif", "spineStyle", "type"] as const;
+export type BookLookSortField = (typeof bookLookSortFields)[number];
+
+export const bookOutlineEntrySortFields = ["depth", "page", "title"] as const;
+export type BookOutlineEntrySortField = (typeof bookOutlineEntrySortFields)[number];
+
+export const bookTextSortFields = ["author", "best", "choice", "front", "kind", "lang", "notes", "sheet", "style", "subtitle", "suits", "title", "year"] as const;
+export type BookTextSortField = (typeof bookTextSortFields)[number];
+
+export const bookTextChoiceSortFields = ["easy", "endnotes", "even", "head", "hyphens", "lead", "size", "spaced", "style", "type", "wide"] as const;
+export type BookTextChoiceSortField = (typeof bookTextChoiceSortFields)[number];
+
+export const bookTextSheetSortFields = ["type"] as const;
+export type BookTextSheetSortField = (typeof bookTextSheetSortFields)[number];
 
 
 // Utility Types

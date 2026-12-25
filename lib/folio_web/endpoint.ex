@@ -62,8 +62,10 @@ defmodule FolioWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  # No :multipart: it would write anyone's files to disk before we know who sent
+  # them. The one route that takes files reads them itself (FolioWeb.BookUpload).
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, :json],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 

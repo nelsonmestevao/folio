@@ -31,6 +31,11 @@ defmodule FolioWeb.Router do
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
   }
 
+  # A file that a stranger uploaded may do nothing, if someone opens it as a page.
+  @file_headers %{
+    "content-security-policy" => "default-src 'none'; sandbox; frame-ancestors 'none'"
+  }
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -46,6 +51,22 @@ defmodule FolioWeb.Router do
   # form, so `form-action 'self'` can stay as it is.
   pipeline :sign_in do
     plug FolioWeb.ReturnTo
+  end
+
+  # Uploading a book. The body is still unread here, so the CSRF token has to be
+  # in a header. With a wrong one the session counts as empty, and the answer is
+  # the same 401 as for someone who is signed out.
+  pipeline :upload do
+    plug :accepts, ["json"]
+    plug :fetch_session
+    plug :protect_from_forgery, with: :clear_session
+    plug :put_secure_browser_headers, @file_headers
+    plug :load_from_session, otp_app: :folio
+  end
+
+  # The files of books are public, so no session: any cache may keep them.
+  pipeline :book_files do
+    plug :put_secure_browser_headers, @file_headers
   end
 
   # The tools under /sysadmin. Basic auth runs first, so a request without the
@@ -79,6 +100,21 @@ defmodule FolioWeb.Router do
 
     # Not a GET, so it needs the CSRF token
     delete "/sign-out", AuthController, :sign_out
+  end
+
+  scope "/books", FolioWeb do
+    pipe_through :upload
+
+    post "/", BookUploadController, :create
+  end
+
+  scope "/books/:id", FolioWeb do
+    pipe_through :book_files
+
+    get "/pdf", BookFileController, :pdf
+    get "/cover", BookFileController, :cover
+    get "/source", BookFileController, :source
+    get "/map", BookFileController, :map
   end
 
   # /auth/user/google and /auth/user/google/callback

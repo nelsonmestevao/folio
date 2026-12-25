@@ -30,6 +30,9 @@ erl_crash.dump
 # Temporary files, for example, from tests.
 /tmp/
 
+# The files of books in development.
+/priv/storage/
+
 # Ignore package tarball (built via "mix hex.build").
 folio-*.tar
 

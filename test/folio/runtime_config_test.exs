@@ -9,6 +9,7 @@ defmodule Folio.RuntimeConfigTest do
       "DATABASE_URL" => "ecto://u:p@localhost/x",
       "SECRET_KEY_BASE" => String.duplicate("x", 64),
       "TOKEN_SIGNING_SECRET" => String.duplicate("x", 64),
+      "STORAGE_PATH" => "/srv/folio",
       "CLOAK_KEY" => Base.encode64(String.duplicate("x", 32)),
       "GOOGLE_CLIENT_ID" => "id",
       "GOOGLE_CLIENT_SECRET" => "secret",
@@ -22,7 +23,8 @@ defmodule Folio.RuntimeConfigTest do
     System.put_env(variables)
   end
 
-  defp read(env), do: Config.Reader.read!("config/runtime.exs", env: env)[:folio][:google]
+  defp read(env), do: config(env)[:google]
+  defp config(env), do: Config.Reader.read!("config/runtime.exs", env: env)[:folio]
 
   test "production uses the real Google" do
     assert Enum.sort(read(:prod)) == [
@@ -39,5 +41,21 @@ defmodule Folio.RuntimeConfigTest do
 
       assert_raise RuntimeError, ~r/#{unquote(name)} is missing/, fn -> read(:prod) end
     end
+  end
+
+  test "production keeps the books' files where STORAGE_PATH says" do
+    assert config(:prod)[Folio.Storage.Service] == [root: "/srv/folio"]
+  end
+
+  for value <- [nil, ""] do
+    test "production does not start when STORAGE_PATH is #{inspect(value)}" do
+      set(%{"STORAGE_PATH" => unquote(value)})
+      assert_raise RuntimeError, ~r/STORAGE_PATH is missing/, fn -> read(:prod) end
+    end
+  end
+
+  test "a test run never uses STORAGE_PATH, so it can't touch real files" do
+    assert config(:test)[Folio.Storage.Service] == nil
+    assert Folio.Storage.Service.root() =~ "tmp/storage/test-"
   end
 end
