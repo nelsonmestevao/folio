@@ -3,6 +3,9 @@ defmodule FolioWeb.Endpoint do
 
   use Phoenix.Endpoint, otp_app: :folio
 
+  # The cookie lasts as long as the token in it (Folio.Accounts.User).
+  @session_days Application.compile_env!(:folio, :session_days)
+
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
   # Set :encryption_salt if you would also like to encrypt it.
@@ -10,7 +13,8 @@ defmodule FolioWeb.Endpoint do
     store: :cookie,
     key: "_folio_key",
     signing_salt: "zGxQNhTp",
-    same_site: "Lax"
+    same_site: "Lax",
+    max_age: @session_days * 24 * 60 * 60
   ]
 
   @doc "How the session cookie is made. The browser tests make one too."

@@ -14,6 +14,7 @@ defmodule Folio.Accounts.User do
     tokens do
       enabled? true
       token_resource Folio.Accounts.Token
+      token_lifetime {Application.compile_env!(:folio, :session_days), :days}
       signing_secret Folio.Secrets
       store_all_tokens? true
       require_token_presence_for_authentication? true
