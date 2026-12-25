@@ -34,10 +34,10 @@ test("what may pass is tried again", () => {
 });
 
 test("what will never do is refused, with the server's reason", () => {
-  expect(failureOf([error("invalid_argument", ["strokes"], "are not strokes")])).toEqual({
+  expect(failureOf([error("invalid_argument", ["page"], "must be at least %{min}")])).toEqual({
     ok: false,
     why: "refused",
-    message: "are not strokes",
+    message: "The page is not valid.",
     bookGone: false,
   });
   expect(failureOf([status(413)]).why).toBe("refused");

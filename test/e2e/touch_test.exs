@@ -99,6 +99,56 @@ defmodule FolioWeb.E2E.TouchTest do
     |> assert_targets("message", 1, [], "#toast")
   end
 
+  # What is cut off or covered while each message shows
+  @hidden_words """
+  (async () => {
+    const title = "The Tide Tables of the Northern Harbours, with Notes on the Moon";
+    const found = [];
+    for (const words of [
+      "This browser has no room for your notes. Stay here until they are sent.",
+      `Your marks in “${title}” could not be saved. The book is no longer on the shelf.`,
+      "Your books could not be loaded. The server could not be reached.",
+      "3 added, 2 already here. The Tide Tables: 1 page has too many marks. The Lamps: The cover is not a JPEG picture.",
+    ]) {
+      folio.ui.toast(words, 60000);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+      const toast = document.querySelector("#toast");
+      const span = toast.querySelector("span");
+      const box = toast.getBoundingClientRect();
+      if (span.scrollWidth > span.clientWidth || toast.scrollHeight > toast.clientHeight)
+        found.push(`cut off: ${words}`);
+      if (box.left < 0 || box.right > innerWidth || box.top < 0) found.push(`outside: ${words}`);
+      for (const it of document.querySelectorAll("#tray, #tray canvas, #tray-mini")) {
+        if (getComputedStyle(it.closest("#tray, #tray-mini")).opacity === "0") continue;
+        const its = it.getBoundingClientRect();
+        if (its.width && box.bottom > its.top && box.top < its.bottom)
+          found.push(`over ${it.id || "a tool"}: ${words}`);
+      }
+    }
+    return found;
+  })()
+  """
+
+  test "every message can be read in full, and none lies over the pen", context do
+    %{conn: conn, user: user} = context
+    real_book(user)
+
+    conn
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> evaluate(@hidden_words, &assert(&1 == []))
+    |> open_book()
+    |> evaluate(@hidden_words, &assert(&1 == []))
+    |> wait_for_notes()
+    |> evaluate("void document.querySelector('#rb-pen').click()")
+    |> assert_has("#rb-pen[aria-pressed=true]")
+    |> evaluate(@hidden_words, &assert(&1 == []))
+    |> evaluate("void (document.body.dataset.chrome = 'hidden')")
+    |> evaluate(@hidden_words, &assert(&1 == []))
+  end
+
   test "the list of books", %{conn: conn, user: user} do
     real_book(user)
 

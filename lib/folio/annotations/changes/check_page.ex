@@ -40,10 +40,10 @@ defmodule Folio.Annotations.Changes.CheckPage do
 
   defp book_id(changeset), do: Ash.Changeset.get_attribute(changeset, :book_id)
 
-  defp error(nil, _page), do: invalid(:book_id, "is not a book on the shelf")
+  defp error(nil, _page), do: invalid(:book_id, "The book is no longer on the shelf.")
 
   defp error(pages, page) when is_integer(page) and page not in 1..pages//1,
-    do: invalid(:page, "is not a page of the book")
+    do: invalid(:page, "The book has no such page.")
 
   # What else can be wrong with the page, the attribute says.
   defp error(_pages, _page), do: nil

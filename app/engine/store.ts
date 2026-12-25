@@ -76,7 +76,7 @@ export async function listBooks(): Promise<BookMeta[]> {
 }
 
 /**
- * Keep the list up to date, as you come back to the page or to the network. moved: there are new books, or some are gone;
+ * Keep the list up to date, as you come back to the page or to the network, and every few seconds while there is no answer. moved: there are new books, or some are gone;
  * renamed: these have another title or author; rights: another one may be yours to change now, or no longer.
  */
 export type BookNews = { moved: boolean; renamed: BookMeta[]; rights: boolean };
@@ -84,6 +84,7 @@ export function watchBooks(tell: (what: BookNews) => void) {
   const observer = new QueryObserver(queryClient, {
     ...booksQuery,
     refetchOnMount: false,
+    refetchInterval: ({ state }) => state.status === "error" && 5_000,
     notifyOnChangeProps: ["data"],
   });
   return observer.subscribe(({ data }) => {
@@ -103,6 +104,9 @@ async function refresh() {
   await queryClient.cancelQueries({ queryKey: keys.books });
   take(await queryClient.fetchQuery(booksQuery));
 }
+
+/** Who added a book. A new one that no list has had yet is yours. */
+export const addedBy = (id: string) => there.get(id)?.uploaderId ?? (added.has(id) ? me() : null);
 
 /** Keep what only this browser knows of a book. */
 export async function putBook(book: BookMeta) {

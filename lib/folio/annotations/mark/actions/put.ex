@@ -37,7 +37,7 @@ defmodule Folio.Annotations.Mark.Actions.Put do
 
   defp base(version) do
     with :error <- Ecto.UUID.cast(version) do
-      message = ~s(is not a version: send the one you last got, or "none")
+      message = ~s(The version is wrong: send the one you last got, or "none".)
       {:error, InvalidArgument.exception(field: :base_version, message: message)}
     end
   end

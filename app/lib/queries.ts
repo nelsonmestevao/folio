@@ -2,6 +2,7 @@
 
 import type { DataTag, QueryKey, QueryObserverOptions } from "@tanstack/query-core";
 
+import { sentenceOf } from "./messages";
 import type { AshRpcError } from "./rpc";
 import { buildCSRFHeaders, currentUser, getBook, listBooks } from "./rpc";
 
@@ -56,7 +57,11 @@ export async function dataOf<T>(asked: Promise<Result<T>>): Promise<T> {
   const [first] = result.errors;
   const status: number = first?.details?.statusCode ?? 200;
   throw new ServerError(
-    status === 200 ? (first?.message ?? "It gave no reason.") : `The server answered ${status}.`,
+    status === 200
+      ? first
+        ? sentenceOf(first)
+        : "The server gave no reason."
+      : `The server answered ${status}.`,
     status,
     result.errors,
   );
@@ -156,6 +161,7 @@ export const booksQuery = queryOptions({
   staleTime: 0,
   gcTime: Infinity,
   refetchOnWindowFocus: "always",
+  refetchOnReconnect: "always", // (not the default with `networkMode: "always"`)
 });
 
 export const outlineQuery = (id: string) =>

@@ -128,6 +128,8 @@ export type PageImage = {
   tex: THREE.Texture | null;
   h: number;
   pending: number;
+  /** How often it could not be drawn */
+  tries?: number;
   /** The one kept from another time was asked for */
   fetched?: boolean;
   /** Is there type on it? */

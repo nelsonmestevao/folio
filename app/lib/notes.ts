@@ -3,6 +3,7 @@
 import type { Bookmark, BookmarkDeps, BookmarkStore, Waiting } from "./bookmarks";
 import { createBookmarks } from "./bookmarks";
 import { bytesOf, clean, MAX_PAGE_BYTES } from "./marks";
+import { sentenceOf } from "./messages";
 import type { Entry, Failure, Key, Locks, OutboxDeps, OutboxStore, Server } from "./outbox";
 import { createOutbox } from "./outbox";
 import { dataOf, ServerError } from "./queries";
@@ -33,7 +34,7 @@ export function failureOf(errors: AshRpcError[]): Failure {
   return {
     ok: false,
     why: "refused",
-    message: status === 413 ? "They are too large." : first.message,
+    message: status === 413 ? "They are too large." : sentenceOf(first),
     bookGone: errors.some((e) =>
       e.fields.some((field) => field === "bookId" || field === "book_id"),
     ),

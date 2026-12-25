@@ -3,7 +3,8 @@
 
 import * as THREE from "three";
 
-import { signedOut } from "../lib/queries.ts";
+import { shorten } from "../lib/messages.ts";
+import { passing, signedOut } from "../lib/queries.ts";
 import { LV, NR } from "./airleaf.ts";
 import type { LeafMesh } from "./airleaf.ts";
 import {
@@ -27,6 +28,7 @@ import {
   lightUniforms,
   openBookMaterials,
 } from "./bookmats.ts";
+import { engineState } from "./events.ts";
 import { Gestures } from "./gestures.ts";
 import { InkLayer } from "./ink.ts";
 import type { Clip, Tool } from "./ink.ts";
@@ -111,6 +113,8 @@ export class Reader {
   declare flagMeshes: Map<string, THREE.Mesh>;
   /** The session ended before your notes were here */
   declare signedOut?: boolean;
+  /** What `say` said last */
+  declare said?: string | null;
   /** Leaves were in the air the frame before */
   declare flew?: boolean;
   /** The lamps have moved: the light is to be worked out again */
@@ -299,9 +303,13 @@ export class Reader {
       this.heavy = true;
       this.prefetchSpread(this.sTarget, 0); // (those there are, already)
     });
-    Promise.all([store.getFile(this.meta.id), known])
+    const name = shorten(this.meta.title);
+    const late = setTimeout(() => {
+      if (this.visit === visit && this.phase !== "closing") this.say(`Loading “${name}”`);
+    }, 2000);
+    Promise.all([this.fetchPdf(() => clearTimeout(late)), known])
       .then(([blob]) => {
-        if (!blob) throw new Error("The PDF file for this book is missing.");
+        if (!blob) throw new Error("Its file is missing.");
         return blob.arrayBuffer();
       })
       .then((buf) => openPdf(buf))
@@ -310,6 +318,7 @@ export class Reader {
           doc.destroy();
           return;
         }
+        this.unsay();
         this.doc = doc;
         this.docs = [doc];
         app.ui.syncPanel();
@@ -326,9 +335,11 @@ export class Reader {
         });
       })
       .catch((err) => {
+        if (this.visit !== visit) return; // (it was closed meanwhile)
         console.error(err);
-        app.ui.toast(err.message || "Could not open this PDF.");
-      });
+        app.ui.toast(`“${name}” could not be opened. ${err.message || ""}`.trim(), 6000);
+      })
+      .finally(() => clearTimeout(late));
 
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
@@ -337,8 +348,38 @@ export class Reader {
     app.invalidate();
   }
 
+  /** The book's PDF. While the server is away it is asked for again and again, as long as the book is open. */
+  async fetchPdf(onTrouble: () => void) {
+    const { visit, meta } = this;
+    for (;;) {
+      try {
+        return await store.getFile(meta.id);
+      } catch (err) {
+        if (this.visit !== visit || this.phase === "closing" || !passing(err)) throw err;
+        console.warn("pdf", err);
+        onTrouble();
+        this.say(`“${shorten(meta.title)}” could not be loaded. Folio keeps trying.`);
+        await new Promise((r) => setTimeout(r, 5000));
+        if (this.visit !== visit) throw err;
+      }
+    }
+  }
+
+  /** Words about the file of this book, which stay until `unsay`. */
+  say(words: string) {
+    this.said = words;
+    this.app.ui.toast(words, 3_600_000);
+  }
+
+  unsay() {
+    const { on, text } = engineState.get().toast;
+    if (on && text === this.said) this.app.ui.hideToast();
+    this.said = null;
+  }
+
   close() {
     if (!this.active || this.phase === "closing") return;
+    this.unsay();
     this.showShelf(true);
     // whatever is in the air lands where it was going (a leaf in your hand, on the nearer side)
     this.lifted = null;
