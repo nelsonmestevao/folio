@@ -3,10 +3,11 @@
  * client only knows that `strokes` is some JSON: `mark.strokes as Stroke[]`.
  */
 export type Stroke = {
-  tool: "pen" | "pencil" | "pink" | "yellow";
-  /** u, v, u, v, … across and down the page, from 0 to 1 */
+  /** "type": a note in typewriter letters, on the page itself or on a post-it (app/engine/typed.ts) */
+  tool: "pen" | "pencil" | "pink" | "yellow" | "type";
+  /** u, v, u, v, … across and down the page, from 0 to 1. Of a typed note: two corners of its box. */
   pts: number[];
-  /** The width, as a part of the page's */
+  /** The width, as a part of the page's. Of a typed note: how large its letters are. */
   w: number;
   c?: [number, number, number];
   a?: number;
@@ -17,6 +18,10 @@ export type Stroke = {
   gf?: number[];
   /** A pencil's lead */
   g?: "2H" | "HB" | "2B" | "4B";
-  /** The words under a highlighter */
+  /** The words under a highlighter, or those of a typed note */
   t?: string;
+  /** Of a typed note: the post-it's colour. Without one it stands on the page itself. */
+  paper?: [number, number, number];
+  /** … and it is folded away to a tab */
+  fold?: boolean;
 };

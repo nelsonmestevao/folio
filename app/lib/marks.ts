@@ -9,8 +9,8 @@ import type { Stroke } from "./strokes";
  */
 export const MAX_PAGE_BYTES = 4.75 * 1024 * 1024;
 
-const TOOLS = ["pen", "pencil", "pink", "yellow"];
-const KEYS = ["tool", "pts", "w", "c", "a", "tip", "wf", "gf", "g", "t"] as const;
+const TOOLS = ["pen", "pencil", "pink", "yellow", "type"];
+const KEYS = ["tool", "pts", "w", "c", "a", "tip", "wf", "gf", "g", "t", "paper", "fold"] as const;
 const MAX_NUMBER = 1000;
 const MAX_WORD_BYTES = 10_000;
 
@@ -107,6 +107,23 @@ export function merge(own: Change, left: Change): Required<Omit<Change, "base" |
   };
 }
 
+const typedOf = (list: Stroke[]) => list.filter((s) => s.tool === "type");
+
+/**
+ * What an app from before typed notes left behind. It dropped the ones it was given, and took that for something you had
+ * erased. It could not erase one, so all of them stay.
+ */
+export function rescue<T extends Change>(left: T): T {
+  const typed = typedOf(left.base);
+  if (!typed.length) return left;
+  return {
+    ...left,
+    strokes: union(left.strokes, typed),
+    gone: without(left.gone ?? [], typed),
+    kept: union(left.kept ?? [], typed),
+  };
+}
+
 const good = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= MAX_NUMBER;
 
@@ -136,7 +153,15 @@ const EXTRAS = {
   tip: (t: unknown) => TIPS.includes(t as string),
   g: (g: unknown) => GRADES.includes(g as string),
   t: words,
+  paper: color,
+  fold: (f: unknown) => typeof f === "boolean",
 };
+
+/** A typed note has two corners and says something. Nothing else has a paper. */
+const whole = (s: Stroke) =>
+  s.tool === "type"
+    ? s.pts.length === 4 && !!s.t?.trim()
+    : s.paper === undefined && s.fold === undefined;
 
 const numbers = (list: unknown) => list === undefined || (Array.isArray(list) && list.every(good));
 
@@ -154,7 +179,8 @@ function fine(s: Stroke) {
     Object.entries(EXTRAS).every(([key, ok]) => {
       const value = s[key as keyof typeof EXTRAS];
       return value === undefined || ok(value);
-    })
+    }) &&
+    whole(s)
   );
 }
 
@@ -176,11 +202,12 @@ function mend(s: Stroke): Stroke[] {
     if (Array.isArray(list)) out[key] = kept.map((i) => (good(list[i]) ? list[i] : 1));
   }
   for (const [key, ok] of Object.entries(EXTRAS)) {
+    if (s.tool !== "type" && (key === "paper" || key === "fold")) continue;
     const value = s[key as keyof typeof EXTRAS];
     if (value !== undefined && ok(value)) out[key] = value;
   }
   // (a letter takes at most 3 bytes for each unit that `slice` counts)
   if (typeof s.t === "string" && out.t === undefined)
     out.t = wholeLetters(s.t.slice(0, Math.floor(MAX_WORD_BYTES / 3)));
-  return [out as Stroke];
+  return whole(out as Stroke) ? [out as Stroke] : [];
 }

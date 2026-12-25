@@ -852,3 +852,36 @@ test("notes in a book that is gone are listed on the next visit too, and can be 
   expect(next.outbox.status().refused).toEqual([]);
   expect(w.browser.kept.size).toBe(0);
 });
+
+test("what a tab from before typed notes left does not delete them", async () => {
+  const w = world();
+  const note: Stroke = { tool: "type", w: 0.02, pts: [0.1, 0.1, 0.4, 0.2], t: "Hm" };
+  w.server.write(1, [a, note]);
+  // (it dropped the note, and wrote that down as erased)
+  await w.browser.store.write(
+    [
+      {
+        userId: "ann",
+        bookId: "book",
+        page: 1,
+        tab: "old",
+        base: [a, note],
+        baseVersion: w.server.page(1).version,
+        sent: null,
+        strokes: [a, x],
+        gone: [note],
+      },
+    ],
+    [],
+  );
+  const tab = openTab(w);
+  await tab.outbox.flush();
+  expect(w.server.page(1).strokes).toHaveLength(3);
+  expect(w.server.page(1).strokes).toContainEqual(note);
+
+  // (this one erases it)
+  await tab.outbox.open("book");
+  tab.draw(1, [a, x]);
+  await tab.outbox.flush();
+  expect(w.server.page(1).strokes).toEqual([a, x]);
+});

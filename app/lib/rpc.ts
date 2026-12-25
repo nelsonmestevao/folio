@@ -437,6 +437,7 @@ export type PutMarkInput = {
   page: number;
   strokes: Record<string, any>;
   baseVersion: string;
+  knowsTyped?: boolean | undefined;
 };
 
 export type PutMarkFields = UnifiedFieldSelection<{version: string, __type: "TypedMap", __primitiveFields: "version"}>[];

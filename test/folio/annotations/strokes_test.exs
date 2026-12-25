@@ -15,6 +15,10 @@ defmodule Folio.Annotations.StrokesTest do
       # A highlighter along a line, with the words under it
       stroke(%{"tool" => "yellow", "tip" => "chisel", "t" => "“Nevermore” \0"}),
       stroke(%{"tool" => "pink", "tip" => "across", "pts" => [0, 1, -0.0004, 1.0002]}),
+      # A note typed in the margin, and two post-its
+      typed(%{"t" => "Two\nlines, “quoted” 漢"}),
+      typed(%{"paper" => [255, 240, 130]}),
+      typed(%{"paper" => [255, 240, 130], "fold" => true}),
       # From before strokes had a colour and pressure
       %{"tool" => "pen", "w" => 0.002, "pts" => [0.1, 0.2]}
     ]
@@ -59,7 +63,18 @@ defmodule Folio.Annotations.StrokesTest do
       [stroke(%{"gf" => 1})],
       [stroke(%{"g" => "9B"})],
       [stroke(%{"t" => 1})],
-      [stroke(%{"t" => String.duplicate("x", 10_001)})]
+      [stroke(%{"t" => String.duplicate("x", 10_001)})],
+      [stroke(%{"paper" => [1, 2, 3]})],
+      [stroke(%{"fold" => true})],
+      [Map.delete(typed(), "t")],
+      [typed(%{"t" => " \n"})],
+      [typed(%{"t" => 1})],
+      [typed(%{"t" => String.duplicate("x", 10_001)})],
+      [typed(%{"pts" => [0.1, 0.2]})],
+      [typed(%{"pts" => [0.1, 0.2, 0.3, "0.4"]})],
+      [typed(%{"paper" => "yellow"})],
+      [typed(%{"fold" => 1})],
+      [typed(%{"extra" => 1})]
     ]
 
     for value <- bad do
@@ -79,6 +94,12 @@ defmodule Folio.Annotations.StrokesTest do
 
     assert {:error, message: message} = cast(List.duplicate(stroke(), fits + 1))
     assert message =~ "5 MB"
+  end
+
+  test "typed notes are found, and not the words of one" do
+    assert Strokes.typed?(cast!([stroke(), typed()]))
+    refute Strokes.typed?(cast!([]))
+    refute Strokes.typed?(cast!([stroke(%{"t" => ~s("tool":"type")})]))
   end
 
   test "inspect doesn't show them" do

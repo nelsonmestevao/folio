@@ -35,7 +35,7 @@ erDiagram
 | `Folio.Library.Book.Version` | What a change to a book changed, and who made it |
 | `Folio.Storage.Attachment` | Says which file of a book a blob is: `pdf`, `cover`, `source` or `map` |
 | `Folio.Storage.Blob` | A file on the disk: its random name, size and checksum |
-| `Folio.Annotations.Mark` | All that one person drew on one page of a book |
+| `Folio.Annotations.Mark` | All that one person drew and typed on one page of a book |
 | `Folio.Annotations.Bookmark` | A page that one person marked, with a name if they gave it one |
 | `Folio.Accounts.User` | A person: email, name and picture, as Google gave them |
 | `Folio.Accounts.UserIdentity` | The Google account that belongs to a person |
@@ -69,6 +69,10 @@ Someone who can read the database can read the notes too: they are not encrypted
 - **Marks have a version.** A save names the version it was based on. If the page
   has changed since, the browser gets the newer strokes, joins both, and tries
   again. `reconcile` in `app/lib/marks.ts` has the rule.
+- **A typed note is a stroke too,** with `type` as its tool: its words, its ink and
+  the box it stands in. With a `paper` it is a post-it. An app from before typed
+  notes would drop them, so a save has to say `knows_typed` to change a page that
+  has some.
 - **There is a limit to strokes:** 100 MB for each person in each book.
 - **A book's files never change,** so browsers may keep them for a year.
 
