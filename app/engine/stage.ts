@@ -7,9 +7,44 @@
 // flame lies behind its outline. That goes into a small picture (a quarter of the screen each way), only when
 // something moves; the light itself, with a flame's flicker, is put to it as it's laid over the page.
 
-import * as THREE from 'three';
-import { COMMON } from './bookmats.js';
-import { roomLight, ROOM_LIGHT_GLSL, PAST_RIMS_GLSL, SOLE_GLSL, OPEN, DAY } from './roomlight.js';
+import * as THREE from "three";
+
+import type { GroundUniforms } from "./binding.ts";
+import { COMMON } from "./bookmats.ts";
+import type { Palette } from "./palette.ts";
+import { DAY, OPEN, PAST_RIMS_GLSL, ROOM_LIGHT_GLSL, roomLight, SOLE_GLSL } from "./roomlight.ts";
+import type { Gates } from "./roomlight.ts";
+
+type U<T> = THREE.IUniform<T>;
+/** What stands on the ground, in the room's units: where, how it is turned, half its width and thickness (t −1: it's round), from which height to which, and its colour. */
+export type Box = {
+  x: number;
+  z: number;
+  yaw: number;
+  w: number;
+  t: number;
+  y0: number;
+  y1: number;
+  color: { r: number; g: number; b: number };
+};
+type StageUniforms = typeof roomLight &
+  Gates &
+  GroundUniforms & {
+    unproject: U<THREE.Matrix4>;
+    eye: U<THREE.Vector3>;
+    floors: U<number[]>;
+    ledge: U<number>;
+    boxA: U<THREE.Vector4[]>;
+    boxB: U<THREE.Vector4[]>;
+    boxC: U<THREE.Vector3[]>;
+    boxes: U<number>;
+    black: U<number>;
+    paint: U<THREE.Vector3>;
+    under: U<THREE.Vector3>;
+    strength: U<number>;
+  };
+/** What it needs of the app. */
+type StageApp = { palette: Palette };
 
 const MAX = 24; // boxes at once
 const FLOORS = 3;
@@ -68,7 +103,7 @@ vec3 groundAt(vec3 v, out vec3 n, out float lies) {
 const PASS = /* glsl */ `
 layout(location = 0) out vec4 outShare; // the day here against an open spot; the two lamps, one unit strong; how much is mirrored
 layout(location = 1) out vec4 outMirror; // … and in what colour
-${ROOM_LIGHT_GLSL.replaceAll('texture2D', 'texture')}
+${ROOM_LIGHT_GLSL.replaceAll("texture2D", "texture")}
 ${GROUND}
 uniform vec4 boxA[${MAX}]; // middle x, z; cos and sin of its turn
 uniform vec4 boxB[${MAX}]; // half its width and depth (a round thing: its radius, -1); its foot and its top
@@ -300,9 +335,26 @@ vec3 stageLamps(vec4 s, vec3 p) {
 `;
 
 export class Stage {
-  constructor(app) {
+  app: StageApp;
+  fine: THREE.WebGLRenderTarget;
+  coarse: THREE.WebGLRenderTarget;
+  rush: boolean;
+  uniforms: StageUniforms;
+  pass: THREE.Mesh;
+  mesh: THREE.Mesh;
+  cam: THREE.Camera;
+  stale: boolean;
+
+  constructor(app: StageApp) {
     this.app = app;
-    const small = () => new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const small = () =>
+      new THREE.WebGLRenderTarget(4, 4, {
+        count: 2,
+        type: THREE.HalfFloatType,
+        depthBuffer: false,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+      });
     this.fine = small();
     this.coarse = small(); // while the books rush past
     this.rush = false;
@@ -328,7 +380,16 @@ export class Stage {
       under: { value: new THREE.Vector3(1, 1, 1) }, // the page's background as it is now (as the screen has it)
       strength: { value: 1 },
     };
-    const mat = (fragmentShader, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: QUAD, fragmentShader, depthTest: false, depthWrite: false, ...more });
+    const mat = (fragmentShader: string, more?: THREE.ShaderMaterialParameters) =>
+      new THREE.ShaderMaterial({
+        glslVersion: THREE.GLSL3,
+        uniforms: this.uniforms,
+        vertexShader: QUAD,
+        fragmentShader,
+        depthTest: false,
+        depthWrite: false,
+        ...more,
+      });
     const geo = new THREE.PlaneGeometry(2, 2);
     this.pass = new THREE.Mesh(geo, mat(PASS));
     this.pass.frustumCulled = false;
@@ -338,7 +399,7 @@ export class Stage {
         /* glsl */ `
 layout(location = 0) out vec4 outColor;
 ${COMMON}
-${ROOM_LIGHT_GLSL.replaceAll('texture2D', 'texture')}
+${ROOM_LIGHT_GLSL.replaceAll("texture2D", "texture")}
 ${GROUND}
 ${LAY}
 uniform sampler2D tMirror;
@@ -389,7 +450,12 @@ void main() {
   outColor = vec4(add + step(0.002, dot(add, vec3(1.0))) * dither, veil + step(0.002, veil) * dither) * strength;
 }`,
         // (the first thing drawn, before the books: a veil, though it goes with the solid things)
-        { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor },
+        {
+          blending: THREE.CustomBlending,
+          blendEquation: THREE.AddEquation,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+        },
       ),
     );
     this.mesh.frustumCulled = false;
@@ -399,20 +465,20 @@ void main() {
   }
 
   /** How much of it is there: 1 on the shelf … 0 for a book lying open on the table. */
-  set strength(k) {
+  set strength(k: number) {
     this.uniforms.strength.value = k;
     this.mesh.visible = k > 0.004;
   }
 
   /** The books rush past, too fast to see how fine their shade on the ground is: half as fine will do. */
-  set rushing(on) {
+  set rushing(on: boolean) {
     if (on === this.rush) return;
     this.rush = on;
     this.stale = true;
   }
 
   /** The books: [{ x, z, yaw, w, t (half its width and thickness; -1: it's round), y0, y1, color }] in the room's units. */
-  lay(books) {
+  lay(books: Box[]) {
     const u = this.uniforms;
     const n = Math.min(MAX, books.length);
     for (let i = 0; i < n; i++) {
@@ -426,7 +492,21 @@ void main() {
   }
 
   /** What they stand on. rows: the visible shelves' heights; back, front: from the wall to the boards' front edge; ledge: how thick boards of the wall's own are. */
-  stand({ rows, sweep, back, front, mirror, ledge = 0 }) {
+  stand({
+    rows,
+    sweep,
+    back,
+    front,
+    mirror,
+    ledge = 0,
+  }: {
+    rows: number[];
+    sweep: boolean;
+    back: number;
+    front: number;
+    mirror: number;
+    ledge?: number;
+  }) {
     const u = this.uniforms;
     u.ledge.value = ledge;
     u.floors.value = [0, 1, 2].map((i) => rows[i] ?? -1e4);
@@ -435,11 +515,14 @@ void main() {
     this.stale = true;
   }
 
-  render(renderer, camera) {
+  render(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
     if (!this.mesh.visible) return;
     const u = this.uniforms;
     this.app.palette.under(u);
-    u.levels.value.copy(roomLight.dome.value).divide(_day.set(...DAY.dome)).divideScalar(roomLight.dome.value.y / DAY.dome[1] || 1);
+    u.levels.value
+      .copy(roomLight.dome.value)
+      .divide(_day.set(...DAY.dome))
+      .divideScalar(roomLight.dome.value.y / DAY.dome[1] || 1);
     if (!this.stale) return;
     this.stale = false;
     const { width, height } = renderer.domElement;
@@ -453,7 +536,10 @@ void main() {
     u.eye.value.copy(camera.position);
     if (u.ground.value.z < 0.5) {
       u.lips.value.forEach((l, i) => {
-        const y = (k) => _day.set(camera.position.x, u.floors.value[i] - k, u.ground.value.y).project(camera).y * 0.5 + 0.5;
+        const y = (k: number) =>
+          _day.set(camera.position.x, u.floors.value[i] - k, u.ground.value.y).project(camera).y *
+            0.5 +
+          0.5;
         l.set(y(0), y(u.ledge.value));
       });
     }

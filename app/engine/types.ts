@@ -1,5 +1,7 @@
 // What the engine's modules hand to one another: a book, how it is bound, how it was typeset, and what is marked in it.
 
+import type { IUniform, ShaderMaterial } from "three";
+
 import type { Stroke } from "../lib/strokes.ts";
 
 export type { Stroke };
@@ -9,7 +11,15 @@ export type Marks = Map<number, Stroke[]>;
 
 export type Rgb = [number, number, number];
 
-/** How a book is bound (`chooseLook` in textures.js). Its colours are hex colours. */
+/**
+ * A material with a shader of its own that says which uniforms it has (three.js takes any name for one).
+ * It is made with those very uniforms, checked by `satisfies` or by their type, so calling the new material a Shader is safe.
+ */
+export interface Shader<U extends Record<string, IUniform>> extends ShaderMaterial {
+  uniforms: U;
+}
+
+/** How a book is bound (`chooseLook` in textures.ts). Its colours are hex colours. */
 export type Look = {
   cloth: string;
   ink: string;
@@ -48,10 +58,13 @@ export type TextChoice = {
   hyphens?: boolean;
 };
 
-/** What a book is printed on (paper.js). */
+/** What a book is printed on (paper.ts). */
 export type PaperChoice = {
   type: string;
-  weight?: number;
+  /** g/m² */
+  gsm?: number;
+  /** 2: saved since two papers became heavier for their thickness (paper.ts, WAS) */
+  v?: number;
   surface?: number;
   sheen?: number;
   shade?: number;
@@ -157,6 +170,8 @@ export type BookMeta = {
   flagNames?: Record<number, string>;
   /** How many leaves have been turned */
   turns?: number;
+  /** Which leaves were turned by hand: a bit for each, in base64 */
+  handled?: string;
 
   // which page lies on which leaf (leaves.ts), and what it is called (text.ts)
   from?: number;

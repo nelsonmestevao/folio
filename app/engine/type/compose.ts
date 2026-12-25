@@ -850,9 +850,11 @@ export class Book {
     const { look, type, S, L } = this;
     // (a section's number before the first word makes way for the initial)
     const lead0 = runs.findIndex((r) => !r.n && !r.sec && r.t && r.t.trim());
+    // (it has text and is no note, so it is words; or none was found)
     const first = runs[lead0] as Words | undefined;
     if (!first || first.s & ~I || lead0 > 2) return { runs, cap: null };
     const before = runs.slice(0, lead0);
+    // (a run before it is a section's number, a note's call or empty: whatever it is, its text goes)
     const hidden = before.map((r): Run => ({
       ...(r as Words),
       t: "\u2060".repeat((r.t || "").length),
@@ -2259,7 +2261,7 @@ export class Book {
         !blocks[i].speaker &&
         (i === from || blocks[i].join)
       )
-        heads.push(blocks[i++] as HeadBlock);
+        heads.push(blocks[i++] as HeadBlock); // (its k is h, see above)
       const title = heads
         .map((h) => plainOf(h.runs))
         .filter(Boolean)

@@ -1,20 +1,26 @@
 // The paper itself: each type's sheet as the mill made it, fibre by fibre (tools/textures/paper.py), kept as one grey
-// picture of heights. The graphics chip turns that into the maps the pages read (bookmats.js), once, when a type is
+// picture of heights. The graphics chip turns that into the maps the pages read (bookmats.ts), once, when a type is
 // first wanted:
 //   near    the fibres, a 6.4 cm square: which way the surface tilts (RG), how high it stands (B)
 //   far     what is broader than a millimetre, 20.5 cm: its tilt (RG), how thick the pulp lies (B), flecks (A: 1 none)
 //   cockle  the slow waves a sheet dries into, 19 cm: their tilt (RG)
 // What was written on before paper, and by whom paper wasn't left white (tools/blender/skins.py), has two pictures: a finer
 // one of its height, and one of its colour (`skin`).
-// What age and hands do to it is in years.js.
+// What age and hands do to it is in years.ts.
 
-import * as THREE from 'three';
-import { Years } from './years.js';
+import * as THREE from "three";
+
+import type { PaperUniforms } from "./bookmats.ts";
+import type { Relief } from "./paper.ts";
+import { Years } from "./years.ts";
+
+/** A type's sheet, decoded; a skin has a picture of its colour besides. */
+type Picture = HTMLImageElement & { skin?: HTMLImageElement };
 
 export const NEAR_CM = 6.4;
 export const FAR_CM = 20.5;
 
-const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const VERT = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const NEAR = `uniform highp sampler2D src;
 uniform vec2 k;
 uniform float left;
@@ -72,13 +78,43 @@ void main() {
 }`;
 
 export class PaperMaps {
-  /** changed: called when the paper on screen has changed. slopes(type): what one step of a picture's value is (paper.js). */
-  constructor(renderer, { aniso = 4, changed = () => {}, relief }) {
+  renderer: THREE.WebGLRenderer;
+  changed: () => void;
+  relief: (type: string) => Relief;
+  near: THREE.WebGLRenderTarget;
+  far: THREE.WebGLRenderTarget;
+  cockle: THREE.WebGLRenderTarget;
+  pictures: Map<string, Promise<Picture>>;
+  skin: THREE.IUniform<THREE.Texture | null>;
+  type: string | null;
+  want: string;
+  cam: THREE.Camera;
+  quad: THREE.Mesh;
+  years: Years;
+  u?: PaperUniforms; // the leaves' shader (bookmats.ts, paperUniforms)
+
+  /** changed: called when the paper on screen has changed. slopes(type): what one step of a picture's value is (paper.ts). */
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    {
+      aniso = 4,
+      changed = () => {},
+      relief,
+    }: { aniso?: number; changed?: () => void; relief: (type: string) => Relief },
+  ) {
     this.renderer = renderer;
     this.changed = changed;
     this.relief = relief;
-    const map = (n) => {
-      const t = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, aniso) });
+    const map = (n: number) => {
+      const t = new THREE.WebGLRenderTarget(n, n, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: Math.min(4, aniso),
+      });
       t.texture.generateMipmaps = true;
       return t;
     };
@@ -88,7 +124,7 @@ export class PaperMaps {
     this.pictures = new Map(); // the last few types' pictures, decoded
     this.skin = { value: null }; // the colour of a skin, a texture
     this.type = null; // what the maps hold
-    this.want = 'wove';
+    this.want = "wove";
     this.cam = new THREE.Camera();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.quad.frustumCulled = false;
@@ -97,42 +133,43 @@ export class PaperMaps {
   }
 
   /** A type's picture. Offline, a type never fetched before shows book wove for now, and is tried again next time. */
-  picture(type) {
+  picture(type: string): Promise<Picture | null> {
     let p = this.pictures.get(type);
     this.pictures.delete(type);
     p ||= (async () => {
-      const load = async (name) => {
-        const img = new Image();
+      const load = async (name: string) => {
+        const img: Picture = new Image();
         img.src = `/media/paper/${name}.webp`;
         await img.decode();
         return img;
       };
       if (!this.relief(type).mean) return load(type);
-      const [img, skin] = await Promise.all([load(type), load(type + '-skin')]);
+      const [img, skin] = await Promise.all([load(type), load(type + "-skin")]);
       img.skin = skin;
       return img;
     })();
     this.pictures.set(type, p);
-    for (const old of [...this.pictures.keys()]) if (this.pictures.size > 3) this.pictures.delete(old);
+    for (const old of [...this.pictures.keys()])
+      if (this.pictures.size > 3) this.pictures.delete(old);
     return p.catch((e) => {
       this.pictures.delete(type);
-      if (type === 'wove') throw e;
+      if (type === "wove") throw e;
       return null;
     });
   }
 
   /** Fetch a type's picture ahead of need (a book chosen on the shelf). */
-  prepare(type = 'wove') {
+  prepare(type = "wove") {
     this.picture(type).catch(() => {});
   }
 
   /** Put a type's paper on the pages: as soon as its picture is there. */
-  async use(type = 'wove') {
+  async use(type = "wove") {
     this.want = type;
     if (this.type === type) return;
     try {
       const own = await this.picture(type);
-      if (this.want === type) this.make(own ? type : 'wove', own || (await this.picture('wove')));
+      if (this.want === type) this.make(own ? type : "wove", own || (await this.picture("wove"))!); // (book wove comes, or throws)
     } catch {
       /* (no picture: the pages stay smooth) */
     }
@@ -149,14 +186,19 @@ export class PaperMaps {
 
   /** Smooth paper, until there is a picture. */
   blank() {
-    const plain = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'void main() { gl_FragColor = vec4(0.5, 0.5, 0.5, 1.0); }', depthTest: false, depthWrite: false });
+    const plain = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: "void main() { gl_FragColor = vec4(0.5, 0.5, 0.5, 1.0); }",
+      depthTest: false,
+      depthWrite: false,
+    });
     this.draw(plain, this.near);
     this.draw(plain, this.far);
     plain.dispose();
     this.pass(COCKLE, {}, this.cockle);
   }
 
-  make(type, img) {
+  make(type: string, img: Picture) {
     const src = new THREE.Texture(img);
     src.flipY = false;
     src.generateMipmaps = false;
@@ -164,7 +206,10 @@ export class PaperMaps {
     src.needsUpdate = true;
     const r = this.relief(type);
     // (full value of a tilt: 4.2 of its standard deviations)
-    const k = new THREE.Vector2((0.5 * r.near) / (125 * 4.2 * r.slopeNear), (0.5 * r.far) / (800.8 * 4.2 * r.slopeFar));
+    const k = new THREE.Vector2(
+      (0.5 * r.near) / (125 * 4.2 * r.slopeNear),
+      (0.5 * r.far) / (800.8 * 4.2 * r.slopeFar),
+    );
     if (this.skin.value) this.skin.value.dispose();
     this.skin.value = null;
     if (img.skin) {
@@ -178,20 +223,39 @@ export class PaperMaps {
     }
     const n = img.skin ? 2048 : r.flecks ? 1024 : 512;
     if (this.far.width !== n) this.far.setSize(n, n);
-    this.pass(NEAR, { src: { value: src }, k: { value: k }, left: { value: img.skin ? 2048 : 0 } }, this.near);
-    this.pass(img.skin ? SKIN : FAR, { src: { value: src }, k: { value: k }, size: { value: n } }, this.far);
+    this.pass(
+      NEAR,
+      { src: { value: src }, k: { value: k }, left: { value: img.skin ? 2048 : 0 } },
+      this.near,
+    );
+    this.pass(
+      img.skin ? SKIN : FAR,
+      { src: { value: src }, k: { value: k }, size: { value: n } },
+      this.far,
+    );
     src.dispose();
     this.type = type;
     this.changed();
   }
 
-  pass(fragmentShader, uniforms, target) {
-    const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  pass(
+    fragmentShader: string,
+    uniforms: Record<string, THREE.IUniform>,
+    target: THREE.WebGLRenderTarget,
+  ) {
+    const m = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: VERT,
+      fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NoBlending,
+    });
     this.draw(m, target);
     m.dispose();
   }
 
-  draw(material, target) {
+  draw(material: THREE.Material, target: THREE.WebGLRenderTarget) {
     this.quad.material = material;
     const was = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(target);

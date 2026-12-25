@@ -1,6 +1,6 @@
 defmodule Folio.Library.Book.Look do
   @moduledoc """
-  How a book is bound, as `chooseLook` in `app/engine/textures.js` picks it. It
+  How a book is bound, as `chooseLook` in `app/engine/textures.ts` picks it. It
   comes from the uploader's browser and is drawn in everyone's, so a colour has
   to be a hex colour and the rest a known word.
   """

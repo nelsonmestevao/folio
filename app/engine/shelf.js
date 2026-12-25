@@ -6,16 +6,16 @@
 // hold) and carried along its row to a new place.
 
 import * as THREE from 'three';
-import { ageBookMaterials, BookModel, bookDims, makeBookMaterials, restyleBookMaterials, SHELF_SCALE } from './book3d.js';
-import { makeSkin, setBindingArt } from './binding.js';
-import { GATES } from './roomlight.js';
-import { PAGE_EDGE } from './bookmats.js';
-import { seedOf } from './years.js';
-import { coverPicture, printedTexture } from './textures.js';
-import { coverArt, spineArt } from './stamping.js';
-import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.js';
+import { ageBookMaterials, BookModel, bookDims, makeBookMaterials, restyleBookMaterials, SHELF_SCALE } from './book3d.ts';
+import { makeSkin, setBindingArt } from './binding.ts';
+import { GATES } from './roomlight.ts';
+import { PAGE_EDGE } from './bookmats.ts';
+import { seedOf } from './years.ts';
+import { coverPicture, printedTexture } from './textures.ts';
+import { coverArt, spineArt } from './stamping.ts';
+import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.ts';
 import { fromOf, leavesOf } from './leaves.ts';
-import { flagsOf, shelfFlagMesh, flagScreenBox, pickBox } from './markers.js';
+import { flagsOf, shelfFlagMesh, flagScreenBox, pickBox } from './markers.ts';
 
 import { clamp, smoothDamp, smoothstep } from './anim.ts';
 import * as store from './store.ts';
@@ -501,7 +501,7 @@ export class Shelf {
   }
 
   /**
-   * The shelf as the reading lights see it (lighting.js), in centimetres from the floor in front of the face-out book:
+   * The shelf as the reading lights see it (lighting.ts), in centimetres from the floor in front of the face-out book:
    * where a lamp stands, which way is up, what a far one is aimed at.
    */
   lampFrame() {
@@ -766,7 +766,7 @@ export class Shelf {
 
   /**
    * Every book you can see as an upright box: what each takes of its neighbours' light (its gates), and what they all
-   * take from the ground they stand on (stage.js).
+   * take from the ground they stand on (stage.ts).
    */
   layBoxes(force) {
     const { app } = this;

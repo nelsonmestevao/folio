@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
-import { Lighting } from './lighting.js';
+import { Lighting } from './lighting.ts';
 import { Palette, WALLS } from './palette.ts';
-import { Stage } from './stage.js';
-import { LampShow } from './lampshow.js';
-import { Titles } from './titles.js';
-import { edgesPicture } from './bookmats.js';
-import { loadBindings, setDefaultBinding } from './binding.js';
-import { restyleBookMaterials } from './book3d.js';
+import { Stage } from './stage.ts';
+import { LampShow } from './lampshow.ts';
+import { Titles } from './titles.ts';
+import { edgesPicture } from './bookmats.ts';
+import { loadBindings, setDefaultBinding } from './binding.ts';
+import { restyleBookMaterials } from './book3d.ts';
 import { UI } from './ui.js';
-import { Loupe } from './loupe.js';
+import { Loupe } from './loupe.ts';
 import * as store from './store.ts';
 import { makeBackup, openBackup, restoreBackup } from './backup.ts';
 import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './library.ts';
@@ -20,10 +20,10 @@ import { fromFor, fromOf, relay } from './leaves.ts';
 import { openPdf, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.ts';
 import { COVER_V, coverCut, judgeCover } from './cover.ts';
 import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.ts';
-import { chooseLook, hexToRgb, luminance } from './textures.js';
-import { PaperMaps } from './papermaps.js';
+import { chooseLook, hexToRgb, luminance } from './textures.ts';
+import { PaperMaps } from './papermaps.ts';
 import { resetBook } from './textbook.ts';
-import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
+import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.ts';
 import { clamp, lerp } from './anim.ts';
 
 const DEG = Math.PI / 180;
@@ -502,7 +502,7 @@ export class App {
   }
 
   // ---------------------------------------------------------------- paper
-  /** A book's paper, ready for the renderer: its own, or the library's (paper.js). */
+  /** A book's paper, ready for the renderer: its own, or the library's (paper.ts). */
   paperFor(meta) {
     return resolvePaper(meta.paper || (meta.text && meta.text.sheet) || this.libraryPaper, {
       scanTone: meta.pageTone || null,

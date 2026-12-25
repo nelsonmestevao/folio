@@ -3,12 +3,12 @@
 import { ICON, nameIt } from './icons.ts';
 import { sectionsOf } from './arrange.ts';
 import { fromOf, pageOf, readTo } from './leaves.ts';
-import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
-import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
-import { SPINES } from './stamping.js';
+import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.ts';
+import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.ts';
+import { SPINES } from './stamping.ts';
 import * as store from './store.ts';
-import { CLOTHS, CLOTH_NAMES } from './textures.js';
-import { flagsOf } from './markers.js';
+import { CLOTHS, CLOTH_NAMES } from './textures.ts';
+import { flagsOf } from './markers.ts';
 import { Numbers, fold } from './text.ts';
 import { $, choose, esc, field, fill, slider, typing } from './ui-common.ts';
 import { SKIN_TILES, coverPic, spinePic, spineSize, tile } from './ui-pictures.js';

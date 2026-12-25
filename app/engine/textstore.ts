@@ -1,5 +1,5 @@
 // What a book's PDF had to be read for, kept so it needn't be again: its words (text.ts) and small pictures of its pages
-// (thumbs.js). In a store of its own: nothing here that couldn't be made again, so when anything goes wrong it just isn't
+// (thumbs.ts). In a store of its own: nothing here that couldn't be made again, so when anything goes wrong it just isn't
 // there.
 
 const NAME = "folio-text";

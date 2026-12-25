@@ -1,5 +1,5 @@
 // The shape of a bound block of leaves, open, shut or anywhere between: its cross-section, from which every part
-// of the book is built (openbook.js).
+// of the book is built (openbook.ts).
 //
 // Section frame: x across the page, the gutter near x = 0, + to the right; z up from the table, the boards' inner
 // faces at z = 0. Everything is in centimetres. Right-hand curves run toward +x, left-hand ones toward −x; a
@@ -11,11 +11,29 @@
 //  - lower leaves start further out along the arch and reach further out: the fore-edge fans into a slope;
 //  - near the spine, where leaves part from the arch faster than they are thick, the block swells a little.
 
-import { clamp, lerp, smoothstep } from './anim.ts';
+import { clamp, lerp, smoothstep } from "./anim.ts";
 
 export const NLAY = 14; // layers of leaves drawn through a side's thickness
 export const NARC = 44; // points along a leaf
 const DEG = Math.PI / 180;
+
+/** Curves in the section frame: x, z and the angle at every station, layer after layer. */
+export type Layer = { X: Float32Array; Z: Float32Array; A: Float32Array };
+/** One side's layers, and how thick its leaves lie (cm). */
+export type Side = Layer & { h: number };
+/** What the block's shape comes from (cm): the page, how thick the leaves are together, how deep the spine's round is. */
+export type BlockDims = {
+  Wp: number;
+  Hp: number;
+  tp: number;
+  rd: number;
+  /** How far the pages dive into the gutter, against as far as they like (1) */
+  dive?: number;
+};
+/** A stack's surface, to look up: heights at M even steps out to x1, then down to nothing at xb. */
+export type Top = { tab: Float32Array; M: number; x1: number; xb: number; h: number };
+/** A place on a layer, and the way the leaf runs there. */
+export type Spot = { x: number; z: number; a: number };
 
 /** Arc-length stations along a leaf (0…1), close together near the gutter where it bends. */
 export const STATIONS = new Float32Array(NARC + 1);
@@ -48,14 +66,26 @@ const NQ = 56;
 const _e = new Float32Array(NQ);
 const _b = new Float32Array(NQ);
 const _h = new Float32Array(NQ);
-function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
+function leafCurve(
+  X: Float32Array,
+  Z: Float32Array,
+  A: Float32Array,
+  o: number,
+  W: number,
+  x0: number,
+  z0: number,
+  a0: number,
+  z1: number,
+  len: number,
+  droop: number,
+) {
   const rise = z1 - z0;
   // steps close together near the gutter, where the bend is
   let s0 = 0;
   for (let i = 0; i < NQ; i++) {
     const t = (i + 1) / NQ;
     const s1 = W * (0.12 * t + 0.88 * t * t);
-    const f = Math.min(QN, (((s0 + s1) / 2) / len) * QS);
+    const f = Math.min(QN, ((s0 + s1) / 2 / len) * QS);
     const j = Math.floor(f);
     const w = f - j;
     _e[i] = a0 * (TE[j] + (TE[j + 1] - TE[j]) * w) - droop * (TD[j] + (TD[j + 1] - TD[j]) * w);
@@ -85,11 +115,14 @@ function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
     const k1 = dz > 1e-4 ? k - err / dz : (lo + hi) / 2;
     k = k1 > lo && k1 < hi ? k1 : (lo + hi) / 2;
   }
-  const ang = (s) => {
+  const ang = (s: number) => {
     const f = Math.min(QN, (s / len) * QS);
     const j = Math.floor(f);
     const w = f - j;
-    const a = a0 * (TE[j] + (TE[j + 1] - TE[j]) * w) + k * (TB[j] + (TB[j + 1] - TB[j]) * w) - droop * (TD[j] + (TD[j + 1] - TD[j]) * w);
+    const a =
+      a0 * (TE[j] + (TE[j + 1] - TE[j]) * w) +
+      k * (TB[j] + (TB[j + 1] - TB[j]) * w) -
+      droop * (TD[j] + (TD[j + 1] - TD[j]) * w);
     return a > 1.5 ? 1.5 : a < -1.5 ? -1.5 : a;
   };
   let x = x0;
@@ -114,7 +147,7 @@ function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
 }
 
 /** A whole layer of a side, between two of the drawn ones: v from the board (0) to the page you read (1). */
-export function layerOf(S, v, out) {
+export function layerOf(S: Layer, v: number, out: Layer) {
   const n = NARC + 1;
   const f = clamp(v, 0, 1) * NLAY;
   const l = Math.min(NLAY - 1, Math.floor(f));
@@ -127,19 +160,46 @@ export function layerOf(S, v, out) {
   }
   return out;
 }
-export const layer = () => ({ X: new Float32Array(NARC + 1), Z: new Float32Array(NARC + 1), A: new Float32Array(NARC + 1) });
+export const layer = (): Layer => ({
+  X: new Float32Array(NARC + 1),
+  Z: new Float32Array(NARC + 1),
+  A: new Float32Array(NARC + 1),
+});
 const _la = layer();
 const _lb = layer();
 
 export class BlockShape {
+  d: BlockDims;
+  open: Layer[];
+  side: Side[];
+  key: string;
+  gutter: { x: number; z: number };
+  foot: [number, number];
+  // (these come with the first shape: solve or crossing)
+  hL!: number;
+  hR!: number;
+  openness!: number;
+  beta!: number;
+  /** A place in the left half's own frame, to where it is now; into `out` (x, z). */
+  turn!: (x: number, z: number, out: number[]) => number[];
+
   /** d: { Wp, Hp, tp, rd } (page width and height, thickness of the block, depth of its round). */
-  constructor(d) {
+  constructor(d: BlockDims) {
     this.d = d;
     const n = (NLAY + 1) * (NARC + 1);
     // open curves, per side (0 right, 1 left), layer 0 lying on the board … NLAY the page you read
-    this.open = [0, 1].map(() => ({ X: new Float32Array(n), Z: new Float32Array(n), A: new Float32Array(n) }));
-    this.side = [0, 1].map(() => ({ X: new Float32Array(n), Z: new Float32Array(n), A: new Float32Array(n), h: 0 }));
-    this.key = '';
+    this.open = [0, 1].map(() => ({
+      X: new Float32Array(n),
+      Z: new Float32Array(n),
+      A: new Float32Array(n),
+    }));
+    this.side = [0, 1].map(() => ({
+      X: new Float32Array(n),
+      Z: new Float32Array(n),
+      A: new Float32Array(n),
+      h: 0,
+    }));
+    this.key = "";
     this.gutter = { x: 0, z: 0 };
     this.foot = [0, 0]; // where each side's lowest leaf leaves the spine (its board stands off by this)
   }
@@ -148,7 +208,7 @@ export class BlockShape {
    * hL, hR: thickness of the leaves on the left and on the right. open: 1 lying open … 0 shut (the left side turned
    * over onto the right). Returns true when the shape changed.
    */
-  solve(hL, hR, open = 1) {
+  solve(hL: number, hR: number, open = 1) {
     const key = `${hL.toFixed(4)}|${hR.toFixed(4)}|${open.toFixed(4)}|${this.d.dive ?? 1}`;
     if (key === this.key) return false;
     this.key = key;
@@ -161,14 +221,13 @@ export class BlockShape {
   }
 
   /** The block lying open: the arch under the opening, then every layer's curve. */
-  solveOpen(hL, hR) {
+  solveOpen(hL: number, hR: number) {
     const { Wp } = this.d;
     const T = Math.max(1e-3, hL + hR);
     const q = (hR - hL) / T; // −1 all on the left … 1 all on the right
     // The opening's height. Even: the arch carries it to a good half of the stacks' height. Lopsided: the thick
     // side stands almost like a shut block and the opening is up near its top edge.
     const hi = Math.max(hL, hR);
-    const lo = Math.min(hL, hR);
     const lop = smoothstep(0.25, 1, Math.abs(q));
     const depth = Math.min(0.95, lerp(0.42 * hi + 0.1, 0.3 * hi + 0.12, lop)) * (this.d.dive ?? 1); // how far the page dives into the gutter
     const zg = Math.max(0.02, hi - depth + 0.02);
@@ -179,16 +238,20 @@ export class BlockShape {
       const top = Math.max(h, 0.001);
       // the angle at which the page you read leaves the gutter
       const drop = top - zg; // + it has to climb out of the gutter, − it comes down to a thinner stack
-      const aTop = drop > 0 ? Math.acos(clamp(1 - drop / Math.max(0.62, 0.75 * drop + 0.3), 0.18, 1)) : lerp(20, -26, smoothstep(0, 1.6, -drop)) * DEG;
+      const aTop =
+        drop > 0
+          ? Math.acos(clamp(1 - drop / Math.max(0.62, 0.75 * drop + 0.3), 0.18, 1))
+          : lerp(20, -26, smoothstep(0, 1.6, -drop)) * DEG;
       // the lowest leaf leaves the spine nearly flat, at the board
       const aLow = 7 * DEG;
       // along the arch from the opening (l = NLAY) down to the board (l = 0): each leaf starts one leaf's
       // thickness further along, square to its neighbour's start
       let x = 0;
       let z = zg;
-      const starts = [];
+      const starts: [number, number][] = [];
       const dv = top / NLAY;
-      const angAt = (v) => aLow + (Math.max(aTop, thick ? 20 * DEG : 8 * DEG) - aLow) * Math.pow(v, 0.62);
+      const angAt = (v: number) =>
+        aLow + (Math.max(aTop, thick ? 20 * DEG : 8 * DEG) - aLow) * Math.pow(v, 0.62);
       starts[NLAY] = [x, z];
       for (let l = NLAY - 1; l >= 0; l--) {
         const a = angAt((l + 0.5) / NLAY);
@@ -201,7 +264,7 @@ export class BlockShape {
       const zf = starts[0][1];
       const foot = Math.max(0.012, zg - top);
       const high = smoothstep(0.012, 0.4, foot); // how far its lowest leaf hangs clear of the board
-      const fit = (l) => {
+      const fit = (l: number) => {
         const v = l / NLAY;
         const s = starts[l];
         return [s[0], s[1] - (zf - foot) * (1 - v)];
@@ -210,7 +273,8 @@ export class BlockShape {
         const v = l / NLAY;
         const [x0, z0] = fit(l);
         const z1 = v * top + 0.012;
-        const a0 = l === NLAY ? aTop : Math.min(angAt(v), lerp(angAt(v), aTop, Math.max(v * v, high)));
+        const a0 =
+          l === NLAY ? aTop : Math.min(angAt(v), lerp(angAt(v), aTop, Math.max(v * v, high)));
         const rise = Math.abs(z1 - z0);
         const len = 0.24 + 0.3 * rise + 0.09 * v * top + 0.32 * Math.max(0, z0 - z1);
         const swell = 0.035 * v * Math.min(1, top / 1.2); // rad: the swell's far slope
@@ -224,7 +288,7 @@ export class BlockShape {
    * and both uncurl as they close. Each half is worked out in its own frame (its board at height 0, x away from the
    * gutter), then the left one is turned; `turn(x, z)` does the same for whatever is fixed to the left half.
    */
-  pose(open) {
+  pose(open: number) {
     const { Wp, rd } = this.d;
     const n = NARC + 1;
     const T = Math.max(1e-3, this.hL + this.hR);
@@ -295,7 +359,7 @@ export class BlockShape {
    * The top of a side as the leaves above it feel it: height at distance x from the gutter (in the side's own frame),
    * and its slope. Built from the top layer's curve.
    */
-  makeTop(sd) {
+  makeTop(sd: number): Top {
     const S = this.side[sd];
     const o = NLAY * (NARC + 1);
     const X = S.X.slice(o, o + NARC + 1);
@@ -323,7 +387,7 @@ export class BlockShape {
    * makes when it lands, `e` of the way. dir: +1 it goes from the right to the left. What lies still on either side is
    * the part of that stack the block doesn't belong to, in both shapes.
    */
-  crossing(a, b, dir, T, e) {
+  crossing(a: BlockShape, b: BlockShape, dir: number, T: number, e: number) {
     const n = NARC + 1;
     this.hL = dir > 0 ? a.hL : a.hL - T;
     this.hR = dir > 0 ? a.hR - T : a.hR;
@@ -362,7 +426,7 @@ export class BlockShape {
   }
 
   /** Point and angle on a layer (fraction v of the side's thickness, 0 at the board) at arc length s. */
-  at(sd, v, s, out = {}) {
+  at(sd: number, v: number, s: number, out: Partial<Spot> = {}) {
     const S = this.side[sd];
     const f = clamp(v, 0, 1) * NLAY;
     const l0 = Math.min(NLAY - 1, Math.floor(f));
@@ -371,7 +435,7 @@ export class BlockShape {
     let i = 0;
     while (i < NARC - 1 && STATIONS[i + 1] < t) i++;
     const fi = clamp((t - STATIONS[i]) / (STATIONS[i + 1] - STATIONS[i]), 0, 1);
-    const g = (Q) => {
+    const g = (Q: Float32Array) => {
       const a = l0 * (NARC + 1) + i;
       const b = a + NARC + 1;
       return lerp(lerp(Q[a], Q[a + 1], fi), lerp(Q[b], Q[b + 1], fi), fl);
@@ -379,6 +443,6 @@ export class BlockShape {
     out.x = g(S.X);
     out.z = g(S.Z);
     out.a = g(S.A);
-    return out;
+    return out as Spot; // (all three are in it now)
   }
 }

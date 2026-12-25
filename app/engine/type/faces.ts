@@ -1,6 +1,6 @@
 // A case of type: a face file (tools/type/fonts.py) opened, and words set from it. A word is a row of sorts, each with its
 // place: ligatures made, pairs kerned, small capitals and old-style figures taken where they are asked for. (That ink
-// spreads on paper, and no two letters are alike, is seen to when a page is drawn, as for any PDF: press.js.)
+// spreads on paper, and no two letters are alike, is seen to when a page is drawn, as for any PDF: press.ts.)
 
 import { greekNumber } from "./letters.ts";
 import { RTL, seen } from "./rtl.ts";

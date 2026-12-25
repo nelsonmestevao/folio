@@ -5,13 +5,21 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.min.mjs";
 
 import { onRight } from "./leaves.ts";
-import { printing, Sheets } from "./press.js";
+import { printing, Sheets } from "./press.ts";
+import type { Press } from "./press.ts";
 import type { Outline, Rgb } from "./types.ts";
 
 /** A page's picture. typed: how many of its letters are as printed on paper */
 export type PageCanvas = HTMLCanvasElement & { typed?: number };
 /** What is asked of the queue. The lower its priority, the sooner; ahead: nobody is waiting for it yet */
-type Ask<T> = { key: string; priority: number; ahead?: boolean; run: (lane: number) => Promise<T> };
+type Ask<T> = {
+  key: string;
+  priority: number;
+  ahead?: boolean;
+  /** For a small picture (thumbs.ts) */
+  thumb?: boolean;
+  run: (lane: number) => Promise<T>;
+};
 type Job = Ask<unknown> & {
   promise: Promise<unknown>;
   resolve: (got: unknown) => void;
@@ -190,7 +198,7 @@ class RenderQueue {
     this.pump();
     return job.promise as Promise<T>;
   }
-  cancelWhere(pred: (job: Ask<unknown>) => boolean) {
+  cancelWhere(pred: (job: Ask<unknown>) => boolean | undefined) {
     this.jobs = this.jobs.filter((j) => {
       if (pred(j)) {
         j.reject(new Error("cancelled"));
@@ -226,7 +234,7 @@ export const renderQueue = new RenderQueue();
 
 /**
  * Render a page into a canvas whose size fits `boxW × boxH` (the book's page box, so pages of
- * other sizes are letterboxed on paper instead of stretched). press: its type as printed on this paper (press.js); the
+ * other sizes are letterboxed on paper instead of stretched). press: its type as printed on this paper (press.ts); the
  * canvas then says how many letters that were (`typed`).
  */
 export async function renderPageToCanvas(
@@ -234,7 +242,7 @@ export async function renderPageToCanvas(
   pageNum: number,
   boxW: number,
   boxH: number,
-  { background = "#ffffff", press = null }: { background?: string; press?: object | null } = {},
+  { background = "#ffffff", press = null }: { background?: string; press?: Press | null } = {},
 ): Promise<PageCanvas> {
   const page = await doc.getPage(pageNum);
   const vp1 = page.getViewport({ scale: 1 });

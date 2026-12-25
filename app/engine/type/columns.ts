@@ -477,7 +477,7 @@ export class Columns {
       // (k = 0 lies on the left, against the spine at its right)
       const left = k % 2 === 0;
       pdf.page();
-      // (gold can only be written on something dark, wherever this PDF is looked at; paper.js knows this blue)
+      // (gold can only be written on something dark, wherever this PDF is looked at; paper.ts knows this blue)
       if (f.skin === "indigo") {
         pdf.ink(BLUE);
         pdf.rect(0, 0, W, H);

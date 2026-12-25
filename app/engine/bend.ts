@@ -6,9 +6,26 @@
 // line across the outer part of the page, tilted when it's held at a corner, always up, away from the stack beneath. With
 // `cone` the roll is tight at the corner you hold and broad where the fold leaves by the fore-edge.
 
-import { NARC, NLAY, STATIONS } from './block.js';
-import { LV, NR } from './airleaf.js';
-import { clamp, lerp } from './anim.ts';
+import { LV, NR } from "./airleaf.ts";
+import type { LeafMesh, Rest } from "./airleaf.ts";
+import { clamp, lerp } from "./anim.ts";
+import { NARC, NLAY, STATIONS } from "./block.ts";
+import type { BlockShape, Top } from "./block.ts";
+
+/** The roll of a leaf held by its edge. The fold line's angle, and where it runs, as shares of the page. */
+export type Curl = {
+  amount: number;
+  power: number;
+  span: number;
+  angle: number;
+  pivotU: number;
+  pivotV: number;
+  cone: number;
+};
+/** How a leaf is bent: t, 0 on the right … 1 on the left. */
+export type Bent = { t: number; bend: number; curl: Curl };
+/** What bending needs of the open book. */
+type Under = { shape: BlockShape; tops: Top[]; rest: Rest };
 
 const NC = NARC + 1;
 const SWAP = 0.16; // (of the turn) over which the curl unrolls before upright and rolls up again past it
@@ -17,7 +34,15 @@ const CONE_MAX = 1.8;
 const FREE = STATIONS.findIndex((t) => t > 0.1); // from this station on a leaf can lie on a stack (before, it's in the gutter)
 
 /** No curl. `span`: how far round the roll reaches at its full amount (cm); pivot: where the fold line runs. */
-export const uncurled = (angle = 0, pivotU = 0.74) => ({ amount: 0, power: 0.86, span: 32.4, angle, pivotU, pivotV: 0.5, cone: 0 });
+export const uncurled = (angle = 0, pivotU = 0.74): Curl => ({
+  amount: 0,
+  power: 0.86,
+  span: 32.4,
+  angle,
+  pivotU,
+  pivotV: 0.5,
+  cone: 0,
+});
 
 // the way along a leaf (0…1) to the station it's at
 const TAB = 1024;
@@ -30,8 +55,17 @@ for (let m = 0, i = 0; m <= TAB + 1; m++) {
 const TIP = STATIONS.map((s) => Math.pow(s, 1.6)); // `bend` grows toward the free edge like this
 
 /** How a leaf lies on either stack: its angle at every station, and what adding those up in steps misses of its curve. */
-const lying = { key: '', side: [0, 1].map(() => ({ x: 0, z: 0, A: new Float32Array(NC), dx: new Float32Array(NC), dz: new Float32Array(NC) })) };
-function lie(shape) {
+const lying = {
+  key: "",
+  side: [0, 1].map(() => ({
+    x: 0,
+    z: 0,
+    A: new Float32Array(NC),
+    dx: new Float32Array(NC),
+    dz: new Float32Array(NC),
+  })),
+};
+function lie(shape: BlockShape) {
   const { Wp } = shape.d;
   const key = `${shape.key}|${Wp}`;
   if (lying.key === key) return lying.side;
@@ -63,10 +97,10 @@ let along = new Float32Array(512);
 let out = new Float32Array(512);
 
 /**
- * Bend a leaf (airleaf.LeafMesh) to `st`: { t, bend, curl }. `book`: the open book it belongs to (openbook.js); overR,
+ * Bend a leaf (airleaf.LeafMesh) to `st`: { t, bend, curl }. `book`: the open book it belongs to (openbook.ts); overR,
  * overL: how many leaves lie between it and the stack on either side.
  */
-export function bendLeaf(leaf, st, book, overR = 0, overL = 0) {
+export function bendLeaf(leaf: LeafMesh, st: Bent, book: Under, overR = 0, overL = 0) {
   const { shape, tops, rest } = book;
   const { Wp, Hp } = shape.d;
   const [R, L] = lie(shape);

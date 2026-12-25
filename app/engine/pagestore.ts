@@ -25,7 +25,7 @@ const pages = async (mode: IDBTransactionMode) =>
 const of = (book: string, page = "") =>
   IDBKeyRange.bound(`${book}|${page}`, `${book}|${page}\uffff`);
 
-// A key: book | page | how high | how its type was printed (press.js; NONE: there is no type on it). Those kept before that
+// A key: book | page | how high | how its type was printed (press.ts; NONE: there is no type on it). Those kept before that
 // was done lack the last part.
 const NONE = "-";
 

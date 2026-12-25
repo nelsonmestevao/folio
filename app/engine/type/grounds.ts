@@ -1,5 +1,5 @@
 // What a page has on it before a word is written: the scribe's ruled lines, a school book's. Each is (pdf, book, n): n, the
-// page's place in the book, 0 a right-hand one. (What it is written on, papyrus, parchment or paper, is the app's: paper.js.)
+// page's place in the book, 0 a right-hand one. (What it is written on, papyrus, parchment or paper, is the app's: paper.ts.)
 
 import type { Pdf, Rgb } from "./pdf.ts";
 
