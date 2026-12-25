@@ -11,7 +11,7 @@ import { PickedWords } from "@/components/picked-words";
 import { RestoreDialog } from "@/components/restore-dialog";
 import { RoomPanel } from "@/components/room-panel";
 import { SettingsPanel } from "@/components/settings-panel";
-import { AddMenu, ArrangeMenu } from "@/components/shelf-menu";
+import { AddMenu, ArrangeMenu, MoreMenu, ShelvesMenu } from "@/components/shelf-menu";
 import { ShelfPanel } from "@/components/shelf-panel";
 import { Toast } from "@/components/toast";
 import { Tray } from "@/components/tray";
@@ -33,6 +33,8 @@ export function Interface() {
   return (
     <>
       <Tray />
+      {menu === "more-menu" ? <MoreMenu /> : null}
+      {menu === "shelves-menu" ? <ShelvesMenu /> : null}
       {menu === "add-menu" ? <AddMenu /> : null}
       {menu === "arrange-pop" ? <ArrangeMenu /> : null}
       {menu === "account-menu" ? <AccountMenu /> : null}

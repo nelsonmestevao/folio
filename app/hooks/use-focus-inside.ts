@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type RefObject, useLayoutEffect } from "react";
+import { type KeyboardEvent, type RefObject, useEffectEvent, useLayoutEffect } from "react";
 
 import { TYPED } from "@/engine/keys.ts";
 
@@ -21,6 +21,10 @@ export function useFocusInside(
   back: string,
   { onBox = false, toBefore = false } = {},
 ) {
+  // The button may move into More on rotation. Changing it should not restart focus in the panel.
+  const fallback = useEffectEvent(
+    () => document.getElementById(back) ?? document.getElementById("now-btn"),
+  );
   useLayoutEffect(() => {
     const at = box.current;
     if (!at) return;
@@ -32,10 +36,9 @@ export function useFocusInside(
       if (toBefore && before instanceof HTMLElement) before.focus({ preventScroll: true });
       // (what is gone, or is off, does not take it)
       if (!at.contains(document.activeElement)) return;
-      const button = document.getElementById(back) ?? document.getElementById("now-btn");
-      button?.focus({ preventScroll: true });
+      fallback()?.focus({ preventScroll: true });
     };
-  }, [box, back, onBox, toBefore]);
+  }, [box, onBox, toBefore]);
 }
 
 /** The panel or the menu around it takes the focus: what had it is done with, or is about to go. */

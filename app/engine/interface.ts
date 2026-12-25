@@ -265,7 +265,8 @@ export class UI {
 
   // ------------------------------------------------------------------ the bar
   /** In a bookcase, the name of the shelf you are at stands in the bar. */
-  setShelfName(name: string | null) {
+  setShelfName(name: string | null, emptyRow: boolean) {
+    engineState.set({ emptyRow });
     this.shelfName = name || "";
     this.syncName();
   }

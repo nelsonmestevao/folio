@@ -57,7 +57,7 @@ defmodule FolioWeb.E2E.TouchTest do
       &assert(&1 == [390, true])
     )
     |> assert_has("#account a")
-    |> assert_targets("signed out", 8, ~w(find-btn light-btn add-btn))
+    |> assert_targets("signed out", 5, [], "#bar")
   end
 
   test "the bar and its menus", %{conn: conn, user: user} do
@@ -70,8 +70,20 @@ defmodule FolioWeb.E2E.TouchTest do
     |> wait_until("folio.shelf.entries.length === 3")
     |> on_shelves(Enum.zip(books, ~w(One Two Three)))
     |> assert_has("#bar-name", text: "One")
-    # The ones in the middle of a group have a neighbour on both sides.
-    |> assert_targets("bar", 9, ~w(find-btn light-btn add-btn))
+    |> assert_has(".shelf-tools button", count: 4)
+    |> assert_targets("bar", 7, [], "#bar")
+    |> click("#bar-name")
+    |> assert_has("#shelves-menu", text: "Three")
+    |> click("#shelves-menu button", "Three")
+    |> assert_has("#panel-name", text: "Three")
+    |> click("#panel-close")
+    |> assert_has("#bar-name", text: "Three")
+    |> click("#more-btn")
+    |> assert_targets("more", 2, [], "#more-menu")
+    |> click("#settings-btn")
+    |> assert_has("#panel-name", text: "Settings")
+    |> click("#panel-close")
+    |> assert_has("#more-btn:focus")
     |> evaluate("document.querySelector('#sort-btn').click()")
     |> assert_has("#ap-shelves li", count: 3)
     |> assert_targets("arrange menu", 20, [], "#arrange-pop")
@@ -81,6 +93,9 @@ defmodule FolioWeb.E2E.TouchTest do
     |> evaluate("document.querySelector('#account-btn').click()")
     |> assert_has("#account-menu")
     |> assert_targets("account menu", 1, [], "#account-menu")
+    |> evaluate("void (folio.ui.closePopovers(), folio.createShelf('Empty'))")
+    |> assert_has("#bar-name", text: "Empty")
+    |> refute_has("#details-btn:not([disabled])")
   end
 
   test "the empty shelf, a message, and an account that is not known", %{conn: conn} do
@@ -119,8 +134,8 @@ defmodule FolioWeb.E2E.TouchTest do
       if (span.scrollWidth > span.clientWidth || toast.scrollHeight > toast.clientHeight)
         found.push(`cut off: ${words}`);
       if (box.left < 0 || box.right > innerWidth || box.top < 0) found.push(`outside: ${words}`);
-      for (const it of document.querySelectorAll("#tray, #tray canvas, #tray-mini")) {
-        if (getComputedStyle(it.closest("#tray, #tray-mini")).opacity === "0") continue;
+      for (const it of document.querySelectorAll("#tray, #tray canvas, #tray-mini, .phone-shelf #details-btn, .shelf-tools")) {
+        if (getComputedStyle(it.closest("#tray, #tray-mini") ?? it).opacity === "0") continue;
         const its = it.getBoundingClientRect();
         if (its.width && box.bottom > its.top && box.top < its.bottom)
           found.push(`over ${it.id || "a tool"}: ${words}`);
@@ -160,12 +175,27 @@ defmodule FolioWeb.E2E.TouchTest do
     |> evaluate("document.querySelector('#now-btn').click()")
     |> assert_has("#book-list li")
     |> assert_targets("list", 4, [], "#book-list")
+    |> type("#f-books", "zzz")
+    |> assert_targets("no matches", 4, [], "#book-list")
+    |> click("#book-list .clear-search")
+    |> assert_has("#book-list li")
     |> evaluate("document.querySelector('#book-list [aria-label=\"Tick several\"]').click()")
-    |> evaluate("document.querySelector('#book-list [aria-label=\"Tick all\"]').click()")
+    |> click("#book-list .filter button", "Select 1 book")
+    |> assert_targets("list with ticks", 5, [], "#book-list")
     |> assert_has("#book-list li.picked")
     |> evaluate("document.querySelector('#book-list [data-act=delete]').click()")
     |> assert_has("#book-list .confirm")
-    |> assert_targets("list with ticks", 7, ["Tick all", "Tick several"], "#book-list")
+    |> evaluate(
+      """
+      (() => {
+        const row = document.querySelector("#book-list li");
+        const ask = document.querySelector("#book-list .ask");
+        return row.getBoundingClientRect().top - ask.getBoundingClientRect().bottom;
+      })()
+      """,
+      &assert(&1 >= 0 and &1 <= 24)
+    )
+    |> assert_targets("delete question", 2, [], "#book-list .confirm")
   end
 
   # The bar has no room to spare here: a name may only take what the buttons leave.
@@ -186,11 +216,13 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#account-btn")
         |> on_long_shelf(book)
-        |> assert_bar_fits(9)
-        # A candle's minutes stand in the bar too.
+        |> assert_bar_fits(7)
+        # A candle's minutes are in More, away from the shelf's name.
         |> evaluate("void (folio.lighting.lightCandle(60), folio.ui.syncLight(folio.lighting))")
+        |> click("#more-btn")
         |> wait_until("/60|59/.test(document.querySelector('#light-time').textContent)")
-        |> assert_bar_fits(9)
+        |> press("#light-btn", "Escape")
+        |> assert_bar_fits(7)
       end
 
       test "signed out", %{conn: conn, book: book} do
@@ -199,7 +231,7 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#sign-in")
         |> on_long_shelf(book)
-        |> assert_bar_fits(9)
+        |> assert_bar_fits(7)
       end
 
       test "signed out, with notes that wait", %{conn: conn, user: user, book: book} do
@@ -216,7 +248,7 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#sign-in", text: "1 change not saved")
         |> on_long_shelf(book)
-        |> assert_bar_fits(9)
+        |> assert_bar_fits(7)
       end
     end
   end
@@ -237,8 +269,11 @@ defmodule FolioWeb.E2E.TouchTest do
       |> wait_until("folio.shelf.entries.length === 1")
       |> on_shelves([{book, "One"}])
       |> wait_until("document.querySelector('#bar-name')?.textContent === 'One'")
-      |> evaluate("document.querySelector('#bar-name').checkVisibility()", &refute/1)
-      # The menu that leads to the shelves says it.
+      |> evaluate(
+        "document.querySelector('#bar-name').getBoundingClientRect().bottom",
+        &assert(&1 <= 60)
+      )
+      |> assert_bar_fits(7)
       |> evaluate("document.querySelector('#sort-btn').click()")
       |> assert_has("#ap-shelves li", text: "One")
     end
@@ -287,7 +322,9 @@ defmodule FolioWeb.E2E.TouchTest do
       |> evaluate("folio.ui.openSettings()")
       |> assert_has("#panel .papers")
       |> assert_small("settings", "#panel", %{})
-      |> evaluate("void (folio.ui.closePanel(), document.querySelector('#light-btn').click())")
+      |> evaluate("void folio.ui.closePanel()")
+      |> click("#more-btn")
+      |> click("#light-btn")
       |> assert_has("#light-pop")
       |> assert_small("light", "#light-pop", %{"swatches" => {42, 44}})
     end
@@ -401,7 +438,7 @@ defmodule FolioWeb.E2E.TouchTest do
   end
 
   # `small`: those that stay narrower than 44 px, and are at least 42.
-  defp assert_targets(conn, what, at_least, small, within \\ "*") do
+  defp assert_targets(conn, what, at_least, small, within) do
     measure = String.replace(@measure, "WITHIN", within)
 
     evaluate(conn, measure, fn found ->

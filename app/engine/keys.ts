@@ -8,7 +8,13 @@ const PRESSED = new Set(["BUTTON", "A", "SUMMARY"]);
 export const TYPED = "input:not([type=checkbox], [type=range]), select, textarea";
 
 /** What opens from a button and is a list of things to do: it keeps the keys for itself. */
-export const MENUS = new Set(["add-menu", "arrange-pop", "account-menu"]);
+export const MENUS = new Set([
+  "more-menu",
+  "shelves-menu",
+  "add-menu",
+  "arrange-pop",
+  "account-menu",
+]);
 
 /**
  * byKeys: someone went there with the keyboard: not with a click, and it didn't only get the focus back. inDialog: a dialog
