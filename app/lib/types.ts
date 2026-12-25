@@ -3,14 +3,96 @@
 
 
 
+export type UUID = string;
+
+// User Schema
+export type UserResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "avatarUrl" | "email" | "id" | "name";
+  avatarUrl: string | null;
+  email: string;
+  id: UUID;
+  name: string | null;
+};
 
 
 
+export type UserAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "avatarUrl" | "email" | "id" | "name";
+  avatarUrl: string | null;
+  email: string;
+  id: UUID;
+  name: string | null;
+};
 
 
+export type UserFilterInput = {
+  and?: Array<UserFilterInput>;
+  or?: Array<UserFilterInput>;
+  not?: Array<UserFilterInput>;
+
+  avatarUrl?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  email?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  name?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
 
 
+};
 
+
+export const userFilterFields = ["avatarUrl", "email", "id", "name"] as const;
+export type UserFilterField = (typeof userFilterFields)[number];
+
+
+export const userSortFields = ["avatarUrl", "email", "id", "name"] as const;
+export type UserSortField = (typeof userSortFields)[number];
 
 
 // Utility Types

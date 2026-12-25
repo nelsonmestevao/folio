@@ -4,6 +4,16 @@ import Config
 config :folio, Oban, testing: :manual
 config :folio, token_signing_secret: "test-only-not-a-secret-test-only-not-a-secret"
 
+# Tests sign in through FolioWeb.FakeGoogle, at the address of this endpoint.
+config :folio, :google,
+  base_url: "http://localhost:4002/fake-google",
+  client_id: "fake-id",
+  client_secret: "fake-secret",
+  redirect_uri: "http://localhost:4002/auth/user/google/callback"
+
+# No server runs during `mix test`, so requests to the fake Google skip HTTP.
+config :ash_authentication, http_adapter: {FolioWeb.FakeGoogleAdapter, []}
+
 # The tests read this password from here, so each run can have its own.
 config :folio, :sysadmin_auth,
   username: "sysadmin",

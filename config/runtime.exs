@@ -39,6 +39,33 @@ if config_env() == :dev do
     password: System.get_env("AUTH_PASSWORD", "sysadmin")
 end
 
+# Sign-in with Google. README.md says how to get these. An empty variable counts
+# as a missing one.
+google_env = fn name ->
+  if (value = System.get_env(name)) && value != "", do: value
+end
+
+if config_env() == :dev do
+  origin = "http://localhost:#{System.get_env("PORT", "4000")}"
+  client_id = google_env.("GOOGLE_CLIENT_ID")
+
+  # Without an ID, people sign in through FolioWeb.FakeGoogle.
+  {base_url, client_secret} =
+    if client_id do
+      {"https://accounts.google.com",
+       google_env.("GOOGLE_CLIENT_SECRET") ||
+         raise("environment variable GOOGLE_CLIENT_SECRET is missing. GOOGLE_CLIENT_ID is set.")}
+    else
+      {origin <> "/fake-google", "fake-secret"}
+    end
+
+  config :folio, :google,
+    base_url: base_url,
+    client_id: client_id || "fake-id",
+    client_secret: client_secret,
+    redirect_uri: google_env.("GOOGLE_REDIRECT_URI") || origin <> "/auth/user/google/callback"
+end
+
 # ## Using releases
 #
 # If you use `mix release`, you need to explicitly enable the server
@@ -81,6 +108,10 @@ end
 # only one to set E2E and the PW_* variables below, to "true" or not at all.
 if config_env() == :test and System.get_env("E2E") == "true" do
   config :folio, FolioWeb.Endpoint, server: true
+
+  # There is a server here, so ask the fake Google over HTTP, as in development.
+  config :ash_authentication,
+    http_adapter: {Assent.HTTPAdapter.Finch, supervisor: AshAuthentication.Finch}
 
   # Oban Web needs these metrics, which the tests' manual mode leaves out.
   config :oban_met, auto_testing_modes: [:manual]
@@ -192,6 +223,23 @@ if config_env() == :prod do
         environment variable TOKEN_SIGNING_SECRET is missing.
         You can generate one by calling: mix phx.gen.secret
         """)
+
+  # Always the real Google: no variable can point this somewhere else.
+  google =
+    for {key, name} <- [
+          client_id: "GOOGLE_CLIENT_ID",
+          client_secret: "GOOGLE_CLIENT_SECRET",
+          redirect_uri: "GOOGLE_REDIRECT_URI"
+        ] do
+      {key,
+       google_env.(name) ||
+         raise("""
+         environment variable #{name} is missing.
+         README.md says how to make a Google client.
+         """)}
+    end
+
+  config :folio, :google, [base_url: "https://accounts.google.com"] ++ google
 
   # Encrypts the attributes that AshCloak marks. Losing this key loses them.
   cloak_key =

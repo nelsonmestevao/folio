@@ -13,6 +13,9 @@ defmodule FolioWeb.Endpoint do
     same_site: "Lax"
   ]
 
+  @doc "How the session cookie is made. The browser tests make one too."
+  def session_options, do: @session_options
+
   socket "/live", Phoenix.LiveView.Socket,
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]

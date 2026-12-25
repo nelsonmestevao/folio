@@ -42,6 +42,12 @@ defmodule FolioWeb.Router do
     plug :set_actor, :user
   end
 
+  # A sign-in with Google leaves the site by a link and redirects, never by a
+  # form, so `form-action 'self'` can stay as it is.
+  pipeline :sign_in do
+    plug FolioWeb.ReturnTo
+  end
+
   # The tools under /sysadmin. Basic auth runs first, so a request without the
   # password never reaches the session, and gets the same 404 or 401 whatever
   # it accepts.
@@ -70,5 +76,20 @@ defmodule FolioWeb.Router do
 
     # The generated TypeScript client calls this
     post "/rpc/run", AshTypescriptRpcController, :run
+
+    # Not a GET, so it needs the CSRF token
+    delete "/sign-out", AuthController, :sign_out
+  end
+
+  # /auth/user/google and /auth/user/google/callback
+  scope "/", FolioWeb do
+    pipe_through [:browser, :sign_in]
+
+    auth_routes AuthController, Folio.Accounts.User
+  end
+
+  # In development and tests only: a prod compile leaves the module out.
+  if match?({:module, _}, Code.ensure_compiled(FolioWeb.FakeGoogle)) do
+    forward "/fake-google", FolioWeb.FakeGoogle
   end
 end

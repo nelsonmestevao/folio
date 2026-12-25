@@ -10,7 +10,7 @@ defmodule FolioWeb.E2E.ShelfTest do
     |> visit(~p"/")
     |> assert_has("canvas#stage[aria-label=Bookshelf]")
     |> assert_has("button[aria-label='Add books']")
-    |> evaluate("window.folio.renderer.info.render.frame", &assert(&1 > 0))
+    |> wait_until("window.folio?.renderer.info.render.frame > 0")
   end
 
   test "a PDF becomes a book", %{conn: conn} do
@@ -78,9 +78,18 @@ defmodule FolioWeb.E2E.ShelfTest do
   defp open_book(conn) do
     conn
     |> assert_has("#details-btn:not([disabled])")
+    # While a book still turns, Enter only asks for it to open later.
+    |> let_it_play()
     |> press("body", "Enter")
     |> assert_has("body[data-mode=reading]")
     |> let_it_play()
+  end
+
+  defp wait_until(conn, expression) do
+    unwrap(conn, fn %{frame_id: frame_id} ->
+      {:ok, _} =
+        PlaywrightEx.Frame.wait_for_function(frame_id, expression: expression, timeout: 10_000)
+    end)
   end
 
   # A picture that is missing leaves a plain colour, which no other test notices.
