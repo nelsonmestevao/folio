@@ -90,6 +90,7 @@ export class Typing {
     const margin = this.spaceAt(page, u, v);
     if (!margin && !this.roomForPaper(page)) return;
     const [ink, paper] = [inkSettings.typeColor().rgb, inkSettings.paperColor().rgb];
+    if (!margin) this.app.sounds.play("stick");
     this.openNote(page, null, begun({ u, v, margin, ink, paper }, aspect));
   }
 
@@ -216,12 +217,14 @@ export class Typing {
   typeWords(text: string) {
     const { typing, aspect } = this.ink;
     if (!typing) return;
+    if (text !== typing.now.t) this.app.sounds.play("key");
     const room = this.roomFor(typing.page, typing.now);
     const { note, full } = withWords(typing.now, text, room, aspect);
     if (full && !typing.now.paper && this.roomForPaper(typing.page)) {
       const paper = onPaper(typing.now, inkSettings.paperColor().rgb, aspect, true);
       const longer = withWords(paper, text, wholePage(aspect), aspect);
       if (!longer.full) {
+        this.app.sounds.play("stick");
         this.ink.retype(longer.note);
         this.tellTyping();
         return;
@@ -249,6 +252,7 @@ export class Typing {
       const paper = onPaper(changed, inkSettings.paperColor().rgb, aspect, true);
       if (paper.pts[3]! > 1) return this.tellTyping(false, true);
       this.ink.retype(paper);
+      this.app.sounds.play("stick");
     } else this.ink.retype(note);
     this.tellTyping();
   }
@@ -263,6 +267,7 @@ export class Typing {
       const next = onPaper(now, inkSettings.paperColor().rgb, aspect, true);
       if (next.pts[3]! > 1) return this.tellTyping(false, true);
       this.ink.retype(next);
+      this.app.sounds.play("stick");
     } else {
       const { paper: _, origin, fold: _fold, ...ink } = now;
       const [x, y, right] = origin ?? (now.pts as [number, number, number, number]);
@@ -296,6 +301,7 @@ export class Typing {
         return true;
       });
       if (!found) return this.app.ui.toast("Try smaller letters to fit this note on the page.");
+      this.app.sounds.play("fold");
     }
     this.tellTyping();
   }
@@ -342,6 +348,7 @@ export class Typing {
   foldNote() {
     const { typing } = this.ink;
     if (!typing?.now.paper) return;
+    this.app.sounds.play("fold");
     if (typing.now.t.trim()) this.ink.retype({ ...typing.now, fold: true });
     this.finishTyping();
   }
@@ -354,6 +361,7 @@ export class Typing {
   }
 
   unfold(page: number, s: TypedNote) {
+    this.app.sounds.play("fold");
     const { fold: _, ...open } = s;
     this.ink.swap(page, s, open);
     this.updateBar();
@@ -409,6 +417,7 @@ export class Typing {
         else {
           paper.origin = [previous.pts[0]!, previous.pts[1]!, previous.pts[2]!, previous.w];
           this.ink.retype(paper);
+          this.app.sounds.play("stick");
         }
       } else this.ink.retype(previous);
     }

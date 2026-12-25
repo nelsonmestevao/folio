@@ -101,6 +101,29 @@ defmodule FolioWeb.E2E.TypedTest do
     end)
   end
 
+  test "book sounds are off until chosen, and the switch is remembered", %{conn: conn} do
+    switch = "#panel [aria-label='Page turns, typing and post-its']"
+
+    conn
+    |> visit(~p"/")
+    |> assert_has("#settings-btn")
+    |> click("#settings-btn")
+    |> assert_has(switch <> "[aria-checked=false]")
+    |> click(switch)
+    |> assert_has(switch <> "[aria-checked=true]")
+    |> wait_until("folio.sounds.context?.state === 'running'")
+    |> visit(~p"/")
+    |> click("#settings-btn")
+    |> assert_has(switch <> "[aria-checked=true]")
+    |> evaluate("void folio.sounds.play('turn')")
+    |> evaluate("void (window.audio = folio.sounds.context)")
+    |> click(switch)
+    |> assert_has(switch <> "[aria-checked=false]")
+    |> wait_until("window.audio.state === 'closed'")
+    |> evaluate("void folio.sounds.play('key')")
+    |> evaluate("!folio.sounds.context", &assert/1)
+  end
+
   test "a post-it is typed, dyed, moved, folded, opened and thrown away", context do
     %{conn: conn, user: user, book: book} = context
 

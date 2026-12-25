@@ -518,14 +518,14 @@ export function saveLibraryPaper(p: PaperChoice) {
     /* not remembered */
   }
 }
-function loadSwitch(key: string) {
+export function loadSwitch(key: string) {
   try {
     return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 }
-function saveSwitch(key: string, on: boolean) {
+export function saveSwitch(key: string, on: boolean) {
   try {
     localStorage.setItem(key, on ? "1" : "0");
   } catch {

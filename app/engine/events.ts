@@ -296,6 +296,7 @@ export type EngineActions = {
   showSettings(part: SettingsPart): void;
   /** Not `final`: a slider still moves */
   setLibraryPaper(paper: PaperChoice, final: boolean): void;
+  setSounds(on: boolean): void;
   /** Books wear as they are read */
   setWears(on: boolean): void;
   /** The other side's print shows more */

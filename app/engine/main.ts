@@ -54,6 +54,7 @@ import { openPdf, renderPageToCanvas, samplePages, TONE_V } from "./pdfdoc.ts";
 import { Reader } from "./reader.ts";
 import { Shelf, SHELF_Z } from "./shelf.ts";
 import type { Entry, PutDown, ShelfRow } from "./shelf.ts";
+import { BookSounds } from "./sounds.ts";
 import { Stage } from "./stage.ts";
 import * as store from "./store.ts";
 import { keepChoice } from "./textbook.ts";
@@ -188,6 +189,7 @@ export class App {
   /** How many pages of a book are written on */
   marks: Map<string, number>;
   libraryPaper: PaperChoice;
+  readonly sounds = new BookSounds();
   livingWear: boolean;
   strongThrough: boolean;
   handledCache: WeakMap<BookMeta, { src: string | undefined; bits: Uint8Array }>;
