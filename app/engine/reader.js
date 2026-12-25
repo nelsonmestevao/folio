@@ -1,30 +1,30 @@
 // The open book: how it opens and closes, its frame-by-frame life, flags, paper, tools and the bar. Turning leaves,
 // gestures, the fit on screen and the pages' images are in modules of their own, joined on at the end.
 import * as THREE from 'three';
-import { OpenBook } from './openbook.js';
-import { Leaf } from './leaf.js';
-import { LV, NR } from './airleaf.js';
-import { NARC, STATIONS } from './block.js';
-import { BookLight } from './booklight.js';
-import { seedOf } from './years.js';
-import { END_OF_SKIN, END_TINT, dressOpenBook, lightUniforms, openBookMaterials } from './bookmats.js';
-import { bindingKind, bindingMaps } from './binding.js';
+import { OpenBook } from './openbook.ts';
+import { Leaf } from './leaf.ts';
+import { LV, NR } from './airleaf.ts';
+import { NARC, STATIONS } from './block.ts';
+import { BookLight } from './booklight.ts';
+import { seedOf } from './years.ts';
+import { END_OF_SKIN, END_TINT, dressOpenBook, lightUniforms, openBookMaterials } from './bookmats.ts';
+import { bindingKind, bindingMaps } from './binding.ts';
 import { firstInside, leavesOf, moved, onRight, pageOf, pagesAt, spreadOf } from './leaves.ts';
-import { FLAG, flagsOf, makeFlagMesh, flagMatrix, flagScreenBox, pickBox } from './markers.js';
-import { applyPaper } from './paper.js';
+import { FLAG, flagsOf, makeFlagMesh, flagMatrix, flagScreenBox, pickBox } from './markers.ts';
+import { applyPaper } from './paper.ts';
 import { InkLayer } from './ink.js';
 import { openPdf, renderQueue, readOutline } from './pdfdoc.ts';
 import * as pagestore from './pagestore.ts';
-import { canvasTexture, standInPage } from './textures.js';
+import { canvasTexture, standInPage } from './textures.ts';
 import * as store from './store.ts';
 import { DEG, _N, _P, _T, _U, _e, _m, _q, _v, _w } from './reader-common.ts';
 import { ReaderFit } from './reader-fit.js';
 import { Pages } from './pages.js';
-import { Turning } from './turning.js';
+import { Turning } from './turning.ts';
 import { Gestures } from './gestures.js';
 import { View } from './reader-view.js';
 import { Words } from './words.js';
-import { Thumbs } from './thumbs.js';
+import { Thumbs } from './thumbs.ts';
 import { clamp, lerp, seg, easeInOutCubic, easeOutCubic, easeInOutSine, smoothDamp, smoothstep } from './anim.ts';
 
 // (s) A book opens a few leaves short of your place, as a hand opens it; those last ones fall over after the cover.
@@ -57,7 +57,7 @@ export class Reader {
     this.penUpAt = -1e9;
     this.pool = [];
     this.leafOf = new Map();
-    this.flights = []; // leaves on their way over (turning.js)
+    this.flights = []; // leaves on their way over (turning.ts)
     this.lifted = null; // the leaf whose edge the mouse has raised
     this.fan = null; // a jump: many leaves going over in one block (jump.js)
     this.sheets = []; // the leaves in the air as the light and the shadow see them, from the right-hand side to the left
@@ -425,7 +425,7 @@ export class Reader {
       this.applyPose(P.out);
       open = seg(tl, OPEN.coverAt, OPEN.cover, easeInOutSine);
       this.app.shelf.openGap = seg(tl, OPEN.gapAt, OPEN.gap, easeInOutCubic);
-      this.app.stage.strength = 1 - way; // (off the shelf: it's the table under it now, openbook.js)
+      this.app.stage.strength = 1 - way; // (off the shelf: it's the table under it now, openbook.ts)
     } else if (this.phase === 'closing') {
       busy = true;
       const tl = this.tl;
@@ -515,7 +515,7 @@ export class Reader {
 
   // =============================================================== light
   /**
-   * The light the book lies in is worked out for how it lies (lightfield.js), a few milliseconds every frame, and
+   * The light the book lies in is worked out for how it lies (lightfield.ts), a few milliseconds every frame, and
    * shown when it's done. While covers or a block of leaves swing, the pages' own light is worked out every frame.
    */
   updateLight() {
@@ -558,7 +558,7 @@ export class Reader {
       if (!l || !l.active || l.far || l.cone || !l.feet || here <= 0) v.set(0, 0, 0, 0);
       else {
         _v.copy(l.feet[1]).applyMatrix4(_m.copy(this.lightFrame.matrix).invert());
-        v.set(_v.x, _v.y, l.foot, here * l.there); // (there as much as you see of it: lampshow.js)
+        v.set(_v.x, _v.y, l.foot, here * l.there); // (there as much as you see of it: lampshow.ts)
       }
     });
   }
@@ -841,7 +841,7 @@ export class Reader {
   }
 
 
-  /** What years and hands left on a leaf (years.js), as far as this book's have come; on a leaf put away, nothing. */
+  /** What years and hands left on a leaf (years.ts), as far as this book's have come; on a leaf put away, nothing. */
   ageLeaf(leaf, k = leaf.k) {
     const { years } = this.app.shared.paper;
     const r = this.paperRes;
@@ -1173,7 +1173,7 @@ export class Reader {
 }
 
 // The reader's parts, each in its own module, joined into one class: the fit (reader-fit.js), one page or both
-// (reader-view.js), the pages' images (pages.js) and small pictures (thumbs.js), turning leaves (turning.js), gestures
+// (reader-view.js), the pages' images (pages.js) and small pictures (thumbs.ts), turning leaves (turning.ts), gestures
 // (gestures.js) and the words (words.js).
 for (const part of [ReaderFit, View, Pages, Turning, Gestures, Words, Thumbs]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);

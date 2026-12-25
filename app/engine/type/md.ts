@@ -450,6 +450,7 @@ function tidied(story: Story, name: string) {
         b.runs = b.runs.slice(1);
         if (b.runs[0]?.t) b.runs[0].t = b.runs[0].t.trimStart();
       } else {
+        // (who() read the name from the first run's words; the second is asked for its own)
         b.runs[0] = { ...(b.runs[0] as Words), t: w + "." };
         if (b.runs[1]?.t) b.runs[1] = { ...(b.runs[1] as Words), t: " " + b.runs[1].t.trimStart() };
       }

@@ -12,12 +12,41 @@
 // (`Years`): so every leaf has its own, and a page costs no more to draw than a new one. Nothing is stored: a book's
 // history follows from its id (`seedOf`), and is the same every time.
 
-import * as THREE from 'three';
+import * as THREE from "three";
+
+import type { Paper } from "./paper.ts";
+import type { PaperMaps } from "./papermaps.ts";
+
+/** How knocked about a binding is, and which book it is (`seedOf`). */
+export type Hurt = { wear: number; seed: number };
+/** What a book's marks depend on: its number, how many leaves it has, its page (cm), and if it is bound in leather. */
+export type Past = { seed: number; leaves: number; W: number; H: number; leather?: boolean };
+/** One leaf's two pictures: what is on it, and how it is bent; `v` what they were drawn from, `refs` how many show them. */
+export type LeafPast = {
+  key: string;
+  v: number[];
+  W: number;
+  H: number;
+  stain: THREE.WebGLRenderTarget;
+  bend: THREE.WebGLRenderTarget;
+  refs: number;
+  used: number;
+};
+type YearUniforms = {
+  tCloud: THREE.IUniform<THREE.Texture>;
+  tCockle: THREE.IUniform<THREE.Texture>;
+  size: THREE.IUniform<THREE.Vector2>;
+  leaf: THREE.IUniform<THREE.Vector4>;
+  book: THREE.IUniform<THREE.Vector4>;
+  K: THREE.IUniform<THREE.Vector2>;
+  cockle: THREE.IUniform<number>;
+  deckle: THREE.IUniform<number>;
+};
 
 /** A book's own number, 0 … 1: which spots it has, and where it was read. */
-export function seedOf(meta) {
+export function seedOf(meta: { id?: string } | null | undefined) {
   let h = 2166136261;
-  for (const c of String((meta && meta.id) || '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  for (const c of String((meta && meta.id) || "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   h ^= h >>> 13;
   h = Math.imul(h, 0x5bd1e995);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
@@ -158,17 +187,27 @@ void main() {
  * A board's corners, knocked: x, y from its middle, fore: on which side its fore-edge is (±1); moves by [dx, dy, dz].
  * hurt: { wear, seed }.
  */
-export function knocked(hurt, x, y, W, H, fore, which = 0) {
+export function knocked(
+  hurt: Hurt,
+  x: number,
+  y: number,
+  W: number,
+  H: number,
+  fore: number,
+  which = 0,
+) {
   const a = Math.max(0, W / 2 - fore * x);
   const b = Math.max(0, H / 2 - Math.abs(y));
-  const r = (m) => Math.abs(Math.sin((hurt.seed * 97 + which * 5.3 + (y > 0 ? 2.1 : 0)) * m)); // (each corner its own knocks)
+  const r = (m: number) =>
+    Math.abs(Math.sin((hurt.seed * 97 + which * 5.3 + (y > 0 ? 2.1 : 0)) * m)); // (each corner its own knocks)
   const k = hurt.wear * (0.25 + r(41.7)) * 0.17 * Math.exp(-(a * a + b * b) / 0.22);
   const lean = 0.35 + 0.65 * r(17.9);
   return [-fore * k * lean, -Math.sign(y) * k * (1.35 - lean), k * 0.9 * (r(63.1) - 0.5)];
 }
 
 // ------------------------------------------------------------------ worked out per leaf
-const VERT = 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const VERT =
+  "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 // Clouds of four sizes that repeat (4, 8, 16 and 32 across), each with its finer parts.
 const CLOUDS = /* glsl */ `
 varying vec2 vUv;
@@ -428,12 +467,12 @@ const float STAIN_FULL = ${FULL.toFixed(1)};
 const float RIM_CM = ${RIM.toFixed(2)};
 `;
 
-const plain = (rgba) => {
+const plain = (rgba: number[]) => {
   const t = new THREE.DataTexture(new Uint8Array(rgba), 1, 1);
   t.needsUpdate = true;
   return t;
 };
-export const CLEAN = plain([0, 0, 0, 0]);
+export const CLEAN: THREE.Texture = plain([0, 0, 0, 0]);
 /** The scuffs' picture, shared by all bindings (a uniform); made when the first worn or old one wants it. */
 export const scuffs = { value: CLEAN };
 
@@ -442,14 +481,32 @@ const KEEP = 12;
 
 /** The leaves' pictures: made when wanted, kept for a few. */
 export class Years {
-  constructor(paper) {
+  paper: PaperMaps;
+  sheets: LeafPast[];
+  clock: number;
+  drawn: number;
+  clouds: THREE.WebGLRenderTarget;
+  fresh: boolean;
+  u: YearUniforms;
+  stain: THREE.ShaderMaterial;
+  shape: THREE.ShaderMaterial;
+  scuffed?: THREE.WebGLRenderTarget;
+
+  constructor(paper: PaperMaps) {
     this.paper = paper; // (PaperMaps: its renderer, its cockle)
     this.sheets = []; // { key, stain, bend, refs, used }
     this.clock = 0;
     this.drawn = 0;
-    this.clouds = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.clouds = new THREE.WebGLRenderTarget(512, 512, {
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+    });
     this.fresh = false;
-    const u = {
+    const u: YearUniforms = {
       tCloud: { value: this.clouds.texture },
       tCockle: { value: paper.cockle.texture },
       size: { value: new THREE.Vector2() },
@@ -459,7 +516,15 @@ export class Years {
       cockle: { value: 0 },
       deckle: { value: 0 },
     };
-    const mat = (fragmentShader) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+    const mat = (fragmentShader: string) =>
+      new THREE.ShaderMaterial({
+        uniforms: u,
+        vertexShader: VERT,
+        fragmentShader,
+        depthTest: false,
+        depthWrite: false,
+        blending: THREE.NoBlending,
+      });
     this.u = u;
     this.stain = mat(STAIN);
     this.shape = mat(SHAPE);
@@ -468,7 +533,12 @@ export class Years {
   /** The clouds everything here is made from. */
   prepare() {
     if (this.fresh) return;
-    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: CLOUDS, depthTest: false, depthWrite: false });
+    const m = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: CLOUDS,
+      depthTest: false,
+      depthWrite: false,
+    });
     this.paper.draw(m, this.clouds);
     m.dispose();
     this.fresh = true;
@@ -478,8 +548,23 @@ export class Years {
   scuff() {
     if (scuffs.value !== CLEAN) return;
     this.prepare();
-    this.scuffed ||= new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
-    const m = new THREE.ShaderMaterial({ uniforms: { tCloud: { value: this.clouds.texture } }, vertexShader: VERT, fragmentShader: SCUFF, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+    this.scuffed ||= new THREE.WebGLRenderTarget(1024, 1024, {
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: 4,
+    });
+    const m = new THREE.ShaderMaterial({
+      uniforms: { tCloud: { value: this.clouds.texture } },
+      vertexShader: VERT,
+      fragmentShader: SCUFF,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NoBlending,
+    });
     this.paper.draw(m, this.scuffed);
     m.dispose();
     scuffs.value = this.scuffed.texture;
@@ -499,16 +584,35 @@ export class Years {
    * Leaf k of a book. book: { seed, leaves, W, H (cm) }; r: its paper (paper.resolvePaper); wear: how much this leaf
    * was handled; quick: smaller, while a slider is being drawn. Give it back with `release`. null: as good as new.
    */
-  take(k, book, r, wear, quick = false) {
+  take(k: number, book: Past, r: Paper, wear: number, quick = false) {
     if (!(r.ageTone > 0.002 || r.foxK > 0.002 || wear > 0.002 || r.deckle > 0)) return null;
-    const v = [k, book.seed, book.leaves, book.W, book.H, r.ageTone, r.foxK, wear, r.cockleK, r.deckle, quick ? TALL / 2 : TALL];
+    const v = [
+      k,
+      book.seed,
+      book.leaves,
+      book.W,
+      book.H,
+      r.ageTone,
+      r.foxK,
+      wear,
+      r.cockleK,
+      r.deckle,
+      quick ? TALL / 2 : TALL,
+    ];
     const key = v.map((x) => +x.toFixed(4)).join();
     let s = this.sheets.find((x) => x.key === key);
     if (!s) {
       s = this.sheets.filter((x) => !x.refs).sort((a, b) => a.used - b.used)[0];
       if (!s || this.sheets.length < KEEP) {
-        const map = () => new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
-        s = { stain: map(), bend: map(), refs: 0 };
+        const map = () =>
+          new THREE.WebGLRenderTarget(16, 16, {
+            depthBuffer: false,
+            generateMipmaps: true,
+            minFilter: THREE.LinearMipmapLinearFilter,
+            magFilter: THREE.LinearFilter,
+            anisotropy: 4,
+          });
+        s = { stain: map(), bend: map(), refs: 0 } as LeafPast; // (the rest is set from here on)
         this.sheets.push(s);
       }
       s.key = key;
@@ -522,18 +626,18 @@ export class Years {
     return s;
   }
 
-  release(s) {
+  release(s: LeafPast | null) {
     if (s) s.refs--;
   }
 
   /** Draw a leaf's before it is wanted. Whether there was anything to do. */
-  ready(k, book, r, wear) {
+  ready(k: number, book: Past, r: Paper, wear: number) {
     const n = this.drawn;
     this.release(this.take(k, book, r, wear));
     return this.drawn !== n;
   }
 
-  draw(s) {
+  draw(s: LeafPast) {
     const { u, paper } = this;
     this.prepare();
     const [k, seed, n, W, H, tone, fox, wear, cockle, deckle, tall] = s.v;
@@ -542,7 +646,7 @@ export class Years {
     for (const t of [s.stain, s.bend]) if (t.width !== w || t.height !== tall) t.setSize(w, tall);
     u.size.value.set(W, H);
     u.leaf.value.set(k, n, seed, tone);
-    const part = (m) => (seed * m) % 1;
+    const part = (m: number) => (seed * m) % 1;
     u.book.value.set(part(7919), part(104729), part(1299709), part(15485863));
     u.K.value.set(fox, wear);
     u.cockle.value = cockle;

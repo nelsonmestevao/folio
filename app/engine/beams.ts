@@ -2,11 +2,23 @@
 // glass. The layers are worked out ahead (tools/textures/light.py), each blurred as the sun's own disc blurs a thing at
 // its distance; here the graphics chip moves them and puts them together, a small picture a few times a second.
 
-import * as THREE from 'three';
-import { roomLight } from './roomlight.js';
+import * as THREE from "three";
 
-const VERT = 'varying vec2 u;\nvoid main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const NOISE = 'float n(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 12.99) * 437.58), fract(sin((i + 1.0) * 12.99) * 437.58), f) - 0.5; }';
+import type { Light } from "./lights.ts";
+import { roomLight } from "./roomlight.ts";
+import type { Shader } from "./types.ts";
+
+type Pattern = "sun" | "rain";
+type BeamUniforms = {
+  map: THREE.IUniform<THREE.Texture>;
+  t: THREE.IUniform<number>;
+  live: THREE.IUniform<number>;
+  flip: THREE.IUniform<number>;
+};
+
+const VERT = "varying vec2 u;\nvoid main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+const NOISE =
+  "float n(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 12.99) * 437.58), fract(sin((i + 1.0) * 12.99) * 437.58), f) - 0.5; }";
 const FRAG = {
   sun: `uniform sampler2D map;
 uniform float t;
@@ -45,28 +57,51 @@ void main() {
 };
 
 export class Beams {
-  constructor(app) {
+  app: { invalidate(): void };
+  layers: Partial<Record<Pattern, THREE.Texture | "loading">>;
+  target: THREE.WebGLRenderTarget;
+  cam: THREE.Camera;
+  quad: THREE.Mesh;
+  mats: Partial<Record<Pattern, Shader<BeamUniforms>>>;
+  shown: string;
+
+  constructor(app: { invalidate(): void }) {
     this.app = app;
     this.layers = {}; // light id → its layers' texture, or 'loading'
-    this.target = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.target = new THREE.WebGLRenderTarget(512, 512, {
+      depthBuffer: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
     this.cam = new THREE.Camera();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.quad.frustumCulled = false;
     this.mats = {};
-    this.shown = '';
+    this.shown = "";
     roomLight.beamT.value = this.target.texture;
   }
 
   /** Bring the pattern up to date for this light (just before a frame is drawn). */
-  render(renderer, light) {
+  render(renderer: THREE.WebGLRenderer, light: Light & { id: Pattern }) {
     const map = this.layers[light.id];
     if (!map) this.load(renderer, light.id);
-    if (!map || map === 'loading') return;
+    if (!map || map === "loading") return;
     const live = light.lively;
     const now = `${light.id}${light.side}${live > 0.01 ? Math.floor(light.time * 16) : live}`;
     if (now === this.shown) return;
     this.shown = now;
-    const m = (this.mats[light.id] ||= new THREE.ShaderMaterial({ uniforms: { map: { value: map }, t: { value: 0 }, live: { value: 1 }, flip: { value: -1 } }, vertexShader: VERT, fragmentShader: FRAG[light.id], depthTest: false, depthWrite: false }));
+    const m = (this.mats[light.id] ||= new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: map },
+        t: { value: 0 },
+        live: { value: 1 },
+        flip: { value: -1 },
+      } satisfies BeamUniforms,
+      vertexShader: VERT,
+      fragmentShader: FRAG[light.id],
+      depthTest: false,
+      depthWrite: false,
+    }) as Shader<BeamUniforms>);
     m.uniforms.t.value = light.time;
     m.uniforms.live.value = live;
     m.uniforms.flip.value = light.side;
@@ -78,10 +113,10 @@ export class Beams {
     this.layers = {};
     for (const m of Object.values(this.mats)) m.dispose();
     this.mats = {};
-    this.shown = '';
+    this.shown = "";
   }
 
-  draw(renderer, material, target) {
+  draw(renderer: THREE.WebGLRenderer, material: THREE.Material, target: THREE.WebGLRenderTarget) {
     this.quad.material = material;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
@@ -90,18 +125,27 @@ export class Beams {
   }
 
   /** The four layers come as one grey picture, one under the other: into one texture's four channels. */
-  async load(renderer, id) {
-    this.layers[id] = 'loading';
-    const src = await new THREE.TextureLoader().loadAsync(`/media/light/${id}.webp`).catch(() => null);
+  async load(renderer: THREE.WebGLRenderer, id: Pattern) {
+    this.layers[id] = "loading";
+    const src = await new THREE.TextureLoader()
+      .loadAsync(`/media/light/${id}.webp`)
+      .catch(() => null);
     if (!src) return; // (no light through it, then: the room's own is left)
     src.minFilter = src.magFilter = THREE.NearestFilter;
     src.generateMipmaps = false;
     const n = src.image.width;
-    const to = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    const to = new THREE.WebGLRenderTarget(n, n, {
+      depthBuffer: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+    });
     const m = new THREE.ShaderMaterial({
       uniforms: { src: { value: src } },
       vertexShader: VERT,
-      fragmentShader: 'uniform sampler2D src;\nvarying vec2 u;\nfloat at(float k) { return texture2D(src, vec2(u.x, (3.0 - k + u.y) / 4.0)).r; }\nvoid main() { gl_FragColor = vec4(at(0.0), at(1.0), at(2.0), at(3.0)); }',
+      fragmentShader:
+        "uniform sampler2D src;\nvarying vec2 u;\nfloat at(float k) { return texture2D(src, vec2(u.x, (3.0 - k + u.y) / 4.0)).r; }\nvoid main() { gl_FragColor = vec4(at(0.0), at(1.0), at(2.0), at(3.0)); }",
       depthTest: false,
       depthWrite: false,
     });

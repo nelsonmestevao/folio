@@ -152,6 +152,7 @@ export function gatherNotes(story: Story) {
     for (let k = x.i; k <= x.to; k++) gone.add(k);
     if (x.rest && x.rest.length) {
       gone.delete(x.to);
+      // (a note is made of paragraphs only: isRuns has seen them all)
       blocks[x.to] = { ...(blocks[x.to] as Para), runs: x.rest };
     }
   };
@@ -209,7 +210,7 @@ export function gatherNotes(story: Story) {
       b.runs = [...part(b.runs, 0, m.index), { n: key }, ...part(b.runs, c.at + 1)];
     }
   });
-  // (what nobody calls stays where it is, as a small paragraph)
+  // (what nobody calls stays where it is, as a small paragraph; isRuns has seen that it is one)
   for (const x of bodies)
     if (!gone.has(x.i))
       for (let k = x.i; k <= x.to; k++)

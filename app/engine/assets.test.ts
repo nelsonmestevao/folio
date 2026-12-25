@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { BINDINGS } from "./binding.js";
-import { PAPER_TYPES } from "./paper.js";
+import { BINDINGS } from "./binding.ts";
+import { PAPER_TYPES } from "./paper.ts";
 import { TYPES } from "./type/styles.ts";
 
 // The engine goes on without a picture or a typeface that doesn't load, so a wrong
@@ -73,7 +73,7 @@ function uiPictures() {
   const names = new Set<string>();
   for (const [path, source] of Object.entries(sources)) {
     if (!path.startsWith("ui-")) continue;
-    for (const [, name] of source.matchAll(/\b(?:tile|load)\('([a-z]+)'/g)) {
+    for (const [, name] of source.matchAll(/\b(?:tile|load)\(["']([a-z]+)["']/g)) {
       if (name) names.add(name);
     }
   }
@@ -89,6 +89,10 @@ const isThere = (address: string) => {
 test("every address with a name left open is listed here, and the other way round", () => {
   const open = [...addresses].filter((address) => address.includes("${"));
   expect(open.sort()).toEqual(Object.keys(OPEN).sort());
+});
+
+test("the pictures of the interface are found", () => {
+  expect(uiPictures().size).toBeGreaterThan(0);
 });
 
 test("every address in the engine has its file", () => {

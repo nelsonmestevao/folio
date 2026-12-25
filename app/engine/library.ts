@@ -4,7 +4,7 @@
 import type { PDFPage } from "pdf-lib";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { bookDims } from "./book3d.js";
+import { bookDims } from "./book3d.ts";
 import { analyseCover, COVER_V, coverCut, judgeCover } from "./cover.ts";
 import { strokeLook, strokePolygons } from "./ink.js";
 import { fromFor, startOf } from "./leaves.ts";
@@ -18,7 +18,7 @@ import {
 } from "./pdfdoc.ts";
 import * as store from "./store.ts";
 import { coverOf, isText, newChoice, printOf, saidOf, typeset } from "./textbook.ts";
-import { chooseLook } from "./textures.js";
+import { chooseLook } from "./textures.ts";
 import type { BookMeta, MadeFrom } from "./types.ts";
 
 function newId() {

@@ -1,6 +1,6 @@
 // The open book's place on screen: fitted to the whole screen as it projects (FULL), its pose while reading, where
 // the reading lights stand around it, and the shelf hidden behind it. Mixed into Reader (reader.js).
-import { FLAG } from './markers.js';
+import { FLAG } from './markers.ts';
 import { SHELF_Z } from './shelf.js';
 import * as THREE from 'three';
 import { lerp, smoothstep } from './anim.ts';
@@ -156,7 +156,7 @@ export class ReaderFit {
 
 
   /**
-   * The table round the open book as the reading lights see it (lighting.js), in the book's own frame and centimetres:
+   * The table round the open book as the reading lights see it (lighting.ts), in the book's own frame and centimetres:
    * a lamp stands above the book where there is room, else at its corner, half off the screen.
    */
   lampFrame() {

@@ -1,7 +1,7 @@
 // How a book made from a text is set (textbook.ts, type/): what it looks like in each style, on small pictures of its own
 // first page, and the few things there are to change about one. A book lying open is set anew where it lies.
 import { ICON, nameIt } from './icons.ts';
-import { PAPER_TYPES } from './paper.js';
+import { PAPER_TYPES } from './paper.ts';
 import { openPdf, renderPageToCanvas } from './pdfdoc.ts';
 import * as store from './store.ts';
 import { abandon, keepChoice, newChoice, typeset, writtenIn } from './textbook.ts';

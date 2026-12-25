@@ -1,38 +1,135 @@
 // What everything on the shelf is made of: bookcloth and leather with titles and decorations stamped into them, and
 // the plainer things beside them (silk, page edges, flags, labels, the plank). One shader draws them all, in the
-// room's light (roomlight.js), mirroring the room where they are glossy (room.js).
+// room's light (roomlight.ts), mirroring the room where they are glossy (room.ts).
 //
 // The cloth and the leather are real surfaces worked out thread by thread and pebble by pebble (tools/textures/
 // bindings.py): their height and tone come as one grey picture, and the graphics chip makes their slopes from it once.
 // An artwork's alpha says where foil or ink was stamped: the grain is pressed out there, the edge of the impression
 // dips a tenth of a millimetre, and gold or copper foil (told by its colour) is metal.
 
-import * as THREE from 'three';
-import { COMMON } from './bookmats.js';
-import { RUB_GLSL, scuffs, SCUFF_CM, YEARS_GLSL } from './years.js';
-import { roomUniforms, ROOM_GLSL } from './room.js';
-import { roomLight, ROOM_LIGHT_GLSL, OPEN } from './roomlight.js';
+import * as THREE from "three";
 
-export const BINDINGS = {
+import { COMMON } from "./bookmats.ts";
+import { ROOM_GLSL, roomUniforms } from "./room.ts";
+import { OPEN, ROOM_LIGHT_GLSL, roomLight } from "./roomlight.ts";
+import type { Gates } from "./roomlight.ts";
+import type { Look } from "./types.ts";
+import { RUB_GLSL, SCUFF_CM, scuffs, YEARS_GLSL } from "./years.ts";
+
+type U<T> = THREE.IUniform<T>;
+export type BindingKind = NonNullable<Look["material"]>;
+/** A binding's surface: its slope (rg), tone (b) and height (a), and how large the picture is (cm). */
+export type BindingMap = { map: U<THREE.Texture>; tile: number };
+/** What the ground under the books knows of their shade (stage.ts). */
+export type GroundUniforms = {
+  tShare: U<THREE.Texture>;
+  tMirror: U<THREE.Texture>;
+  levels: U<THREE.Vector3>;
+  ground: U<THREE.Vector4>;
+  lips: U<THREE.Vector2[]>;
+};
+type SkinUniforms = typeof roomUniforms &
+  typeof roomLight &
+  Gates & {
+    tint: U<THREE.Color>;
+    opacity: U<number>;
+    art: U<THREE.Texture>;
+    artPx: U<THREE.Vector2>;
+    artRepeat: U<THREE.Vector2>;
+    skin: U<THREE.Texture>;
+    tile: U<number>;
+    face: U<THREE.Vector2>;
+    feel: U<THREE.Vector4>;
+    more: U<THREE.Vector3>;
+    // (only one that shows its years has these: `part`)
+    years: U<THREE.Vector4>;
+    dye: U<THREE.Color>;
+    leather: U<number>;
+    tScuff: U<THREE.Texture>;
+    // (and only the page block's edges these: `block`)
+    past: U<THREE.Vector4>;
+    page: U<THREE.Vector3>;
+  };
+/** What `makeSkin` makes. */
+export interface Skin extends THREE.ShaderMaterial {
+  uniforms: SkinUniforms;
+  userData: { wear?: boolean; kind?: BindingKind };
+  readonly color: THREE.Color;
+}
+type SkinChoice = {
+  binding?: BindingKind | null;
+  color?: THREE.ColorRepresentation;
+  map?: THREE.Texture | null;
+  stamped?: boolean;
+  repeat?: [number, number];
+  face?: [number, number];
+  rough?: number;
+  gloss?: number;
+  metal?: number;
+  wear?: boolean;
+  tinted?: boolean;
+  opacity?: number;
+  gates?: Gates;
+  ground?: GroundUniforms | null;
+  byThePage?: boolean;
+  part?: number;
+  block?: boolean;
+};
+
+type Binding = {
+  label: string;
+  tile: number;
+  height: number;
+  relief: number;
+  tone: number;
+  rough: number;
+  gloss: number;
+  fuzz: number;
+  wear: number;
+};
+export const BINDINGS: Record<BindingKind, Binding> = {
   // tile, height: as bindings.py printed them (cm); relief, how much of its slope shows; tone, of its own colour;
   // rough; gloss, of what it mirrors; fuzz, the soft light on its fibres seen from the side; wear, along the edges
-  cloth: { label: 'Cloth', tile: 5.4, height: 0.01942, relief: 0.8, tone: 1.5, rough: 0.72, gloss: 0.55, fuzz: 0.3, wear: 0.3 },
-  leather: { label: 'Leather', tile: 6, height: 0.01647, relief: 1.05, tone: 1.05, rough: 0.37, gloss: 1, fuzz: 0, wear: 0.4 },
+  cloth: {
+    label: "Cloth",
+    tile: 5.4,
+    height: 0.01942,
+    relief: 0.8,
+    tone: 1.5,
+    rough: 0.72,
+    gloss: 0.55,
+    fuzz: 0.3,
+    wear: 0.3,
+  },
+  leather: {
+    label: "Leather",
+    tile: 6,
+    height: 0.01647,
+    relief: 1.05,
+    tone: 1.05,
+    rough: 0.37,
+    gloss: 1,
+    fuzz: 0,
+    wear: 0.4,
+  },
 };
-export const bindingKind = (look) => (look && BINDINGS[look.material] ? look.material : 'cloth');
+// (a look without a material finds nothing)
+export const bindingKind = (look: Partial<Look> | null | undefined): BindingKind =>
+  look && BINDINGS[look.material!] ? look.material! : "cloth";
 
 /** What new books are bound in (the last "use for all books" choice). */
-export function defaultBinding() {
+export function defaultBinding(): BindingKind {
   try {
-    const k = localStorage.getItem('folio.binding');
-    return BINDINGS[k] ? k : 'cloth';
+    const k = localStorage.getItem("folio.binding");
+    // (anything else than a binding's name finds nothing)
+    return BINDINGS[k as BindingKind] ? (k as BindingKind) : "cloth";
   } catch {
-    return 'cloth';
+    return "cloth";
   }
 }
-export function setDefaultBinding(kind) {
+export function setDefaultBinding(kind: BindingKind) {
   try {
-    localStorage.setItem('folio.binding', kind);
+    localStorage.setItem("folio.binding", kind);
   } catch {
     /* not remembered */
   }
@@ -40,7 +137,7 @@ export function setDefaultBinding(kind) {
 
 // ------------------------------------------------------------------ the surfaces
 const SLOPE = 1.5; // the slope a full step of the map stands for
-const one = (rgba, srgb = false) => {
+const one = (rgba: number[], srgb = false): THREE.Texture => {
   const t = new THREE.DataTexture(new Uint8Array(rgba), 1, 1);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
@@ -48,27 +145,43 @@ const one = (rgba, srgb = false) => {
 };
 const LEVEL = one([128, 128, 128, 128]);
 const BLANK = one([255, 255, 255, 0], true);
-const maps = {};
-for (const [k, B] of Object.entries(BINDINGS)) maps[k] = { map: { value: LEVEL }, tile: B.tile };
+const maps = {} as Record<BindingKind, BindingMap>; // (filled in the next line)
+for (const [k, B] of Object.entries(BINDINGS) as [BindingKind, Binding][])
+  maps[k] = { map: { value: LEVEL }, tile: B.tile };
 /** A binding's surface: { map: { value: slope (rg), tone (b), height (a) }, tile (cm) }; the map arrives later. */
-export const bindingMaps = (look) => maps[bindingKind(look)];
+export const bindingMaps = (look: Partial<Look> | null | undefined) => maps[bindingKind(look)];
 
 /** Load the surfaces and work out their slopes; `ready` when each is there. */
-export async function loadBindings(renderer, ready) {
+export async function loadBindings(renderer: THREE.WebGLRenderer, ready?: () => void) {
   const cam = new THREE.Camera();
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  const quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
   await Promise.all(
-    Object.entries(BINDINGS).map(async ([k, B]) => {
-      const src = await new THREE.TextureLoader().loadAsync(`/media/bindings/${k}.webp`).catch(() => null);
+    (Object.entries(BINDINGS) as [BindingKind, Binding][]).map(async ([k, B]) => {
+      const src = await new THREE.TextureLoader()
+        .loadAsync(`/media/bindings/${k}.webp`)
+        .catch(() => null);
       if (!src) return; // (they stay smooth)
       src.minFilter = src.magFilter = THREE.NearestFilter;
       src.generateMipmaps = false;
       const n = src.image.width;
-      const to = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+      const to = new THREE.WebGLRenderTarget(n, n, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: 4,
+      });
       quad.material = new THREE.ShaderMaterial({
-        uniforms: { src: { value: src }, k: { value: (B.height * n) / (2 * B.tile) / SLOPE }, px: { value: 1 / n } },
-        vertexShader: 'varying vec2 u;\nvoid main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        uniforms: {
+          src: { value: src },
+          k: { value: (B.height * n) / (2 * B.tile) / SLOPE },
+          px: { value: 1 / n },
+        },
+        vertexShader:
+          "varying vec2 u;\nvoid main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
         fragmentShader: `uniform sampler2D src;
 uniform float k;
 uniform float px;
@@ -326,17 +439,41 @@ void main() {
  * @param map     its artwork; `stamped`: whose alpha says where it was pressed in
  * @param face    the size its uv spans, in centimetres
  * @param gates   what stands beside it (roomlight.makeGates)
- * @param ground  the uniforms of the ground (stage.js), for what lies on it: it takes the books' shade from there
+ * @param ground  the uniforms of the ground (stage.ts), for what lies on it: it takes the books' shade from there
  * @param part     worn and bleached with the book's years: 0 its front, 1 its back, 2 its spine, 3 a board's edge
  * @param block    the page block's edges, browned and soiled
  * @param byThePage it lies on the open book: beside a lamp the eye adjusts to it as to the page
  */
-export function makeSkin({ binding = null, color = 0xffffff, map = null, stamped = false, repeat = [1, 1], face = [16, 24], rough = 0.8, gloss = 0.6, metal = 0, wear = false, tinted = false, opacity = 1, gates = OPEN, ground = null, byThePage = false, part = -1, block = false } = {}) {
+export function makeSkin({
+  binding = null,
+  color = 0xffffff,
+  map = null,
+  stamped = false,
+  repeat = [1, 1],
+  face = [16, 24],
+  rough = 0.8,
+  gloss = 0.6,
+  metal = 0,
+  wear = false,
+  tinted = false,
+  opacity = 1,
+  gates = OPEN,
+  ground = null,
+  byThePage = false,
+  part = -1,
+  block = false,
+}: SkinChoice = {}): Skin {
   const u = {
     ...roomUniforms,
     ...roomLight,
     ...gates,
-    ...(ground && { tShare: ground.tShare, tMirror: ground.tMirror, levels: ground.levels, ground: ground.ground, lips: ground.lips }),
+    ...(ground && {
+      tShare: ground.tShare,
+      tMirror: ground.tMirror,
+      levels: ground.levels,
+      ground: ground.ground,
+      lips: ground.lips,
+    }),
     tint: { value: new THREE.Color(color) },
     opacity: { value: opacity },
     art: { value: map || BLANK },
@@ -347,18 +484,40 @@ export function makeSkin({ binding = null, color = 0xffffff, map = null, stamped
     face: { value: new THREE.Vector2(...face) },
     feel: { value: new THREE.Vector4(0, 0, rough, gloss) },
     more: { value: new THREE.Vector3(0, 0, metal) },
-    ...(part >= 0 && { years: { value: new THREE.Vector4(0, 0, 0, part) }, dye: { value: new THREE.Color(color) }, leather: { value: 0 }, tScuff: scuffs }),
-    ...(block && { past: { value: new THREE.Vector4(0, 0, 0, 1) }, page: { value: new THREE.Vector3(15, 22, 0) } }),
+    ...(part >= 0 && {
+      years: { value: new THREE.Vector4(0, 0, 0, part) },
+      dye: { value: new THREE.Color(color) },
+      leather: { value: 0 },
+      tScuff: scuffs,
+    }),
+    ...(block && {
+      past: { value: new THREE.Vector4(0, 0, 0, 1) },
+      page: { value: new THREE.Vector3(15, 22, 0) },
+    }),
   };
-  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, defines: { ...(tinted && { TINTED: 1 }), ...(stamped && { STAMPED: 1 }), ...(ground && { GROUND: 1 }), ...(byThePage && { BY_THE_PAGE: 1 }), ...(part >= 0 && { YEARS: 1 }), ...(block && { BLOCK: 1 }) }, transparent: opacity < 1, depthWrite: opacity >= 1 });
+  const m = new THREE.ShaderMaterial({
+    uniforms: u,
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    defines: {
+      ...(tinted && { TINTED: 1 }),
+      ...(stamped && { STAMPED: 1 }),
+      ...(ground && { GROUND: 1 }),
+      ...(byThePage && { BY_THE_PAGE: 1 }),
+      ...(part >= 0 && { YEARS: 1 }),
+      ...(block && { BLOCK: 1 }),
+    },
+    transparent: opacity < 1,
+    depthWrite: opacity >= 1,
+  }) as Skin; // (its colour is defined two lines on)
   m.userData.wear = wear;
-  Object.defineProperty(m, 'color', { get: () => u.tint.value }); // (as three's own materials have it)
+  Object.defineProperty(m, "color", { get: () => u.tint.value }); // (as three's own materials have it)
   if (binding) setBindingKind(m, binding);
   return m;
 }
 
 /** Put a material into cloth or leather. */
-export function setBindingKind(m, kind) {
+export function setBindingKind(m: Skin, kind: BindingKind) {
   if (m.userData.kind === kind) return;
   m.userData.kind = kind;
   const B = BINDINGS[kind];
@@ -367,11 +526,11 @@ export function setBindingKind(m, kind) {
   u.tile.value = B.tile;
   u.feel.value.set(B.relief, B.tone, B.rough, B.gloss);
   u.more.value.set(B.fuzz, m.userData.wear ? B.wear : 0, 0);
-  if (u.leather) u.leather.value = kind === 'leather' ? 1 : 0;
+  if (u.leather) u.leather.value = kind === "leather" ? 1 : 0;
 }
 
 /** Set (or clear) the artwork of a material. */
-export function setBindingArt(m, tex) {
+export function setBindingArt(m: Skin, tex: THREE.Texture | null | undefined) {
   m.uniforms.art.value = tex || BLANK;
   if (tex && tex.image) m.uniforms.artPx.value.set(1 / tex.image.width, 1 / tex.image.height);
 }

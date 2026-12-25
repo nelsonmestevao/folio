@@ -1,22 +1,22 @@
 // A jump: the leaves between here and there turn as one block.
 //
-// The block is cut out of the book's own shape (block.js): lying on the stack it leaves, its leaves are that stack's
+// The block is cut out of the book's own shape (block.ts): lying on the stack it leaves, its leaves are that stack's
 // top layers; when it's down, they are the other stack's. In between, every leaf's bend goes over from the one to the
-// other, and all of them bend and curl together as a turning leaf does (bend.js), the less the thicker the block. Its
+// other, and all of them bend and curl together as a turning leaf does (bend.ts), the less the thicker the block. Its
 // leaves slide past each other as they must to stay as far apart as they are thick: so it is always exactly the leaves
 // it holds, it opens at the spine as a real one does, and nothing jumps as it leaves or lands.
 
-import { NARC, STATIONS, layer, layerOf } from './block.js';
-import { LV, NN, NR } from './airleaf.js';
-import { clearLight } from './lightfield.js';
-import { Piece } from './openbook.js';
+import { NARC, STATIONS, layer, layerOf } from './block.ts';
+import { LV, NN, NR } from './airleaf.ts';
+import { clearLight } from './lightfield.ts';
+import { Piece } from './openbook.ts';
 import { clamp, easeInOutSine, lerp, smoothstep } from './anim.ts';
 
 const NC = NARC + 1;
 const Q = 6; // layers drawn through its thickness
 const FORE = 12;
 
-const FOLD = { angle: -0.25, at: 0.6, span: 32.4, power: 0.86, swap: 0.16 }; // the line it curls about, as a leaf's (bend.js)
+const FOLD = { angle: -0.25, at: 0.6, span: 32.4, power: 0.86, swap: 0.16 }; // the line it curls about, as a leaf's (bend.ts)
 
 /** How long a jump over n leaves takes (s). */
 export const jumpTime = (n) => Math.min(1.1, 0.7 + 0.045 * Math.log2(Math.max(1, n)));

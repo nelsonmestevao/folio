@@ -1,10 +1,10 @@
 // The interface's pictures: choices shown as the things themselves. The tools standing in the tray (rendered in Blender,
 // tools/blender/tray.py, and inked here), lights, papers and boards (photographs of this app: tools/ui), and a book's
-// own cover and spine, stamped by the same dies as the real ones (stamping.js).
+// own cover and spine, stamped by the same dies as the real ones (stamping.ts).
 
-import { bindingKind } from './binding.js';
-import { bookDims } from './book3d.js';
-import { coverArt, spineArt } from './stamping.js';
+import { bindingKind } from './binding.ts';
+import { bookDims } from './book3d.ts';
+import { coverArt, spineArt } from './stamping.ts';
 import * as store from './store.ts';
 
 const at = (name) => `/media/ui/${name}.webp`;
@@ -76,7 +76,7 @@ export async function drawTool(canvas, kind, rgb = [0, 0, 0]) {
 // ------------------------------------------------------------------ a book's cover and spine
 let grain = null;
 
-/** What stamping.js made (rows from the bottom up), on its cloth, `h` CSS pixels high. */
+/** What stamping.ts made (rows from the bottom up), on its cloth, `h` CSS pixels high. */
 async function bound(tex, look, h, cmW, cmH) {
   const { data, width, height } = tex.image;
   const art = document.createElement('canvas');

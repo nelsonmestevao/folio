@@ -198,6 +198,8 @@ async function madeOf(
     ? {
         src: new Blob([await src.arrayBuffer()]),
         srcName: made.srcName,
+        // (not quite a PlaceMap: in JSON its Float32Arrays became plain objects without a length, so notes don't follow
+        // the words of a restored book)
         map: JSON.parse(await map.text()),
       }
     : null;
@@ -216,6 +218,7 @@ async function join(
     const doc = await openPdf(await own.blob.arrayBuffer());
     try {
       const gone = await carry(
+        // (the map is not quite a PlaceMap, as in madeOf)
         { meta: was, marks, blob: theirs.pdf, map: JSON.parse(await theirs.map.text()) },
         { doc, map: own.map, rtl: !!mine.rtl, pages: mine.pages },
       );

@@ -1,18 +1,25 @@
 // The light in the room, one state for everything that's drawn, in the room's own space (x right, y up, z toward
 // you): what's left of the day in the room, the window up to the left, and up to two lamps or flames. The lighting
-// manager sets it every frame. The books on the shelf (binding.js) and what they stand on (stage.js) read it as it
-// is; the open book reads it into its own frame (booklight.js). Nothing here needs a shadow map: a closed book is an
+// manager sets it every frame. The books on the shelf (binding.ts) and what they stand on (stage.ts) read it as it
+// is; the open book reads it into its own frame (booklight.ts). Nothing here needs a shadow map: a closed book is an
 // upright box, and what an upright box hides can be written down.
 
-import * as THREE from 'three';
-import { READ_PITCH } from './reader-common.ts';
+import * as THREE from "three";
 
-const vec = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) });
+import { READ_PITCH } from "./reader-common.ts";
+import type { Rgb } from "./types.ts";
+
+const vec = (x: number, y: number, z: number) => ({ value: new THREE.Vector3(x, y, z) });
 
 /** Folio's daylight on a white sheet lying where you read adds up to 1: half from the room, half from the window. */
 // (the window's light a little warm, what's left in the shade a little cool)
-export const DAY = { dome: [0.485, 0.506, 0.533], key: [0.741, 0.7035, 0.643] };
-const KEY = new THREE.Vector3(-0.6, 0.42, 0.72).normalize().applyAxisAngle(new THREE.Vector3(1, 0, 0), READ_PITCH);
+export const DAY: { dome: Rgb; key: Rgb } = {
+  dome: [0.485, 0.506, 0.533],
+  key: [0.741, 0.7035, 0.643],
+};
+const KEY = new THREE.Vector3(-0.6, 0.42, 0.72)
+  .normalize()
+  .applyAxisAngle(new THREE.Vector3(1, 0, 0), READ_PITCH);
 
 /** GLSL: how the eye takes a lamp's light: close to it things go creamy, further off they keep the flame's own colour. */
 export const LAMP_GLSL = /* glsl */ `
@@ -30,7 +37,7 @@ export const roomLight = {
   flameC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // colour × what it gives one unit away
   shadeDir: vec(0, -1, 0), // lamp 1 may have a shade: which way it opens …
   shadeCone: { value: new THREE.Vector2(-3, -2) }, // … the cosines where its light ends and where it is full
-  beamT: { value: null }, // … or be a window, throwing its pattern
+  beamT: { value: null as THREE.Texture | null }, // … or be a window, throwing its pattern
   beamM: { value: new THREE.Matrix4() },
   beamOn: { value: 0 },
   // a lamp stands in the shade of its own foot: its rims (how wide, how high, twice; cm), and its flame (from, to over its
@@ -50,6 +57,7 @@ export const makeGates = () => ({
   gateT: { value: Array.from({ length: GATES }, () => new THREE.Vector2()) }, // −1 it stands to the left, 1 to the right, 0 none; its top
   foot: { value: -1e4 }, // the height of what it stands on
 });
+export type Gates = ReturnType<typeof makeGates>;
 /** Nothing beside it. */
 export const OPEN = makeGates();
 

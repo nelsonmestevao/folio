@@ -191,7 +191,7 @@ export function makeStroke(tool, settings = inkSettings) {
 
 // ------------------------------------------------------------------ overlay layers
 // A page's marks are drawn into a picture of it, about as fine as the page is on the screen, finer when zoomed in; the
-// page's own material then lets its paper take them (bookmats.js, `written`): graphite catches on the fibres that stand up
+// page's own material then lets its paper take them (bookmats.ts, `written`): graphite catches on the fibres that stand up
 // and ink creeps along them.
 const WIDE = 1600;
 const FINE = 2560;

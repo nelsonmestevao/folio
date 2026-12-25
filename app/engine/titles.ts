@@ -2,13 +2,69 @@
 // neighbours smaller and in italic, paler the further they are. They run along with the shelf, their letters standing up
 // one after the other as a title comes to the front, and the books pass before them.
 
-import * as THREE from 'three';
-import { clamp, lerp, smoothDamp, smoothstep } from './anim.ts';
-import { SHELF_Z } from './shelf.js';
-import { roomLight } from './roomlight.js';
+import * as THREE from "three";
+
+import { clamp, lerp, smoothDamp, smoothstep } from "./anim.ts";
+import type { Palette } from "./palette.ts";
+import { roomLight } from "./roomlight.ts";
+import { SHELF_Z } from "./shelf.js";
+import type { BookMeta, Shader } from "./types.ts";
+
+type U<T> = THREE.IUniform<T>;
+/** A title as a picture. card: its width, its height, how much is left of the first letter and under the line (px at size 1) */
+type Card = THREE.CanvasTexture & { card: [number, number, number, number] };
+type SharedUniforms = Pick<typeof roomLight, "flameP" | "flameC" | "shadeDir" | "shadeCone"> & {
+  view: U<THREE.Vector2>;
+  line: U<number>;
+  ink: U<THREE.Color>;
+  room: U<THREE.Vector4>;
+  lit: U<number>;
+};
+type TitleUniforms = SharedUniforms & {
+  run: U<THREE.Vector4>;
+  fold: U<THREE.Vector4>;
+  cardR: U<THREE.Vector4>;
+  cardI: U<THREE.Vector4>;
+  roman: U<Card | null>;
+  italic: U<Card | null>;
+  chosen: U<number>;
+  show: U<number>;
+};
+type Title = {
+  id: string;
+  text: string;
+  /** Its width upright and in italic (px at size 1); null: not measured */
+  w: [number, number] | null;
+  mesh: THREE.Mesh<THREE.BufferGeometry, Shader<TitleUniforms>> | null;
+  tex: [Card | null, Card | null];
+  // `measure`: for which size, the text as it fits, where each letter begins (`make`), and how large it is in front and beside
+  em: number;
+  set: string;
+  at: number[][] | null;
+  front: number;
+  side: number;
+  // `update`: how near the front it is, how large, how far its letters stand up, and how long it is
+  f: number;
+  size: number;
+  up: number;
+  long: number;
+};
+/** What they need of the app. */
+type TitlesApp = {
+  width: number;
+  height: number;
+  shelf?: { headroom(): number } | null;
+  reader: { isOpen: boolean; phase: string | null };
+  palette: Palette;
+  camera: THREE.Camera;
+  cameraBase: { x: number; y: number };
+  renderer: THREE.WebGLRenderer;
+  maxAniso: number;
+  worldPerPx(z: number): number;
+};
 
 const FACES = '"Folio Display", "Folio Serif", Georgia, serif';
-const STYLES = ['normal', 'italic'];
+const STYLES = ["normal", "italic"];
 const [PAD, UP, DOWN] = [0.16, 1.08, 0.36]; // round the letters in their picture, over and under the line (ems)
 const LOOK = {
   side: 0.6, // how large a neighbour is, against the title in front
@@ -82,10 +138,24 @@ void main() {
   outColor = vec4(c, a);
 }`;
 
-const pen = document.createElement('canvas').getContext('2d');
+const pen = document.createElement("canvas").getContext("2d")!;
 
 export class Titles {
-  constructor(app) {
+  app: TitlesApp;
+  group: THREE.Group;
+  list: Title[];
+  look: typeof LOOK;
+  shared: SharedUniforms;
+  away: number;
+  awayV: { v: number };
+  fresh: number;
+  p: number;
+  em!: number; // the letters' size (px): `layout`; nothing is measured before
+  inkWas?: THREE.Color;
+  /** Some are still to be drawn */
+  waiting?: boolean;
+
+  constructor(app: TitlesApp) {
     this.app = app;
     this.group = new THREE.Group();
     this.group.renderOrder = -5;
@@ -109,7 +179,7 @@ export class Titles {
   }
 
   /** The titles of the shelf you are at, in order. */
-  set(metas) {
+  set(metas: Pick<BookMeta, "id" | "title">[]) {
     const old = new Map(this.list.map((t) => [t.id, t]));
     let same = metas.length === this.list.length;
     this.list = metas.map((m, i) => {
@@ -120,7 +190,7 @@ export class Titles {
         return t;
       }
       same = false;
-      return { id: m.id, text: m.title, w: null, mesh: null, tex: [null, null] };
+      return { id: m.id, text: m.title, w: null, mesh: null, tex: [null, null] } as Title; // (`measure` and `update` give it the rest before it is drawn)
     });
     for (const t of old.values()) this.drop(t);
     if (!same) this.fresh = Math.max(this.fresh, 0.999);
@@ -133,12 +203,18 @@ export class Titles {
     const { width: W, height: H, shelf } = this.app;
     if (!shelf) return;
     const top = shelf.headroom();
-    const bar = 16 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t')) || 0);
+    const bar =
+      16 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t")) || 0);
     const em = Math.round(clamp(Math.min(W * 0.1, (top - bar) * 0.6), 34, 132));
     this.shared.view.value.set(W / 2, H / 2);
     this.shared.line.value = Math.round(top - 18 - em * 0.24 - Math.max(0, top - 190) * 0.12);
     const z = SHELF_Z - 4;
-    this.shared.room.value.set(this.app.cameraBase.x, this.app.cameraBase.y, z, this.app.worldPerPx(z));
+    this.shared.room.value.set(
+      this.app.cameraBase.x,
+      this.app.cameraBase.y,
+      z,
+      this.app.worldPerPx(z),
+    );
     if (em !== this.em) {
       this.em = em;
       for (const t of this.list) this.drop(t);
@@ -155,13 +231,14 @@ export class Titles {
       if (t.w && t.em === em) continue;
       t.em = em;
       let text = t.text;
-      const wide = (style, s) => {
+      const wide = (style: string, s: string) => {
         pen.font = `${style} 400 100px ${FACES}`;
         return (pen.measureText(s).width * em) / 100;
       };
-      while (text.length > 12 && wide('normal', text) * 0.5 > most) text = text.slice(0, Math.floor(text.length * 0.92)).replace(/[\s,;:.–—-]+$/, '') + '…';
+      while (text.length > 12 && wide("normal", text) * 0.5 > most)
+        text = text.slice(0, Math.floor(text.length * 0.92)).replace(/[\s,;:.–—-]+$/, "") + "…";
       t.set = text;
-      t.w = [wide('normal', text), wide('italic', text)];
+      t.w = [wide("normal", text), wide("italic", text)];
       t.at = null; // where each letter begins: measured when it is drawn
       t.front = Math.min(1, most / t.w[0]);
       t.side = Math.min(this.look.side, t.front * 0.94);
@@ -169,20 +246,24 @@ export class Titles {
   }
 
   /** One title as a picture: 0 upright, 1 italic. */
-  draw(t, k) {
+  draw(t: Title, k: 0 | 1) {
     const { em, look } = this;
-    const res = this.app.renderer.getPixelRatio() * look.over * (k ? Math.min(0.8, t.side * 1.25) : t.front);
+    const res =
+      this.app.renderer.getPixelRatio() * look.over * (k ? Math.min(0.8, t.side * 1.25) : t.front);
     const pad = PAD * em;
-    const c = document.createElement('canvas');
-    c.width = Math.min(this.app.renderer.capabilities.maxTextureSize, Math.ceil((t.w[k] + 2 * pad) * res));
+    const c = document.createElement("canvas");
+    c.width = Math.min(
+      this.app.renderer.capabilities.maxTextureSize,
+      Math.ceil((t.w![k] + 2 * pad) * res),
+    );
     c.height = Math.ceil((UP + DOWN) * em * res);
-    const x = c.getContext('2d');
-    x.fillStyle = '#000';
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#000";
     x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#fff';
+    x.fillStyle = "#fff";
     x.font = `${STYLES[k]} 400 ${em * res}px ${FACES}`;
     x.fillText(t.set, pad * res, UP * em * res);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = new THREE.CanvasTexture(c) as Card; // (its `card` follows)
     tex.format = THREE.RedFormat;
     tex.anisotropy = this.app.maxAniso;
     tex.card = [c.width / res, c.height / res, pad, c.height / res - UP * em];
@@ -190,20 +271,20 @@ export class Titles {
   }
 
   /** … and the strip that carries it, a piece to every letter. */
-  make(t) {
+  make(t: Title) {
     const { em } = this;
     const letters = [...t.set];
     const n = letters.length;
     const at = STYLES.map((style) => {
       pen.font = `${style} 400 100px ${FACES}`;
-      let s = '';
+      let s = "";
       return [0, ...letters.map((l) => (pen.measureText((s += l)).width * em) / 100)];
     });
     t.at = at;
-    const letter = [];
-    const edge = [];
-    const index = [];
-    const put = (r, i, k) => {
+    const letter: number[] = [];
+    const edge: number[] = [];
+    const index: number[] = [];
+    const put = (r: number, i: number, k: number) => {
       for (const y of [-DOWN * em, UP * em]) {
         letter.push(r, i, k);
         edge.push(y);
@@ -215,8 +296,8 @@ export class Titles {
     for (let k = 0; k <= n; k++) put(at[0][k], at[1][k], k);
     put(at[0][n] + PAD * em, at[1][n] + PAD * em, n + 1);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('letter', new THREE.Float32BufferAttribute(letter, 3));
-    g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
+    g.setAttribute("letter", new THREE.Float32BufferAttribute(letter, 3));
+    g.setAttribute("edge", new THREE.Float32BufferAttribute(edge, 1));
     g.setIndex(index);
     const v = () => ({ value: new THREE.Vector4() });
     const mat = new THREE.ShaderMaterial({
@@ -226,15 +307,25 @@ export class Titles {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { ...this.shared, run: v(), fold: v(), cardR: v(), cardI: v(), roman: { value: null }, italic: { value: null }, chosen: { value: 0 }, show: { value: 0 } },
-    });
+      uniforms: {
+        ...this.shared,
+        run: v(),
+        fold: v(),
+        cardR: v(),
+        cardI: v(),
+        roman: { value: null },
+        italic: { value: null },
+        chosen: { value: 0 },
+        show: { value: 0 },
+      } satisfies TitleUniforms,
+    }) as Shader<TitleUniforms>;
     t.mesh = new THREE.Mesh(g, mat);
     t.mesh.frustumCulled = false;
     t.mesh.renderOrder = -5;
     this.group.add(t.mesh);
   }
 
-  drop(t) {
+  drop(t: Title) {
     if (t.mesh) {
       this.group.remove(t.mesh);
       t.mesh.geometry.dispose();
@@ -246,13 +337,18 @@ export class Titles {
   }
 
   /** Follow the shelf (p: where it stands, in books). True while there is something to draw. */
-  update(dt, p) {
+  update(dt: number, p: number) {
     const { app, list, look } = this;
-    const reading = app.reader.isOpen && app.reader.phase !== 'closing';
+    const reading = app.reader.isOpen && app.reader.phase !== "closing";
     let busy = false;
     const was = this.away;
     if (this.away !== (reading ? 1 : 0)) {
-      this.away = dt > 0 ? smoothDamp(this.away, reading ? 1 : 0, this.awayV, reading ? 0.2 : 0.26, dt) : reading ? 1 : 0;
+      this.away =
+        dt > 0
+          ? smoothDamp(this.away, reading ? 1 : 0, this.awayV, reading ? 0.2 : 0.26, dt)
+          : reading
+            ? 1
+            : 0;
       if (Math.abs(this.away - (reading ? 1 : 0)) < 0.002) this.away = reading ? 1 : 0;
     }
     if (this.fresh > 0) {
@@ -288,11 +384,12 @@ export class Titles {
       t.size = lerp(t.side, t.front, t.f);
       // its letters stand up one after the other, the one nearest the front first
       t.up = smoothstep(0.22, 0.86, t.f);
-      t.long = lerp(t.w[1], t.w[0], t.up) * t.size;
+      t.long = lerp(t.w![1], t.w![0], t.up) * t.size;
     }
-    const step = (a, b) => a.long / 2 + b.long / 2 + look.gap * em * (a.size + b.size) * 0.5;
+    const step = (a: Title, b: Title) =>
+      a.long / 2 + b.long / 2 + look.gap * em * (a.size + b.size) * 0.5;
     const next = list[Math.min(n - 1, i0 + 1)];
-    let u = i0 < n - 1 ? -step(list[i0], next) * (at - i0) : 0;
+    const u = i0 < n - 1 ? -step(list[i0], next) * (at - i0) : 0;
     const spots = new Map([[i0, u]]);
     for (let i = i0 + 1, x = u; i <= to; i++) spots.set(i, (x += step(list[i - 1], list[i])));
     for (let i = i0 - 1, x = u; i >= from; i--) spots.set(i, (x -= step(list[i], list[i + 1])));
@@ -302,13 +399,13 @@ export class Titles {
     const order = [...spots.keys()].sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
     for (const i of order) {
       const t = list[i];
-      const c = spots.get(i);
+      const c = spots.get(i)!;
       const seen = Math.abs(c) - t.long / 2 < edge;
       if (!seen) {
         if (t.mesh) t.mesh.visible = false;
         continue;
       }
-      for (const k of [0, 1]) {
+      for (const k of [0, 1] as const) {
         if (t.tex[k] || (k ? t.up === 1 : t.up === 0 && Math.abs(i - at) > 1.4)) continue;
         if (made >= PER_FRAME && dt > 0) {
           this.waiting = true;
@@ -320,31 +417,40 @@ export class Titles {
       const have = t.tex[0] && t.tex[1] ? null : t.tex[0] || t.tex[1];
       if (!t.tex[0] && !t.tex[1]) continue;
       if (!t.mesh) this.make(t);
-      const q = t.mesh.material.uniforms;
+      // (`make` has made the mesh; and there is one picture at least, or we wouldn't be here)
+      const q = t.mesh!.material.uniforms;
       q.roman.value = have || t.tex[0];
       q.italic.value = have || t.tex[1];
-      q.cardR.value.set(...q.roman.value.card);
-      q.cardI.value.set(...q.italic.value.card);
+      q.cardR.value.set(...q.roman.value!.card);
+      q.cardI.value.set(...q.italic.value!.card);
       const way = i - at >= 0 ? 1 : -1;
-      const count = t.at[0].length - 1;
+      const count = t.at![0].length - 1;
       const upright = have ? (t.tex[0] ? 1 : 0) : t.up;
       const k = way > 0 ? upright * (count + 4) - 2 : (1 - upright) * (count + 4) - 2; // (off either end: all of one kind)
-      const spot = (A) => {
+      const spot = (A: number[]) => {
         const j = clamp(k, 0, count);
         const j0 = Math.min(count - 1, Math.floor(j));
         return lerp(A[j0], A[j0 + 1], j - j0);
       };
-      q.fold.value.set(k, spot(t.at[0]), spot(t.at[1]), way);
+      q.fold.value.set(k, spot(t.at![0]), spot(t.at![1]), way);
       // a book opens: the row parts, its own title goes up
       const side = Math.sign(c) * (1 - t.f);
       const g = this.away;
       const size = t.size * (1 - 0.5 * g * t.f);
-      q.run.value.set(c - (t.long * size) / t.size / 2 + side * g * app.width * 0.35, size, g * t.f * em * 0.9 + this.fresh * -0.12 * em, deep);
-      q.show.value = lerp(pale, 1, t.f) * (1 - this.fresh) * (1 - smoothstep(0.1, t.f > 0.5 ? 0.95 : 0.7, g));
+      q.run.value.set(
+        c - (t.long * size) / t.size / 2 + side * g * app.width * 0.35,
+        size,
+        g * t.f * em * 0.9 + this.fresh * -0.12 * em,
+        deep,
+      );
+      q.show.value =
+        lerp(pale, 1, t.f) * (1 - this.fresh) * (1 - smoothstep(0.1, t.f > 0.5 ? 0.95 : 0.7, g));
       q.chosen.value = t.f;
-      t.mesh.visible = q.show.value > 0.004;
+      t.mesh!.visible = q.show.value > 0.004;
     }
-    for (let i = 0; i < n; i++) if ((i < from || i > to) && (list[i].mesh || list[i].tex[0] || list[i].tex[1])) this.drop(list[i]);
+    for (let i = 0; i < n; i++)
+      if ((i < from || i > to) && (list[i].mesh || list[i].tex[0] || list[i].tex[1]))
+        this.drop(list[i]);
     return busy || made > 0 || this.waiting || was !== this.away;
   }
 

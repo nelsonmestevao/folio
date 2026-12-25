@@ -1,10 +1,10 @@
 // The page's own colours behind and around the books: the theme's by day, and in the evening what a lamp leaves of them,
 // with the text turning light. They are eased here rather than by CSS because the canvas draws on the same background
-// (stage.js, the open book's table) and has to know it exactly.
+// (stage.ts, the open book's table) and has to know it exactly.
 
 import * as THREE from "three";
 
-import { themePalette } from "./textures.js";
+import { themePalette } from "./textures.ts";
 import type { Look } from "./types.ts";
 
 type Theme = "light" | "dark" | "color";
@@ -60,7 +60,7 @@ export class Palette {
     }
   }
 
-  /** For a ground laid over the page (stage.js, the table): its paint, and the page's background as the screen has it. */
+  /** For a ground laid over the page (stage.ts, the table): its paint, and the page's background as the screen has it. */
   under(u: {
     paint: Uniform<THREE.Vector3>;
     under: Uniform<THREE.Vector3>;
