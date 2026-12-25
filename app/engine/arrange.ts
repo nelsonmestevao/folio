@@ -367,7 +367,7 @@ function shelfRow(s: Shelf, list: BookMeta[], sort: (list: BookMeta[]) => BookMe
 }
 
 /** The sections on one of your shelves, by name. */
-export function sectionsOf(metas: BookMeta[], shelfId: string) {
+export function sectionsOf(metas: BookMeta[], shelfId: string | null | undefined) {
   const set = new Set<string>();
   for (const m of metas) if (m.shelf === shelfId && m.section) set.add(m.section);
   return [...set].sort((a, b) => collator.compare(a, b));

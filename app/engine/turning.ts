@@ -1,26 +1,21 @@
-import type * as THREE from "three";
-
-import { NN } from "./airleaf.ts";
-import type { Sheet } from "./airleaf.ts";
 // Turning leaves: which of them lie on top of the two stacks, which are in the air, and how those move. A leaf swings
 // over from the spine as one page (bend.ts); a hand that takes it by its edge peels it up from where it holds it, a tap
 // turns it, a touch catches it in the air, and landing, its free edge whips over. A jump over many leaves turns them as
-// one block (jump.js). Mixed into Reader (reader.js).
+// one block (jump.ts). Mixed into Reader (reader.ts).
+
+import type * as THREE from "three";
+
+import { NN } from "./airleaf.ts";
 import { clamp, easeInOutSine, lerp, smoothDamp, smoothstep } from "./anim.ts";
 import { bendLeaf, uncurled } from "./bend.ts";
-import type { Bent, Curl } from "./bend.ts";
+import type { Curl } from "./bend.ts";
 import { BlockShape, layer, layerOf, NARC, NLAY } from "./block.ts";
 import type { Layer } from "./block.ts";
 import type { Dims } from "./book3d.ts";
-import { Jump, jumpTime } from "./jump.js";
+import { Jump, jumpTime } from "./jump.ts";
 import { Leaf } from "./leaf.ts";
-import type { OpenBook } from "./openbook.ts";
-import type { Paper } from "./paper.ts";
-import type { PaperMaps } from "./papermaps.ts";
+import type { Catching, Gesture, Raised, ReaderPart, Speed } from "./reader-part.ts";
 
-type Speed = { v: number };
-/** A leaf off its stack: which one, and the way it is going (1 to the left, −1 to the right). */
-type Raised = Bent & { k: number; dir: number };
 /**
  * Its free edge (TIP): its angle and speed (b, bv), the leaf's own angle, speed and how that changes (a, w, al), how long ago
  * it landed, and its flutter (fl, from ph on).
@@ -48,9 +43,25 @@ type Peel = {
   pv: Speed;
   hold: boolean;
 };
-/** A leaf on its way over (`flight`). */
-export type Flight = Raised & {
-  mode: "auto" | "fan" | "drag" | "settle";
+/** It turns by itself, alone ('auto') or as one of a few ('fan'). */
+type Turns = {
+  mode: "auto" | "fan";
+  /** How long it takes (s) */
+  dur: number;
+};
+/** A hand has it: where the hand wants it, where that took hold, and how far it has gone. */
+type Held = {
+  mode: "drag";
+  target: number;
+  x0: number;
+  offset: number;
+  reachR: number;
+  dragDist: number;
+};
+/** It was let go of, and falls to its `goal`. */
+type Falls = { mode: "settle" };
+/** What a leaf in the air has in every mode. */
+type Aloft = Raised & {
   tv: Speed;
   /** Where it comes to lie: 0 on the right, 1 on the left */
   goal: number;
@@ -59,15 +70,8 @@ export type Flight = Raised & {
   speed: number;
   brake: boolean;
   done: boolean;
-  /** 'auto', 'fan': how long it takes (s) */
-  dur?: number;
-  // 'drag': where the hand wants it, where that took hold, how far it has gone and which way
-  target?: number;
-  x0?: number;
-  offset?: number;
-  reachR?: number;
+  // from a hand: how much of its curl there is at least, and how far it was pulled the way it turns
   reachMin?: number;
-  dragDist?: number;
   pulled?: number;
   peel?: Peel | null;
   /** Caught in the air: how it was bent then, and how far it has gone over into the hand's bend */
@@ -78,8 +82,12 @@ export type Flight = Raised & {
   /** How it was the frame before */
   was?: number[];
 };
+/** A leaf on its way over (`flight`). A hand that takes it or lets go changes its mode in place. */
+export type Flight = Aloft & (Turns | Held | Falls);
+/** What a new one may bring along; `curl` it has to. */
+type Fresh = Partial<Aloft> & { curl: Curl };
 /** A jump under way. */
-type Fan = {
+export type Fan = {
   s0: number;
   s1: number;
   dir: number;
@@ -94,37 +102,6 @@ type Fan = {
   /** The shape the pages' light is worked out for */
   lit: { d: Dims; side: Layer[] };
 };
-/** A touch on a leaf in the air. Of a gesture of another mode (gestures.js) only the mode is read here. */
-type Caught = {
-  mode: "catch" | "turn" | "none";
-  fl: Flight;
-  id: number;
-  clock0: number;
-  braked: boolean;
-};
-/** The page's edge under the mouse (reader.js). */
-type Hover = {
-  side: number;
-  amount: number;
-  v: Speed;
-  target: number;
-  gu: number;
-  gv: number;
-  su: number;
-  sv: number;
-};
-/** What turning needs of the app. */
-type TurningApp = {
-  shared: { paper: PaperMaps };
-  ui: { nudge(which: "start" | "end"): void; restChrome(): void };
-  lighting: { gust(dir: number, k: number): void; pagesRead: number };
-  camera: THREE.Camera;
-  clock: number;
-  width: number;
-  clearPeek(): void;
-  invalidate(): void;
-};
-
 const TURN = 0.82; // s: a page turned by a tap
 const MOST = 4; // leaves in the air at once from quick taps or swipes
 const APART = 0.055; // s: a leaf sets off this long after the one before, or the two would lie in one another
@@ -209,52 +186,13 @@ function peelCurl(
 }
 const _peel = {} as Curl; // (peelCurl fills it in)
 
+// (its data and the other parts' methods: `Reader` joins them all. Only the methods here are, so nothing is a field)
+/* oxlint-disable typescript/no-unsafe-declaration-merging, typescript/no-empty-object-type */
+export interface Turning extends ReaderPart {}
 export class Turning {
-  // what the reader has (reader.js and its other parts); `declare`, for only the methods here are joined to it
-  declare app: TurningApp;
-  declare d: Dims;
-  declare model: OpenBook;
-  declare active: boolean;
-  declare phase: string | null;
-  declare openness: number;
-  declare lightStale: boolean;
-  /** Where you are: how many leaves lie on the left */
-  declare s: number;
-  declare solo: boolean;
-  declare zoomed: boolean;
-  declare root: THREE.Group;
-  declare raycaster: THREE.Raycaster;
-  declare pointers: Map<number, { x: number; y: number }>;
-  declare gesture: Caught | null;
-  declare hover: Hover;
-  declare paperRes: Paper;
-  declare leafGroup: THREE.Group;
-  /** Leaves to hand out, those handed out by their number, and the two endpapers */
-  declare pool: Leaf[];
-  declare leafOf: Map<number, Leaf>;
-  declare ends: Leaf[];
-  declare flights: Flight[];
-  /** The one whose edge the mouse has raised */
-  declare lifted: Raised | null;
-  declare fan: Fan | null;
-  /** The one the view goes with */
-  declare riding: Flight | null;
-  declare sheets: Sheet[];
-  declare airSheets: Sheet[];
+  // (`declare`: they come with the first jump)
   declare jumpBlock?: Jump;
   declare _la?: Layer;
-  declare ageLeaf: (leaf: Leaf) => void;
-  declare assignLeafTextures: (leaf: Leaf) => void;
-  declare bookPoint: (x: number, y: number) => { x: number; y: number } | null;
-  declare dropPicked: () => void;
-  declare ndc: (x: number, y: number) => THREE.Vector2;
-  declare noteTurn: (k: number) => void;
-  declare onSpreadChanged: () => void;
-  declare prefetchSpread: (s: number, priority?: number) => void;
-  declare returning: (fl: Flight) => void;
-  declare step: (dir: number) => boolean;
-  declare turning: (fl: Flight) => void;
-  declare worldPerPx: () => number;
 
   // =============================================================== the leaves you can see
   acquireLeaf() {
@@ -414,7 +352,7 @@ export class Turning {
     );
   }
 
-  /** On by a page (reader-view.js: with one page in view, that may be the other of the two). */
+  /** On by a page (reader-view.ts: with one page in view, that may be the other of the two). */
   next() {
     return this.step(+1);
   }
@@ -458,9 +396,11 @@ export class Turning {
   flight(
     k: number,
     dir: number,
-    mode: Flight["mode"],
-    more: Partial<Flight> & { curl: Curl },
-  ): Flight {
+    mode: Turns["mode"],
+    more: Fresh & Omit<Turns, "mode">,
+  ): Aloft & Turns;
+  flight(k: number, dir: number, mode: "drag", more: Fresh & Omit<Held, "mode">): Aloft & Held;
+  flight(k: number, dir: number, mode: Flight["mode"], more: Fresh): Aloft & { mode: string } {
     return {
       k,
       dir,
@@ -555,7 +495,7 @@ export class Turning {
     const tau = clamp(f.time / f.total, 0, 1);
     const J = f.jump;
     J.pose(tau);
-    this.model.cross(J.a, J.b, f.dir, f.T, J.e!); // (`pose` has set e)
+    this.model.cross(J.a, J.b, f.dir, f.T, J.e);
     J.sides(this.model.rig, this.model.glow, (f.T / this.d.tp) * this.d.leaves);
     this.lightBlock(f, J);
     if (tau < 1) return;
@@ -576,7 +516,7 @@ export class Turning {
     const from = f.dir > 0 ? 0 : 1;
     for (let sd = 0; sd < 2; sd++) {
       const still = this.model.shape.side[sd];
-      const w = sd === from ? 1 - smoothstep(0, 0.12, J.e!) : smoothstep(0.88, 1, J.e!);
+      const w = sd === from ? 1 - smoothstep(0, 0.12, J.e) : smoothstep(0.88, 1, J.e);
       layerOf((sd === from ? J.a : J.b).side[sd], 1, la);
       const L = f.lit.side[sd];
       for (let i = 0; i <= NARC; i++)
@@ -612,7 +552,7 @@ export class Turning {
       let held: number | null = null; // the edge's held shape (null: free)
       if (fl.mode === "fan") {
         fl.age += d;
-        const tau = clamp(fl.age / fl.dur!, 0, 1);
+        const tau = clamp(fl.age / fl.dur, 0, 1);
         const e = easeInOutSine(tau);
         fl.t = fl.dir > 0 ? e : 1 - e;
         fl.bend =
@@ -624,7 +564,7 @@ export class Turning {
       }
       if (fl.mode === "auto") {
         fl.age += d;
-        const tau = clamp(fl.age / fl.dur!, 0, 1);
+        const tau = clamp(fl.age / fl.dur, 0, 1);
         const e = easeInOutSine(tau);
         fl.t = fl.dir > 0 ? e : 1 - e;
         // the hand lifts the corner first (the edge leads), then the leaf falls and the edge trails
@@ -639,10 +579,10 @@ export class Turning {
         if (fl.from) this.peelHandoff(fl, tau);
         if (tau < TIP.release) held = fl.bend;
       } else if (fl.mode === "drag") {
-        fl.t = smoothDamp(fl.t, fl.target!, fl.tv, 0.07, dt);
+        fl.t = smoothDamp(fl.t, fl.target, fl.tv, 0.07, dt);
         if (fl.peel) this.peelFlight(fl, dt);
         else {
-          const reach = Math.max(fl.reachMin || 0, smoothstep(0, this.d.Wp * 0.3, fl.dragDist!));
+          const reach = Math.max(fl.reachMin || 0, smoothstep(0, this.d.Wp * 0.3, fl.dragDist));
           fl.curl.amount =
             6.2 * Math.pow(flex, 0.7) * reach * (0.35 + 0.65 * (1 - Math.abs(2 * fl.t - 1)));
         }
@@ -833,9 +773,9 @@ export class Turning {
     const fl = this.flights.find((f) => f.mode === "drag");
     const bp = fl && this.bookPoint(x, y);
     if (!bp) return;
-    fl.target = Math.acos(clamp((bp.x + fl.offset!) / fl.reachR!, -1, 1)) / Math.PI;
-    fl.dragDist = Math.abs(bp.x - fl.x0!);
-    fl.pulled = (fl.x0! - bp.x) * fl.dir;
+    fl.target = Math.acos(clamp((bp.x + fl.offset) / fl.reachR, -1, 1)) / Math.PI;
+    fl.dragDist = Math.abs(bp.x - fl.x0);
+    fl.pulled = (fl.x0 - bp.x) * fl.dir;
     if (fl.peel) {
       fl.peel.dx = bp.x - fl.peel.gx;
       fl.peel.dy = bp.y - fl.peel.gy;
@@ -854,7 +794,7 @@ export class Turning {
       this.zoomed && fl.pulled! > (0.33 * this.app.width * this.worldPerPx()) / this.root.scale.x;
     const complete =
       !cancel && (wide || over > (this.solo ? 0.3 : 0.42) || flick > 450) && flick > -450;
-    fl.mode = "settle";
+    (fl as Flight).mode = "settle"; // (from here on it is no longer in a hand)
     fl.goal = complete === fl.dir > 0 ? 1 : 0;
     if (complete) this.turning(fl);
     if (complete) this.app.lighting.gust(fl.dir, 0.55 + Math.min(0.6, Math.abs(flick) / 2500));
@@ -881,7 +821,7 @@ export class Turning {
   }
 
   /** A held leaf's curl: pressed, it lifts beyond your finger; dragged, it bends as a turning leaf. */
-  peelFlight(fl: Flight, dt: number) {
+  peelFlight(fl: Aloft & Held, dt: number) {
     const P = fl.peel!; // (only called with one)
     if (dt) P.press = smoothDamp(P.press, P.hold ? 1 : 0, P.pv, 0.07, dt);
     // the drag's own direction, in the leaf's frame (x out from the gutter): the fold turns toward it
@@ -895,7 +835,7 @@ export class Turning {
       -PEEL.tiltMax,
       PEEL.tiltMax,
     );
-    const reach = smoothstep(0, this.d.Wp * 0.3, fl.dragDist!);
+    const reach = smoothstep(0, this.d.Wp * 0.3, fl.dragDist);
     const c = peelCurl(_peel, this.d, P.gu, P.gv, angle, PEEL.lift * P.press, spineSoft(P.gu));
     const drag =
       6.2 * Math.pow(this.flex, 0.7) * reach * (0.35 + 0.65 * (1 - Math.abs(2 * fl.t - 1)));
@@ -978,7 +918,7 @@ export class Turning {
   }
 
   /** The caught leaf is in your hand: it becomes a drag from where it hangs, the others fly on. */
-  grabCaught(g: Caught) {
+  grabCaught(g: Catching) {
     this.brakeAll(false);
     const { fl } = g;
     const p = this.pointers.get(g.id);
@@ -987,7 +927,7 @@ export class Turning {
         ? this.bookPoint(p.x, p.y)
         : null;
     if (!bp) {
-      g.mode = "none";
+      (g as Gesture).mode = "none"; // (a gesture changes its mode in place)
       return;
     }
     const R = this.d.Wp * 0.98;
@@ -1005,8 +945,8 @@ export class Turning {
       done: false,
       peel: null,
       from: null,
-    });
-    g.mode = "turn";
+    } satisfies Partial<Aloft> & Held);
+    (g as Gesture).mode = "turn";
     if (this.solo) this.riding = fl;
     this.app.invalidate();
   }

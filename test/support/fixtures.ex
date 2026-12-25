@@ -63,7 +63,7 @@ defmodule Folio.Fixtures do
     )
   end
 
-  @doc "A stroke of the pen, as `makeStroke` in `app/engine/ink.js` makes it."
+  @doc "A stroke of the pen, as `makeStroke` in `app/engine/ink.ts` makes it."
   def stroke(attrs \\ %{}) do
     Map.merge(
       %{

@@ -1,6 +1,6 @@
 // The interface's icons: 24 × 24, drawn in currentColor with one round-ended line, at the weight iPad's own symbols have
 // beside text of this size. They stand only where the sign is one everybody knows; anything else is a picture of the
-// thing itself (ui-pictures.js) or a word. Every button keeps its name for VoiceOver, and a mouse's tooltip.
+// thing itself (ui-pictures.ts) or a word. Every button keeps its name for VoiceOver, and a mouse's tooltip.
 
 const svg = (d: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;

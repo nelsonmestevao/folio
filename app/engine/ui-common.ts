@@ -3,7 +3,9 @@ import { ICON } from "./icons.ts";
 
 const NAMED: Record<string, string | undefined> = ICON;
 
-export const $ = (id: string) => document.getElementById(id);
+/** An element of the page by its id. (All of them are in the page mount.ts makes, or in what was just put into a panel.) */
+export const $ = <E extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as E;
 const ESCAPED: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",

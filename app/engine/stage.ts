@@ -1,5 +1,5 @@
 // What the books stand on, and the wall behind: a seamless sweep of paper in the page's own colour (or, with a plank
-// or in a bookcase, a wall). It is drawn over the page's flat background (main.js clears to it) as a veil: the shade under and beside the
+// or in a bookcase, a wall). It is drawn over the page's flat background (main.ts clears to it) as a veil: the shade under and beside the
 // books, the window's soft shadow, a lamp's pool of light, and the books mirrored faintly in the satin ground.
 //
 // Every book is an upright box, so all of that can be written down instead of being drawn into shadow maps: what share

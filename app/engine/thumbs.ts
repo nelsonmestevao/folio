@@ -1,22 +1,18 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
-
-import type { Dims } from "./book3d.ts";
 // Small pictures of a book's pages, to find one by its looks (a scan often has no contents, but you know the page when you
 // see it). Every page that is read leaves one behind; the others are made when they come into view, and all of them are
-// kept (textstore.ts). Mixed into Reader (reader.js).
+// kept (textstore.ts). Mixed into Reader (reader.ts).
+
 import { canvasToBlob, renderPageToCanvas, renderQueue } from "./pdfdoc.ts";
+import type { ReaderPart } from "./reader-part.ts";
 import { getThumbs, putThumb } from "./textstore.ts";
-import type { BookMeta } from "./types.ts";
 
 const HIGH = 300; // px
 
+// (its data and the other parts' methods: `Reader` joins them all. Only the methods here are, so nothing is a field)
+/* oxlint-disable typescript/no-unsafe-declaration-merging, typescript/no-empty-object-type */
+export interface Thumbs extends ReaderPart {}
 export class Thumbs {
-  // what the reader has (reader.js); `declare`, for only these methods are joined to it
-  declare visit: object;
-  declare meta: BookMeta;
-  declare doc: PDFDocumentProxy | null;
-  declare d: Dims;
-  // the pictures of the book that is open, and the visit they were read for
+  // the pictures of the book that is open, and the visit they were read for (`declare`: only methods are joined to the reader)
   declare thumbVisit: object | null;
   declare thumbs: Map<number, string> | null;
   declare thumbsKept: Promise<void>;
@@ -62,12 +58,12 @@ export class Thumbs {
   }
 
   /** The address of page n's small picture, made now if need be; null when it isn't wanted any more. */
-  async thumb(n: number): Promise<string | null | undefined> {
+  async thumb(n: number): Promise<string | null> {
     const { visit, meta } = this;
     const all = await this.thumbsOf();
-    // (closed meanwhile, there is no list any more: this throws then, and whoever asked gets no answer)
-    if (all!.has(n)) return all!.get(n);
-    if (this.visit !== visit || !this.doc) return null;
+    if (!all || this.visit !== visit) return null; // (closed meanwhile: there is no list, or another book's)
+    if (all.has(n)) return all.get(n)!;
+    if (!this.doc) return null;
     try {
       const canvas = await renderQueue.push({
         key: `${meta.id}:${n}:thumb`,
@@ -79,7 +75,7 @@ export class Thumbs {
         },
       });
       await this.keepThumb(n, canvas);
-      return all!.get(n) || null;
+      return all.get(n) || null;
     } catch {
       return null;
     }

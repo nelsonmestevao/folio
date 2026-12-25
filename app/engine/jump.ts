@@ -6,11 +6,16 @@
 // leaves slide past each other as they must to stay as far apart as they are thick: so it is always exactly the leaves
 // it holds, it opens at the spine as a real one does, and nothing jumps as it leaves or lands.
 
-import { NARC, STATIONS, layer, layerOf } from './block.ts';
-import { LV, NN, NR } from './airleaf.ts';
-import { clearLight } from './lightfield.ts';
-import { Piece } from './openbook.ts';
-import { clamp, easeInOutSine, lerp, smoothstep } from './anim.ts';
+import type * as THREE from "three";
+
+import { LV, NN, NR } from "./airleaf.ts";
+import type { LeafMesh, Sheet } from "./airleaf.ts";
+import { clamp, easeInOutSine, lerp, smoothstep } from "./anim.ts";
+import { layer, layerOf, NARC, STATIONS } from "./block.ts";
+import type { BlockShape, Layer } from "./block.ts";
+import { clearLight } from "./lightfield.ts";
+import type { Glow, Rig } from "./lightfield.ts";
+import { Piece } from "./openbook.ts";
 
 const NC = NARC + 1;
 const Q = 6; // layers drawn through its thickness
@@ -19,14 +24,41 @@ const FORE = 12;
 const FOLD = { angle: -0.25, at: 0.6, span: 32.4, power: 0.86, swap: 0.16 }; // the line it curls about, as a leaf's (bend.ts)
 
 /** How long a jump over n leaves takes (s). */
-export const jumpTime = (n) => Math.min(1.1, 0.7 + 0.045 * Math.log2(Math.max(1, n)));
+export const jumpTime = (n: number) => Math.min(1.1, 0.7 + 0.045 * Math.log2(Math.max(1, n)));
+
+/** One of its two faces, for the light and the shadow. */
+type Face = Sheet & { shade: number };
 
 export class Jump {
+  edges: Piece;
+  // the curves it goes from and to, and what the coarse sums miss of either
+  src: Layer[];
+  dst: Layer[];
+  rs: Layer[];
+  rd: Layer[];
+  X: Float32Array;
+  Z: Float32Array;
+  faces: Face[];
+  // (these come with `start` and `pose`: nothing is asked of a jump before)
+  first!: number;
+  a!: BlockShape;
+  b!: BlockShape;
+  dir!: number;
+  T!: number;
+  n!: number;
+  flex!: number;
+  /** How far over it is (0 … 1) */
+  e!: number;
+
   /** `edge`: the page edges' material. */
-  constructor(edge) {
-    const all = (n) => Array.from({ length: n + 1 }, (_, i) => i);
+  constructor(edge: THREE.Material) {
+    const all = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
     const face = { a: Q, b: NARC, ra: all(Q), rb: all(NARC) };
-    this.edges = new Piece([face, face, { a: Q, b: FORE, ra: all(Q), rb: all(FORE) }].map((g) => ({ ...g })), edge, { extra: { aEdge: 4 } });
+    this.edges = new Piece(
+      [face, face, { a: Q, b: FORE, ra: all(Q), rb: all(FORE) }].map((g) => ({ ...g })),
+      edge,
+      { extra: { aEdge: 4 } },
+    );
     this.edges.mesh.visible = false;
     this.src = Array.from({ length: Q + 1 }, layer);
     this.dst = Array.from({ length: Q + 1 }, layer);
@@ -35,11 +67,17 @@ export class Jump {
     this.X = new Float32Array((Q + 1) * NC * 3); // the curves at the tail, the middle and the head
     this.Z = new Float32Array((Q + 1) * NC * 3);
     // its two faces, for the light and the shadow
-    this.faces = [0, 1].map(() => ({ p: new Float64Array(NN * 3), n: new Float64Array(NN * 3), H: 0, W: 0, shade: 1 }));
+    this.faces = [0, 1].map(() => ({
+      p: new Float64Array(NN * 3),
+      n: new Float64Array(NN * 3),
+      H: 0,
+      W: 0,
+      shade: 1,
+    }));
   }
 
   /** From shape a to shape b (the leaves between them, T thick, n of them from `first` on, crossing in direction dir). flex: how supple. */
-  start(a, b, dir, T, n, flex = 1, first = 0) {
+  start(a: BlockShape, b: BlockShape, dir: number, T: number, n: number, flex = 1, first = 0) {
     this.first = first;
     this.a = a;
     this.b = b;
@@ -55,7 +93,10 @@ export class Jump {
       // q 0: the leaf on top as it leaves, which comes to lie lowest
       layerOf(a.side[from], lerp(1, (ha - T) / ha, q / Q), this.src[q]);
       layerOf(b.side[to], lerp((hb - T) / hb, 1, q / Q), this.dst[q]);
-      for (const [C, R] of [[this.src[q], this.rs[q]], [this.dst[q], this.rd[q]]]) {
+      for (const [C, R] of [
+        [this.src[q], this.rs[q]],
+        [this.dst[q], this.rd[q]],
+      ]) {
         let x = C.X[0];
         let z = C.Z[0];
         for (let i = 1; i < NC; i++) {
@@ -77,7 +118,7 @@ export class Jump {
   }
 
   /** Where it is, `tau` (0…1) of its time gone by. */
-  pose(tau) {
+  pose(tau: number) {
     const { src, dst, rs, rd, X, Z, dir, T, flex } = this;
     const { Wp, Hp } = this.a.d;
     const e = (this.e = easeInOutSine(clamp(tau, 0, 1)));
@@ -85,12 +126,20 @@ export class Jump {
     const stiff = 1 / (1 + this.n / 24);
     const bend = dir * 0.4 * stiff * Math.pow(flex, 0.8) * Math.sin(2 * Math.PI * e);
     const swap = Math.min(1, Math.abs(t - 0.5) / FOLD.swap);
-    const curl = 2.2 * Math.pow(flex, 0.7) * stiff * Math.pow(Math.sin(Math.PI * e), 0.8) * swap * swap * (3 - 2 * swap) * (t < 0.5 ? 1 : -1);
+    const curl =
+      2.2 *
+      Math.pow(flex, 0.7) *
+      stiff *
+      Math.pow(Math.sin(Math.PI * e), 0.8) *
+      swap *
+      swap *
+      (3 - 2 * swap) *
+      (t < 0.5 ? 1 : -1);
     const dx = Math.cos(FOLD.angle) * Wp;
     for (let row = 0; row < 3; row++) {
       const dy = ((row - 1) / 2) * Hp * Math.sin(FOLD.angle);
       // how far it is turned, s of the way out along a leaf
-      const more = (s) => {
+      const more = (s: number) => {
         const xi = (s - FOLD.at) * dx + dy;
         return bend * Math.pow(s, 1.6) + (xi > 0 ? curl * Math.pow(xi / FOLD.span, FOLD.power) : 0);
       };
@@ -100,7 +149,7 @@ export class Jump {
         const o = (row * (Q + 1) + q) * NC;
         // (a leaf on the inside of a bend gets there sooner, by as much as it has slid out past the others)
         const h = (dir * T * (0.5 - q / Q)) / Wp;
-        const ang = (i) => {
+        const ang = (i: number) => {
           const s = STATIONS[i];
           return lerp(S.A[i], D.A[i], e) + more(clamp(s + h * more(s), 0, 1.1));
         };
@@ -124,7 +173,7 @@ export class Jump {
   }
 
   /** A point of layer q at station i, v up the page (0…1), into out (x, z). */
-  at(q, i, v, out) {
+  at(q: number, i: number, v: number, out: number[]) {
     const { X, Z } = this;
     const n = (Q + 1) * NC;
     const o = q * NC + i;
@@ -138,12 +187,12 @@ export class Jump {
   }
 
   /** Lay a leaf (airleaf.LeafMesh) on its first face (0: on top as it leaves) or its last (1). */
-  face(which, leaf, H) {
+  face(which: number, leaf: LeafMesh, H: number) {
     const q = which ? Q : 0;
     const out = [0, 0];
     const { P, R } = leaf;
     // (its first face lies as the page being read does until it lifts, its last as the page it becomes once it's down)
-    const sd = (this.dir > 0) === !which ? 1 : -1;
+    const sd = this.dir > 0 === !which ? 1 : -1;
     const down = sd * (which ? smoothstep(0.9, 0.985, this.e) : 1 - smoothstep(0.015, 0.1, this.e));
     for (let j = 0; j < NR; j++)
       for (let i = 0; i < NC; i++) {
@@ -164,13 +213,23 @@ export class Jump {
   }
 
   /** Its head, tail and fore-edge. */
-  sides(rig, glow, leaves) {
+  sides(rig: Rig, glow: Glow, leaves: number) {
     const { P, N, aEdge, E, F } = this.edges;
     const { Hp, Wp } = this.a.d;
     const out = [0, 0];
     const s = this.dir > 0 ? 1 : -1;
     let k = 0;
-    const put = (x, y, z, nx, ny, nz, a, l, face) => {
+    const put = (
+      x: number,
+      y: number,
+      z: number,
+      nx: number,
+      ny: number,
+      nz: number,
+      a: number,
+      l: number,
+      face: number,
+    ) => {
       const o = k * 3;
       P[o] = x;
       P[o + 1] = y;
@@ -189,7 +248,17 @@ export class Jump {
       for (let q = 0; q <= Q; q++)
         for (let i = 0; i < NC; i++) {
           this.at(q, i, e > 0 ? 1 : 0, out);
-          put(out[0], (e * Hp) / 2, out[1], 0, e, 0, STATIONS[i] * Wp, this.first + this.dir * (q / Q) * leaves, e > 0 ? 0 : 1);
+          put(
+            out[0],
+            (e * Hp) / 2,
+            out[1],
+            0,
+            e,
+            0,
+            STATIONS[i] * Wp,
+            this.first + this.dir * (q / Q) * leaves,
+            e > 0 ? 0 : 1,
+          );
         }
     const a = [0, 0];
     const b = [0, 0];
@@ -210,11 +279,20 @@ export class Jump {
           nx = -nx;
           nz = -nz;
         }
-        put(out[0], (v - 0.5) * Hp, out[1], nx, 0, nz, v * Hp, this.first + this.dir * (q / Q) * leaves, 2);
+        put(
+          out[0],
+          (v - 0.5) * Hp,
+          out[1],
+          nx,
+          0,
+          nz,
+          v * Hp,
+          this.first + this.dir * (q / Q) * leaves,
+          2,
+        );
       }
     this.edges.moved();
     this.edges.geometry.attributes.aE.needsUpdate = true;
     this.edges.geometry.attributes.aF.needsUpdate = true;
   }
 }
-

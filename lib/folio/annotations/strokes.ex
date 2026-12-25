@@ -1,6 +1,6 @@
 defmodule Folio.Annotations.Strokes do
   @moduledoc """
-  The strokes on one page: a list in the form that `app/engine/ink.js` describes
+  The strokes on one page: a list in the form that `app/engine/ink.ts` describes
   at its top.
 
   A full page has some 50,000 points. So they are checked in one pass that stops

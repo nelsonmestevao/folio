@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { clamp, lerp, smoothDamp, smoothstep } from "./anim.ts";
 import type { Palette } from "./palette.ts";
 import { roomLight } from "./roomlight.ts";
-import { SHELF_Z } from "./shelf.js";
+import { SHELF_Z } from "./shelf.ts";
 import type { BookMeta, Shader } from "./types.ts";
 
 type U<T> = THREE.IUniform<T>;

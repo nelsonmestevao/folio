@@ -14,6 +14,8 @@ export type PageCanvas = HTMLCanvasElement & { typed?: number };
 /** What is asked of the queue. The lower its priority, the sooner; ahead: nobody is waiting for it yet */
 type Ask<T> = {
   key: string;
+  /** Which page it is, for a leaf (pages.ts) */
+  page?: number;
   priority: number;
   ahead?: boolean;
   /** For a small picture (thumbs.ts) */
@@ -169,7 +171,7 @@ export async function readOutline(doc: PDFDocumentProxy): Promise<Outline[]> {
 
 // ---------------------------------------------------------------------------------------------
 // The render queue. Every page render goes through here, one at a time, so only one big canvas exists at once; for a scan
-// whose pages take long to unpack, two at a time (`lanes`), each in a worker of its own (pages.js).
+// whose pages take long to unpack, two at a time (`lanes`), each in a worker of its own (pages.ts).
 
 class RenderQueue {
   jobs: Job[];

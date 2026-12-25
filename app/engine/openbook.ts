@@ -414,7 +414,7 @@ export class OpenBook {
     return true;
   }
 
-  /** A block of leaves is crossing (jump.js): from the shape a to the shape b, e of the way (BlockShape.crossing). */
+  /** A block of leaves is crossing (jump.ts): from the shape a to the shape b, e of the way (BlockShape.crossing). */
   cross(a: BlockShape, b: BlockShape, dir: number, T: number, e: number) {
     this.shape = this.mid ||= new BlockShape(this.d);
     this.shape.d = this.d;

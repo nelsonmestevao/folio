@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { themePalette } from "./textures.ts";
 import type { Look } from "./types.ts";
 
-type Theme = "light" | "dark" | "color";
+/** How the wall is painted */
+export type Theme = "light" | "dark" | "color";
 type Painted = { key: Theme; label: string; bg: string; fg: string };
 type Uniform<T> = { value: T };
 

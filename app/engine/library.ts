@@ -6,7 +6,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import { bookDims } from "./book3d.ts";
 import { analyseCover, COVER_V, coverCut, judgeCover } from "./cover.ts";
-import { strokeLook, strokePolygons } from "./ink.js";
+import { strokeLook, strokePolygons } from "./ink.ts";
 import { fromFor, startOf } from "./leaves.ts";
 import {
   canvasToBlob,
