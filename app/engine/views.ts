@@ -7,6 +7,7 @@ import { fromOf, pageOf, readTo } from "./leaves.ts";
 import type { App } from "./main.ts";
 import { flagsOf } from "./markers.ts";
 import { Numbers } from "./text.ts";
+import type { Emphasis } from "./typed.ts";
 import type { BookMeta, Look, Outline, PaperChoice } from "./types.ts";
 
 const LINES = 400; // of a book's contents
@@ -99,7 +100,7 @@ export type NoteRow = PageRow & { key: string } & (
     | { kind: "flag"; spread: number; name: string; hint: string }
     | { kind: "mark"; colour: string | null; words: string; scrap: HTMLCanvasElement | null }
     /** colour: of its post-it; null: it stands in the margin */
-    | { kind: "typed"; colour: string | null; words: string }
+    | (Emphasis & { kind: "typed"; colour: string | null; words: string; hand: boolean })
   );
 
 /** One of your shelves, or (without an id) the books that stand on none. */

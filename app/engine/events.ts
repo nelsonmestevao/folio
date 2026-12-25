@@ -8,6 +8,7 @@ import type { Tool, ToolKind, ToolSettings } from "./ink.ts";
 import type { LightId } from "./lights.ts";
 import type { Theme } from "./palette.ts";
 import type { ScreenBox } from "./place.ts";
+import type { Emphasis, NoteStyle } from "./typed.ts";
 import type { Look, PaperChoice, Rgb, TextAbout, TextChoice } from "./types.ts";
 import type {
   BookPart,
@@ -198,7 +199,7 @@ export type GotoView = {
 };
 
 /** The typed note that is open. */
-export type TypingView = {
+export type TypingView = Emphasis & {
   /** Another for each note */
   note: number;
   text: string;
@@ -206,6 +207,8 @@ export type TypingView = {
   ink: string | null;
   paper: string | null;
   onPaper: boolean;
+  hand: boolean;
+  points: number;
   /** There was more than it has room for */
   full: boolean;
 };
@@ -345,6 +348,9 @@ export type EngineActions = {
   goToFlag(): void;
   // the typed note that is open
   typeWords(text: string): void;
+  convertNote(): void;
+  styleNote(hand: boolean, points: number): void;
+  formatNote(style: NoteStyle, start: number, end: number): void;
   /** Its ink, or its post-it's colour */
   dyeNote(key: "color" | "paper", id: string): void;
   /** Move it by so many steps to the right and down */

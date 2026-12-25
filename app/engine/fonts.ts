@@ -82,20 +82,28 @@ let typewriter: Promise<boolean> | null = null;
 
 /** The letters of typed notes, for the canvas and the editor. True once they are there. */
 export function loadTypewriter() {
-  typewriter ??= fetchTypewriter().catch((err) => {
-    console.warn("typewriter", err); // (until they come, the notes are drawn in another font)
-    typewriter = null;
-    return false;
-  });
+  typewriter ??= Promise.all([
+    fetchTypewriter("courier-r"),
+    fetchTypewriter("courier-b"),
+    document.fonts.load('20px "Caveat"'),
+  ])
+    .then(() => true)
+    .catch((err) => {
+      console.warn("typewriter", err); // (until they come, the notes are drawn in another font)
+      typewriter = null;
+      return false;
+    });
   return typewriter;
 }
 
-async function fetchTypewriter() {
-  const { ttf } = await openFace("courier-r", async () => {
-    const r = await fetch("/media/type/courier-r.bin");
-    if (!r.ok) throw new Error("courier-r is missing");
+async function fetchTypewriter(name: "courier-r" | "courier-b") {
+  const bold = name === "courier-b";
+  const weight = bold ? "700" : "400";
+  const { ttf } = await openFace(name, async () => {
+    const r = await fetch(bold ? "/media/type/courier-b.bin" : "/media/type/courier-r.bin");
+    if (!r.ok) throw new Error(name + " is missing");
     return new Uint8Array(await r.arrayBuffer());
   });
-  document.fonts.add(await new FontFace("Folio Typewriter", ttf).load());
+  document.fonts.add(await new FontFace("Folio Typewriter", ttf, { weight }).load());
   return true;
 }

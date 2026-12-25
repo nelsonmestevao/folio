@@ -163,6 +163,16 @@ test("a typed note goes out as it is, and a broken one not at all", () => {
 test("typed notes that differ in their words, paper or fold are not the same", () => {
   const paper: Stroke["paper"] = [255, 240, 130];
   expect(sameMarks([typed("a")], [typed("b")])).toBe(false);
+  for (const style of [
+    { hand: true },
+    { bold: "1" },
+    { italic: true },
+    { under: "1" },
+    { origin: [0.02, 0.3, 0.12, 0.02] },
+  ] as Partial<Stroke>[]) {
+    expect(sameMarks([typed("a")], [typed("a", style)])).toBe(false);
+    expect(clean([typed("a", style)])).toEqual([typed("a", style)]);
+  }
   expect(sameMarks([typed("a")], [typed("a", { paper })])).toBe(false);
   expect(sameMarks([typed("a", { paper })], [typed("a", { paper, fold: true })])).toBe(false);
 });

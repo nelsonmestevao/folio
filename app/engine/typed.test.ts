@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { whiteAt } from "./note-space.ts";
 import {
   begun,
   boxOf,
@@ -9,7 +10,9 @@ import {
   MOST,
   onPaper,
   papersOf,
+  runsOf,
   settled,
+  toggleStyle,
   wholePage,
   withWords,
 } from "./typed.ts";
@@ -133,4 +136,59 @@ test("a page's shader hears of the topmost post-its, and of nothing else", () =>
       ASPECT,
     ),
   ).toHaveLength(MOST);
+});
+
+test("white space inside the text column and between columns can take a note", () => {
+  const areas = [
+    { x0: 0.1, x1: 0.9, y0: 0.1, y1: 0.2 },
+    { x0: 0.1, x1: 0.4, y0: 0.4, y1: 0.9 },
+    { x0: 0.6, x1: 0.9, y0: 0.4, y1: 0.9 },
+  ];
+  const gap = whiteAt(areas, 0.3, 0.3, ASPECT)!;
+  expect(gap.y0).toBeGreaterThan(0.2);
+  expect(gap.y1).toBeLessThan(0.4);
+  const middle = whiteAt(areas, 0.45, 0.5, ASPECT)!;
+  expect(middle.x1).toBeLessThan(0.6);
+  expect(whiteAt(areas, 0.7, 0.5, ASPECT)).toBeNull();
+  expect(whiteAt([], 0.5, 0.5, ASPECT)).not.toBeNull();
+});
+
+test("underlining follows changes to the text and survives conversion", () => {
+  const note = toggleStyle({ ...at(0.05, 0.4), t: "One light", hand: true }, "under", 4, 9);
+  const paper = onPaper(note, YELLOW, ASPECT, true);
+  expect(paper.w).toBe(note.w);
+  expect(paper.hand).toBe(true);
+  expect(paper.under).toBe("000011111");
+  const { note: edited } = withWords(paper, "Just one light", PAGE, ASPECT);
+  expect(edited.under).toBe("00000000011111");
+  expect(toggleStyle(edited, "under", 9, 14).under).toBeUndefined();
+  expect(toggleStyle(edited, "under", 0, 0).under).toBe(true);
+});
+
+test("a word can have more than one style and lose just one", () => {
+  const note = { ...at(0.05, 0.4), t: "One light" };
+  const bold = toggleStyle(note, "bold", 0, 0);
+  const both = toggleStyle(bold, "italic", 0, 3);
+  const all = toggleStyle(both, "under", 0, 3);
+  expect(runsOf(all, all.t)).toEqual([
+    { text: "One", bold: true, italic: true, under: true },
+    { text: " light", bold: true, italic: false, under: false },
+  ]);
+  const plain = toggleStyle(all, "bold", 0, 3);
+  expect(plain.bold).toBe("000111111");
+  expect(plain.italic).toBe("111000000");
+  expect(plain.under).toBe("111000000");
+  const { note: edited } = withWords(plain, "Once light", PAGE, ASPECT);
+  expect(runsOf(edited, "Once")[0]).toEqual({
+    text: "Once",
+    bold: false,
+    italic: true,
+    under: true,
+  });
+  expect(runsOf(edited, "light", 5)[0]).toEqual({
+    text: "light",
+    bold: true,
+    italic: false,
+    under: false,
+  });
 });

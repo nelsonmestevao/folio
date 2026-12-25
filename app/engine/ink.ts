@@ -126,7 +126,7 @@ export const PEN_COLORS: PenColor[] = [
   { id: "green", rgb: [26, 104, 70], name: "Green" },
 ];
 /** The ribbons of the typewriter. */
-export const TYPE_COLORS = ["black", "ink", "red"].map((id) =>
+export const TYPE_COLORS = ["black", "blue", "red", "green"].map((id) =>
   PEN_COLORS.find((c) => c.id === id)!,
 );
 // alpha is per colour: under multiply a pale yellow needs more ink than a pink to read the same
@@ -227,6 +227,7 @@ class InkSettings {
     } catch {
       /* private mode or corrupt — defaults */
     }
+    if (this.v.type.color === "ink") this.v.type.color = "blue";
     this.listeners = new Set();
   }
   get(tool: Tool) {

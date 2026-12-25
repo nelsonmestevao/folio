@@ -10,7 +10,25 @@ import type { Stroke } from "./strokes";
 export const MAX_PAGE_BYTES = 4.75 * 1024 * 1024;
 
 const TOOLS = ["pen", "pencil", "pink", "yellow", "type"];
-const KEYS = ["tool", "pts", "w", "c", "a", "tip", "wf", "gf", "g", "t", "paper", "fold"] as const;
+const KEYS = [
+  "tool",
+  "pts",
+  "w",
+  "c",
+  "a",
+  "tip",
+  "wf",
+  "gf",
+  "g",
+  "t",
+  "paper",
+  "fold",
+  "hand",
+  "bold",
+  "italic",
+  "under",
+  "origin",
+] as const;
 const MAX_NUMBER = 1000;
 const MAX_WORD_BYTES = 10_000;
 
@@ -147,6 +165,7 @@ const words = (t: unknown) =>
   typeof t === "string" && encoder.encode(t).length <= MAX_WORD_BYTES && wholeLetters(t) === t;
 
 /** What may be left out, and when it is good. */
+const emphasis = (u: unknown) => u === true || (typeof u === "string" && /^[01]{1,2000}$/.test(u));
 const EXTRAS = {
   c: color,
   a: (a: unknown) => between0(a, 1),
@@ -155,13 +174,20 @@ const EXTRAS = {
   t: words,
   paper: color,
   fold: (f: unknown) => typeof f === "boolean",
+  hand: (h: unknown) => typeof h === "boolean",
+  bold: emphasis,
+  italic: emphasis,
+  under: emphasis,
+  origin: (o: unknown) =>
+    Array.isArray(o) && o.length === 4 && o.every((x) => between0(x, 1)) && o[0] < o[2] && o[3] > 0,
 };
 
 /** A typed note has two corners and says something. Nothing else has a paper. */
+const typedKeys = ["paper", "fold", "hand", "bold", "italic", "under", "origin"] as const;
 const whole = (s: Stroke) =>
   s.tool === "type"
     ? s.pts.length === 4 && !!s.t?.trim()
-    : s.paper === undefined && s.fold === undefined;
+    : typedKeys.every((key) => s[key] === undefined);
 
 const numbers = (list: unknown) => list === undefined || (Array.isArray(list) && list.every(good));
 
@@ -202,7 +228,7 @@ function mend(s: Stroke): Stroke[] {
     if (Array.isArray(list)) out[key] = kept.map((i) => (good(list[i]) ? list[i] : 1));
   }
   for (const [key, ok] of Object.entries(EXTRAS)) {
-    if (s.tool !== "type" && (key === "paper" || key === "fold")) continue;
+    if (s.tool !== "type" && typedKeys.some((k) => k === key)) continue;
     const value = s[key as keyof typeof EXTRAS];
     if (value !== undefined && ok(value)) out[key] = value;
   }

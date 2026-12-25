@@ -81,7 +81,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M43 17h16v15H43z" fill="currentColor" fillOpacity=".3" />
       <path d="M46.5 22h9M46.5 26h6" />
     </>,
-    "Type in a margin, or on the text for a post-it. Drag a note to move it",
+    "Type in any blank space. On print you get a post-it. Use Back to page to write on the paper again",
   ],
   [
     <>
@@ -98,7 +98,11 @@ const KEYS = [
   ["Enter", "Open"],
   ["Esc", "Close"],
   ["H P G E", "Highlighter, pen, pencil, eraser"],
-  ["T", "Typewriter; then Enter for a new note"],
+  ["T", "Tab finds space, arrows move, Enter starts a note"],
+  ["N", "Open the next note here"],
+  ["⌘ B", "Bold in a note"],
+  ["⌘ I", "Italic in a note"],
+  ["⌘ U", "Underline in a note"],
   ["⌘ F", "Search"],
   ["⌘ Z", "Undo; with ⇧, redo"],
   ["B", "Bookmark"],

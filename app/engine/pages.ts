@@ -5,6 +5,7 @@
 import { clamp } from "./anim.ts";
 import type { Leaf } from "./leaf.ts";
 import { firstInside, onRight } from "./leaves.ts";
+import { printedAreas } from "./note-space.ts";
 import * as pagestore from "./pagestore.ts";
 import type { Paper } from "./paper.ts";
 import {
@@ -197,6 +198,7 @@ export class Pages {
       canvas.width = canvas.height = 1; // (zoomed in meanwhile: the finer one was done first, and stays)
       return;
     }
+    rec.print = printedAreas(canvas);
     const tex = canvasTexture(canvas, { aniso: this.app.maxAniso });
     tex.onUpdate = () => {
       // the pixels live on the GPU now — free the canvas memory (matters on iPad)

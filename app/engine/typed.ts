@@ -1,10 +1,9 @@
-// A typed note: words in typewriter letters, straight onto the margin or on a post-it that lies on the page. It is kept
+// A typed note goes on a blank part of the page or on a post-it. It is kept
 // with the page's strokes (lib/strokes.ts), so it is saved and joined with them:
 //   { tool: "type", t (its words), w (the letters' size, as a part of the page's width), c (the ink),
 //     pts: [x0, y0, x1, y1] (its box), paper (a post-it's colour), fold (it is folded away) }
 //
-// Every letter of a typewriter is as wide as the next one, so where the lines break is counted, not measured: a note has
-// the same lines on every screen and in the PDF.
+// Both faces break lines at the same letters so the words fit the same box on screen and in the PDF.
 
 import type { Rgb, Stroke } from "./types.ts";
 
@@ -17,6 +16,7 @@ export const isTyped = (s: Stroke): s is TypedNote => s.tool === "type";
 
 /** The letters' size, of a page 6 inches wide: 7 points in a margin, 9 on a post-it */
 export const SIZE = { margin: 7 / 432, paper: 9 / 432 };
+export const HAND = '"Caveat", "Folio Typewriter", monospace';
 export const TYPEWRITER = '"Folio Typewriter", "Courier New", monospace';
 /** How many post-its a page takes: as many as its shader knows of (bookmats.ts) */
 export const MOST = 12;
@@ -76,6 +76,77 @@ export function linesOf(text: string, cols: number): string[] {
     out.push(line.trimEnd());
   }
   return out;
+}
+
+const STYLES = ["bold", "italic", "under"] as const;
+export type NoteStyle = (typeof STYLES)[number];
+export type Emphasis = Pick<Stroke, NoteStyle>;
+
+/** No selection means the whole note, including words typed later. */
+export function hasStyle(mask: true | string | undefined, start: number, end: number) {
+  return (
+    mask === true ||
+    (start < end &&
+      typeof mask === "string" &&
+      mask.length >= end &&
+      !mask.slice(start, end).includes("0"))
+  );
+}
+
+export function toggleStyle(s: TypedNote, style: NoteStyle, start: number, end: number): TypedNote {
+  const { [style]: current, ...plain } = s;
+  if (start === end) return current === true ? plain : { ...s, [style]: true };
+  const mask = current === true ? "1".repeat(s.t.length) : (current ?? "").padEnd(s.t.length, "0");
+  const mark = hasStyle(current, start, end) ? "0" : "1";
+  const next = mask.slice(0, start) + mark.repeat(end - start) + mask.slice(end);
+  return next.includes("1") ? { ...s, [style]: next } : plain;
+}
+
+/** Keep a selection's styles as words are inserted or removed. */
+function edited(s: TypedNote, t: string): TypedNote {
+  const note = { ...s, t };
+  if (t === s.t || !STYLES.some((key) => typeof s[key] === "string")) return note;
+  let start = 0,
+    oldEnd = s.t.length,
+    end = t.length;
+  while (start < oldEnd && start < end && s.t[start] === t[start]) start++;
+  while (oldEnd > start && end > start && s.t[oldEnd - 1] === t[end - 1]) {
+    oldEnd--;
+    end--;
+  }
+  for (const key of STYLES) {
+    const mask = s[key];
+    if (typeof mask !== "string") continue;
+    const mark = mask[start] === "1" && (oldEnd > start || mask[start - 1] === "1") ? "1" : "0";
+    const next = mask.slice(0, start) + mark.repeat(end - start) + mask.slice(oldEnd);
+    if (next.includes("1")) note[key] = next;
+    else delete note[key];
+  }
+  return note;
+}
+
+/** The editor, page and PDF all split words where their styles change. */
+export function runsOf(s: Emphasis, text: string, offset = 0) {
+  const at = (i: number) => ({
+    bold: s.bold === true || s.bold?.[offset + i] === "1",
+    italic: s.italic === true || s.italic?.[offset + i] === "1",
+    under: s.under === true || s.under?.[offset + i] === "1",
+  });
+  const runs = [];
+  let from = 0,
+    style = at(0);
+  if (STYLES.some((key) => typeof s[key] === "string")) {
+    for (const { index } of letters.segment(text)) {
+      const next = at(index);
+      if (next.bold === style.bold && next.italic === style.italic && next.under === style.under)
+        continue;
+      runs.push({ ...style, text: text.slice(from, index) });
+      from = index;
+      style = next;
+    }
+  }
+  runs.push({ ...style, text: text.slice(from) });
+  return runs;
 }
 
 const padOf = (s: Stroke) => (s.paper ? PAD * s.w : 0);
@@ -140,7 +211,7 @@ export function begun(
   const left = across
     ? clamp(u, margin.x0, margin.x1 - widthFor(NARROWEST, w, 0))
     : (margin?.x0 ?? 0);
-  const cols = margin ? Math.floor((margin.x1 - left) / (ADVANCE * w) - 0.5) : POST_IT;
+  const cols = margin ? Math.max(1, Math.floor((margin.x1 - left) / (ADVANCE * w) - 0.5)) : POST_IT;
   const width = widthFor(cols, w, pad);
   const x = margin ? left : u - width / 2;
   const y = v - (margin ? 0.5 * LEAD * w : pad + LEAD * w) * aspect;
@@ -156,11 +227,15 @@ export function begun(
 }
 
 /** A note from the margin on a post-it of its own, in the same place. */
-export function onPaper(s: TypedNote, paper: Rgb, aspect: number): TypedNote {
+export function onPaper(s: TypedNote, paper: Rgb, aspect: number, keepSize = false): TypedNote {
   const [x0, y0] = s.pts as [number, number];
-  const w = +SIZE.paper.toFixed(5);
-  const wide = widthFor(POST_IT, w, PAD * w);
-  return settled({ ...s, w, paper, pts: [x0, y0, x0 + wide, y0] }, wholePage(aspect), aspect);
+  const w = keepSize || Math.abs(s.w - SIZE.margin) > 0.00001 ? s.w : +SIZE.paper.toFixed(5);
+  const origin: TypedNote["origin"] = [x0, y0, s.pts[2]!, s.w];
+  const room = wholePage(aspect);
+  const wide = Math.min(room.x1 - room.x0, widthFor(POST_IT, SIZE.paper, PAD * SIZE.paper));
+  const note = { ...s, w, paper, origin, pts: [x0, y0, x0 + wide, y0] };
+  if (heightOf(note, aspect) > room.y1 - room.y0) note.pts[2] = x0 + room.x1 - room.x0;
+  return settled(note, room, aspect);
 }
 
 /** What can be typed: no signs that nobody sees, and only so many. */
@@ -188,7 +263,7 @@ export function withWords(s: TypedNote, text: string, room: Box, aspect: number)
     }
     n = low;
   }
-  const note = settled({ ...s, t: all.slice(0, n).join("") }, room, aspect);
+  const note = settled(edited(s, all.slice(0, n).join("")), room, aspect);
   return { note, full: n < all.length };
 }
 
@@ -227,6 +302,17 @@ export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
   if (s.paper) {
     ctx.fillStyle = `rgb(${s.paper.join(",")})`;
     ctx.fillRect(x, y, w, h);
+    if (!s.fold) {
+      // A sliver of the underside shows where the loose corner lifts.
+      const curl = Math.min(size * 1.1, w / 6, h / 5);
+      const shade = ctx.createLinearGradient(x + w - curl, y + h - curl, x + w, y + h);
+      shade.addColorStop(0, "rgba(0,0,0,0)");
+      shade.addColorStop(0.48, "rgba(0,0,0,0.12)");
+      shade.addColorStop(0.51, "rgba(255,255,255,0.7)");
+      shade.addColorStop(1, "rgba(255,255,255,0.12)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(x + w - curl, y + h - curl, curl, curl);
+    }
     // (the strip that sticks lies flat, and the rest a little off the page)
     ctx.fillStyle = "rgba(0,0,0,0.045)";
     ctx.fillRect(x, y, w, Math.min(h, s.fold ? 0.3 * h : 1.1 * size));
@@ -241,20 +327,42 @@ export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
     return;
   }
   ctx.globalAlpha = 0.96;
-  ctx.font = `${size}px ${TYPEWRITER}`;
+  const face = s.hand ? `${size * 1.18}px ${HAND}` : `${size}px ${TYPEWRITER}`;
   ctx.textBaseline = "alphabetic";
   ctx.strokeStyle = ctx.fillStyle;
-  ctx.lineWidth = SPREAD * size;
+  ctx.lineWidth = (s.hand ? 0.022 : SPREAD) * size;
   ctx.lineJoin = "round";
   const cols = colsOf(s);
   const wide = (cols + 0.5) * ADVANCE * size;
-  linesOf(s.t ?? "", cols).forEach((line, i) => {
+  let offset = 0;
+  const text = s.t ?? "";
+  linesOf(text, cols).forEach((line, i) => {
     const back = RIGHT_TO_LEFT.test(line);
     ctx.direction = back ? "rtl" : "ltr";
     ctx.textAlign = back ? "right" : "left";
     const [left, base] = [back ? x + w - pad : x + pad, y + pad + (i * LEAD + 0.94) * size];
-    ctx.fillText(line, left, base, wide);
-    ctx.strokeText(line, left, base, wide);
+    if (!line) return;
+    offset = text.indexOf(line, offset);
+    const runs = runsOf(s, line, offset).map((run) => {
+      const font = (run.italic ? "italic " : "") + (run.bold ? "bold " : "") + face;
+      ctx.font = font;
+      return { ...run, font, width: ctx.measureText(run.text).width };
+    });
+    const total = runs.reduce((width, run) => width + run.width, 0);
+    ctx.save();
+    ctx.translate(left, base);
+    ctx.scale(Math.min(1, wide / total), 1);
+    let at = 0;
+    for (const run of runs) {
+      ctx.font = run.font;
+      ctx.fillText(run.text, at, 0);
+      ctx.strokeText(run.text, at, 0);
+      const advance = back ? -run.width : run.width;
+      if (run.under) ctx.fillRect(at, size * 0.17, advance, size * 0.065);
+      at += advance;
+    }
+    ctx.restore();
+    offset += line.length;
   });
   ctx.restore();
 }

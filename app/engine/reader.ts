@@ -235,6 +235,8 @@ export class Reader {
     this.zoom = this.zoomTarget = 1;
     this.pan.set(0, 0);
     this.panTarget.set(0, 0);
+    this.aim = null;
+    this.lastNote = null;
     this.tool = null;
     this.pages = new Map();
     this.doc = null;
@@ -406,6 +408,7 @@ export class Reader {
     this.toOpen = null;
     this.ink && this.ink.cancel();
     this.closeText();
+    this.clearAim();
     this.tool = null;
     this.drawing = this.gesture = null;
     this.riding = null;
@@ -1066,7 +1069,11 @@ export class Reader {
     if (this.solo) this.meta.side = at.side;
     else delete this.meta.side;
     // zoomed in, also the spot of the page
-    const spot = this.finger ? this.finger.spot : this.zoomed ? this.spot() : null;
+    const spot = this.finger
+      ? this.finger.spot
+      : this.zoomed && !this.beforeNote
+        ? this.spot()
+        : null;
     const page = spot && this.spreadPages(at.s)[spot.side ? "right" : "left"];
     if (page)
       this.meta.near = {
@@ -1082,6 +1089,7 @@ export class Reader {
 
   // =============================================================== tools & bar
   setTool(tool: Tool) {
+    this.clearAim();
     this.finishTyping();
     if (this.tool !== tool && !this.mayWrite("Sign in to write in books")) return;
     this.tool = this.tool === tool ? null : tool;
@@ -1222,7 +1230,24 @@ export class Reader {
       else return false;
       return true;
     }
+    if (this.tool === "type" && this.aim) {
+      if (k === "Tab") {
+        this.aimNote(e.shiftKey ? -1 : 1);
+        return true;
+      }
+      if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown") {
+        this.aimNote(
+          0,
+          Number(k === "ArrowRight") - Number(k === "ArrowLeft"),
+          Number(k === "ArrowDown") - Number(k === "ArrowUp"),
+        );
+        return true;
+      }
+    }
     switch (k) {
+      case "n":
+        this.revisitNote();
+        return true;
       case "ArrowRight":
         this.next();
         return true;
@@ -1284,6 +1309,7 @@ export class Reader {
         return true;
       case "t":
         this.setTool("type");
+        if (this.tool === "type") this.aimNote(1);
         return true;
       case "e":
         this.setTool("eraser");

@@ -349,6 +349,17 @@ defmodule FolioWeb.E2E.NotesTest do
   test "“Export with notes” gives a PDF that opens and holds the notes", context do
     %{conn: conn, user: user, book: book} = context
 
+    note =
+      typed(%{
+        "hand" => true,
+        "bold" => "111000000",
+        "italic" => true,
+        "under" => "111000000",
+        "c" => [26, 104, 70]
+      })
+
+    {:ok, _} = Folio.Annotations.put_mark(book.id, 2, [note], "none", actor: user)
+
     conn
     |> sign_in(user)
     |> visit(~p"/")
@@ -356,7 +367,7 @@ defmodule FolioWeb.E2E.NotesTest do
     |> open_book()
     |> draw(0.4)
 
-    assert_saved(user, book, 1)
+    assert_saved(user, book, 2)
 
     conn
     |> evaluate("void (folio.giveFile = async (file) => { window.kept = file; return true; })")
@@ -382,10 +393,11 @@ defmodule FolioWeb.E2E.NotesTest do
     |> let_it_play()
     |> assert_has("body[data-mode=reading]")
     |> evaluate(@operators, fn now ->
-      # Page 1 was written on: something more is drawn there, and nowhere else.
+      # Only the pages with a pen stroke and a handwritten note have more to draw.
       assert length(now) == book.pages
       assert hd(now) > hd(before)
-      assert tl(now) == tl(before)
+      assert Enum.at(now, 1) > Enum.at(before, 1)
+      assert Enum.drop(now, 2) == Enum.drop(before, 2)
     end)
   end
 

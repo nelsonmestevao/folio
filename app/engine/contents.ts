@@ -223,6 +223,10 @@ export class Contents {
           this.typed.set(key, { page, note: note.typed });
           const row: NoteRow = {
             kind: "typed",
+            hand: !!note.typed.hand,
+            bold: note.typed.bold,
+            italic: note.typed.italic,
+            under: note.typed.under,
             key,
             page,
             label: r.pageName(page),

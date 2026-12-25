@@ -17,7 +17,8 @@ defmodule Folio.Annotations.StrokesTest do
       stroke(%{"tool" => "pink", "tip" => "across", "pts" => [0, 1, -0.0004, 1.0002]}),
       # A note typed in the margin, and two post-its
       typed(%{"t" => "Two\nlines, “quoted” 漢"}),
-      typed(%{"paper" => [255, 240, 130]}),
+      typed(%{"hand" => true, "bold" => true, "italic" => "110000000", "under" => "111000000"}),
+      typed(%{"under" => true, "origin" => [0.1, 0.5, 0.3, 0.02], "paper" => [255, 240, 130]}),
       typed(%{"paper" => [255, 240, 130], "fold" => true}),
       # From before strokes had a colour and pressure
       %{"tool" => "pen", "w" => 0.002, "pts" => [0.1, 0.2]}
@@ -74,6 +75,11 @@ defmodule Folio.Annotations.StrokesTest do
       [typed(%{"pts" => [0.1, 0.2, 0.3, "0.4"]})],
       [typed(%{"paper" => "yellow"})],
       [typed(%{"fold" => 1})],
+      [typed(%{"bold" => 1})],
+      [typed(%{"italic" => "102"})],
+      [typed(%{"under" => "yes"})],
+      [typed(%{"hand" => "regular"})],
+      [typed(%{"origin" => [0.1, 0.4, 0.2]})],
       [typed(%{"extra" => 1})]
     ]
 
