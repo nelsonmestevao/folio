@@ -138,3 +138,34 @@ test("a new stroke ends what could be done again", () => {
   expect(layer.redo()).toBeNull();
   expect(layer.count()).toBe(1);
 });
+
+test("a page that changed on the server keeps what was drawn and erased here since", () => {
+  const { layer, told } = ink();
+  write(layer, "pen", 0.1);
+  write(layer, "pen", 0.2);
+  const was = [...layer.marks.get(PAGE)!];
+  layer.eraseAt(PAGE, 0.3, 0.1);
+  write(layer, "pen", 0.3);
+  const [kept, fresh] = layer.marks.get(PAGE)!;
+  const theirs = makeStroke("pencil");
+  theirs.pts = [0.5, 0.5, 0.6, 0.5];
+  told.length = 0;
+
+  layer.adopt(PAGE, was, [...structuredClone(was), theirs]);
+
+  expect(layer.marks.get(PAGE)).toEqual([kept, theirs, fresh]);
+  expect(layer.marks.get(PAGE)![0]).toBe(kept); // (undo knows a stroke by its object)
+  expect(told).toEqual([PAGE]);
+});
+
+test("a stroke that is still being written when the app is put away is kept", () => {
+  const { layer } = ink();
+  layer.begin(PAGE, "pen", 0.2, 0.5);
+  layer.extend(0.4, 0.5);
+  layer.saveNow();
+  expect(layer.marks.get(PAGE)).toHaveLength(1);
+  expect(layer.saveTimers.size).toBe(0);
+  layer.extend(0.5, 0.5); // (the pen is still down)
+  layer.end();
+  expect(layer.marks.get(PAGE)).toHaveLength(1);
+});

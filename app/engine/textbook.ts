@@ -1,13 +1,13 @@
 // Books made here: a text or an EPUB, set as a book by the typesetter (type/, at work in worker.ts) and from then on a PDF
-// like any other. What it was made from is kept, so it can be set again in another way: your place, the bookmarks and what is
-// highlighted go with the words, and what you wrote by hand with the line it stands beside.
+// like any other. Once it is on the shelf it stays as it was set. A backup may have the same text set in another way: its
+// places, its bookmarks and what is highlighted go with the words, and what was written by hand with the line it stands
+// beside (`carry`).
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import { fromOf, leavesOf, pagesAt, spreadOf, startOf } from "./leaves.ts";
-import { openPdf, readOutline } from "./pdfdoc.ts";
-import * as store from "./store.ts";
-import { followsWords, moveMarks } from "./textmarks.ts";
+import { openPdf } from "./pdfdoc.ts";
+import { moveMarks } from "./textmarks.ts";
 import type { Pixels } from "./type/pdf.ts";
 import type { FromWorker, ToWorker } from "./type/worker.ts";
 import type { BookMeta, BookSource, Made, Marks, Place, PlaceMap, TextChoice } from "./types.ts";
@@ -83,14 +83,6 @@ function quit() {
   if (worker) worker.terminate();
   worker = null;
 }
-/** What it is doing isn't wanted any more. */
-export function abandon() {
-  const err = new Error("abandoned");
-  for (const w of waiting.values()) w.reject(err);
-  waiting.clear();
-  quit();
-}
-
 /**
  * Set a book: { pdf (bytes), pages, front, rtl, style, sheet, map, about, cover }. key: what it is kept by at the case;
  * file: { name, bytes } or () => that, when it has to be read (again).
@@ -184,22 +176,9 @@ export function keepChoice(choice: TextChoice | null | undefined) {
   }
 }
 
-/** Told apart by what is in it: the same file added twice is one book. */
-export async function printOf(bytes: ArrayBuffer) {
-  if (crypto.subtle)
-    return `t${[...new Uint8Array(await crypto.subtle.digest("SHA-1", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("")}:${bytes.byteLength}`;
-  let h = 5381;
-  for (const b of new Uint8Array(bytes)) h = (Math.imul(h, 33) ^ b) >>> 0;
-  return `t${h.toString(16)}:${bytes.byteLength}`;
-}
-
 /** What a book's meta says about how it was made. */
-export const saidOf = (
-  made: Made,
-  choice: TextChoice,
-  was: Partial<BookSource> | null = null,
-): BookSource => ({
-  ...(made.about || was),
+export const saidOf = (made: Made, choice: TextChoice): BookSource => ({
+  ...made.about,
   style: made.style,
   choice,
   front: made.front,
@@ -302,69 +281,3 @@ export const setAlike = (a: SetText, b: SetText) =>
   a.text?.style === b.text?.style &&
   JSON.stringify(Object.entries(a.text?.choice || {}).sort()) ===
     JSON.stringify(Object.entries(b.text?.choice || {}).sort());
-
-/**
- * Set a book anew. ready(): it is about to be changed (the book is to lie still from here on); it gives its meta, and its
- * marks as they are now if it is open. The meta is changed.
- */
-export async function resetBook(
-  meta: BookMeta,
-  choice: TextChoice,
-  {
-    ready = null,
-    step = null,
-  }: { ready?: (() => { meta: BookMeta; marks: Marks | null }) | null; step?: Step } = {},
-) {
-  const old = await store.getMade(meta.id);
-  if (!old || !old.src) throw new Error("What this book was made from is missing");
-  const { src, srcName } = old;
-  const made = await typeset(
-    {
-      key: meta.fingerprint!,
-      file: async () => ({ name: srcName, bytes: await src.arrayBuffer() }),
-      choice,
-    },
-    step,
-  );
-  let marks: Marks | null = null;
-  if (ready) ({ meta, marks } = ready());
-  const pdf = new Blob([made.pdf], { type: "application/pdf" });
-  marks = marks || (await store.getMarks(meta.id));
-  const { at: _, ...said } = meta.text!; // (it has one, or nothing would be kept to set it from)
-  let gone: Awaited<ReturnType<typeof carry>>;
-  let doc: PDFDocumentProxy | null = null;
-  try {
-    doc = await openPdf(made.pdf.slice());
-    gone = await carry(
-      { meta, marks, blob: old.blob, map: old.map },
-      { doc, map: made.map, rtl: made.rtl, pages: made.pages },
-    );
-    const vp = (await doc.getPage(Math.min(doc.numPages, made.front + 1))).getViewport({
-      scale: 1,
-    });
-    meta.pageW = vp.width;
-    meta.pageH = vp.height;
-    meta.aspect = vp.width / vp.height;
-    meta.outline = (await readOutline(doc)).slice(0, 400);
-  } finally {
-    if (doc) doc.destroy();
-  }
-  meta.pages = made.pages;
-  if (made.rtl) meta.rtl = true;
-  else delete meta.rtl;
-  meta.spread = gone.spread ?? startOf(meta);
-  meta.bookmarks = gone.bookmarks;
-  if (Object.keys(gone.flagNames).length) meta.flagNames = gone.flagNames;
-  else delete meta.flagNames;
-  for (const k of ["side", "near", "nums", "own", "from"] as const) delete meta[k];
-  meta.size = pdf.size;
-  meta.text = { ...saidOf(made, choice, said), at: gone.at };
-  await store.resetBook(meta, pdf, { src, srcName, map: made.map }, gone.marks);
-}
-
-/** Has anything been written in it by hand (what is highlighted along the lines goes with the words)? */
-export async function writtenIn(id: string, marks: Marks | null = null) {
-  for (const list of (marks || (await store.getMarks(id))).values())
-    if (list.some((s) => !followsWords(s))) return true;
-  return false;
-}

@@ -101,7 +101,7 @@ export class BookUI {
        <div id="f-finds" hidden></div>
        <div id="f-rest">
          <div class="seg" role="tablist">${outline.length ? t("contents", "index", "Contents") : ""}${t("pages", "pages", "Pages")}${t("notes", "mark", "Your notes")}<button type="button" data-act="all" aria-label="All books" title="All books">${ICON.shelf}</button></div>
-         <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? " here" : ""}" data-page="${o.page || ""}"><span>${esc(o.title)}</span><span class="n">${o.page ? r.pageName(o.page) : ""}</span></button></li>`).join("")}</ul></div>
+         <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? " here" : ""}" data-page="${esc(o.page || "")}"><span>${esc(o.title)}</span><span class="n">${o.page ? esc(r.pageName(o.page)) : ""}</span></button></li>`).join("")}</ul></div>
          <div data-pane="pages"><div class="thumbs" style="--shape:${(r.d.Wp / r.d.Hp).toFixed(4)}"></div></div>
          <div data-pane="notes"></div>
        </div>`,
@@ -332,8 +332,8 @@ export class BookUI {
       <ul class="rows notes">${rows
         .map((x, i) =>
           x.flag != null
-            ? `<li class="flag"><i></i><input data-flag="${x.flag}" value="${esc((meta.flagNames || {})[x.flag] || "")}" placeholder="${esc(chapter(x.page) || "Bookmark")}" aria-label="The bookmark's name" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${x.page}" aria-label="Go to page ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
-            : `<li><button type="button" data-page="${x.page}" data-note="${i}"${x.color ? ` style="--c:rgb(${x.color.join(",")})"` : ""}>${x.color ? '<span class="w lit"></span>' : "<canvas></canvas>"}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
+            ? `<li class="flag"><i></i><input data-flag="${esc(x.flag)}" value="${esc((meta.flagNames || {})[x.flag] || "")}" placeholder="${esc(chapter(x.page) || "Bookmark")}" aria-label="The bookmark's name" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${esc(x.page)}" aria-label="Go to page ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
+            : `<li><button type="button" data-page="${esc(x.page)}" data-note="${i}"${x.color ? ` style="--c:rgb(${x.color.join(",")})"` : ""}>${x.color ? '<span class="w lit"></span>' : "<canvas></canvas>"}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
         )
         .join("")}</ul>`;
     const tools = box.firstElementChild as HTMLElement;
@@ -374,12 +374,7 @@ export class BookUI {
     for (const f of box.querySelectorAll<HTMLInputElement>("[data-flag]")) {
       typing(f);
       f.addEventListener("change", () => {
-        const names: Record<string, string> = { ...(meta.flagNames || {}) };
-        const v = f.value.trim();
-        if (v) names[f.dataset.flag!] = v;
-        else delete names[f.dataset.flag!];
-        meta.flagNames = names;
-        store.putBook(meta).catch(() => {});
+        store.nameBookmark(meta, +f.dataset.flag!, f.value.trim() || null);
         r.syncFlags();
       });
     }

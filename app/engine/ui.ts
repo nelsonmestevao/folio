@@ -1,6 +1,6 @@
 // The interface over the room: the bar, the tray under an open book, what opens from them, and messages. Its parts: light and room (ui-room.ts), arranging and adding (ui-shelf.ts), the tools (ui-ink.ts), the
 // panel with every book, one book, a shelf or the settings (ui-panel.ts), an open book's search, contents and notes
-// (ui-book.ts), how a book made from a text is set (ui-type.ts). Its pictures: ui-pictures.ts.
+// (ui-book.ts). Its pictures: ui-pictures.ts.
 
 import { clamp } from "./anim.ts";
 import { ICON, nameIt, setIcon } from "./icons.ts";
@@ -15,7 +15,6 @@ import { PanelUI } from "./ui-panel.ts";
 import type { BarState, Timer, UIPart } from "./ui-part.ts";
 import { RoomUI } from "./ui-room.ts";
 import { ShelfUI } from "./ui-shelf.ts";
-import { TypeUI } from "./ui-type.ts";
 
 // what opens from a button, and that button
 const POPS: Record<string, string | null> = {
@@ -28,7 +27,7 @@ const POPS: Record<string, string | null> = {
 
 /** All its parts in one: their methods are joined on at the end of this file, and `UIPart` has the data they share. */
 /* oxlint-disable typescript/no-unsafe-declaration-merging */
-export interface UI extends UIPart, ShelfUI, RoomUI, InkUI, PanelUI, BookUI, TypeUI {}
+export interface UI extends UIPart, ShelfUI, RoomUI, InkUI, PanelUI, BookUI {}
 export class UI {
   // (`declare`: these come later)
   declare barState?: BarState;
@@ -196,7 +195,6 @@ export class UI {
     $("bar-name").textContent = name || "";
     $("bar-name").hidden = !name;
     this.syncFinder();
-    $("type-btn").hidden = !(m && m.text);
     nameIt($("now-btn"), this.reading ? "Contents and notes" : "All books");
     nameIt($("find-btn"), this.reading ? "Search in this book" : "Search your books");
   }
@@ -299,7 +297,7 @@ export class UI {
     const b = $("rb-back");
     b.hidden = page == null;
     if (page == null) return;
-    b.innerHTML = `${ICON.open}<span>${page}</span>`;
+    b.innerHTML = `${ICON.open}<span>${esc(page)}</span>`;
     nameIt(b, `Back to page ${page}, where you were reading`);
   }
 
@@ -373,7 +371,28 @@ export class UI {
     t.style.setProperty("--p", done == null ? "0" : clamp(done, 0, 1).toFixed(3));
     t.classList.add("on");
     clearTimeout(this.toastT);
-    this.toastT = setTimeout(() => t.classList.remove("on"), ms);
+    this.toastT = setTimeout(() => this.hideToast(), ms);
+  }
+
+  /** Say what signing in is good for, with the way there. It leads back to the open book. */
+  askSignIn(why: string) {
+    const { reader } = this.app;
+    const here = reader.isOpen
+      ? `/?${new URLSearchParams({ book: reader.meta.id })}`
+      : location.pathname;
+    this.toast(why, 9000);
+    const t = $("toast");
+    const a = document.createElement("a");
+    a.className = "btn";
+    a.href = `/auth/user/google?${new URLSearchParams({ return_to: here })}`;
+    a.textContent = "Sign in";
+    t.append(a);
+    t.classList.add("offer");
+    this.taken = () => {
+      this.taken = null;
+      a.remove();
+      t.classList.remove("offer");
+    };
   }
 
   hideToast() {
@@ -409,7 +428,7 @@ export class UI {
   }
 }
 
-for (const part of [ShelfUI, RoomUI, InkUI, PanelUI, BookUI, TypeUI]) {
+for (const part of [ShelfUI, RoomUI, InkUI, PanelUI, BookUI]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);
   delete (props as { constructor?: PropertyDescriptor }).constructor; // (each class keeps its own)
   Object.defineProperties(UI.prototype, props);

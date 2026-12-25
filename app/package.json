@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
     "react": "^19.3.1",

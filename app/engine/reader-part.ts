@@ -262,6 +262,7 @@ export interface ReaderPart {
   leafWith: Reader["leafWith"];
   spreadPages: Reader["spreadPages"];
   syncFlags: Reader["syncFlags"];
+  mayWrite: Reader["mayWrite"];
   updateBar: Reader["updateBar"];
 
   // the fit on the screen (reader-fit.ts)

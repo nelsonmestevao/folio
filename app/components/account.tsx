@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 
-import { buildCSRFHeaders, currentUser, getPhoenixCSRFToken } from "@/lib/rpc";
+import { meQuery } from "@/lib/queries";
+import { getPhoenixCSRFToken } from "@/lib/rpc";
 
 type Person = { name: string | null; email: string };
 
@@ -9,24 +11,15 @@ type Person = { name: string | null; email: string };
  * keeps its look until the menus have a place for it.
  */
 export function Account() {
-  // undefined until the server answers
-  const [person, setPerson] = useState<Person | null>();
+  const { data: person, error, isPending } = useQuery(meQuery);
 
   useEffect(() => {
-    currentUser({ fields: ["name", "email"], headers: buildCSRFHeaders() }).then(
-      (result) => {
-        if (result.success) return setPerson(result.data);
+    if (error) console.error("Could not ask who is signed in.", error);
+  }, [error]);
 
-        // Without an answer, still offer the way to sign in.
-        console.error("Could not ask who is signed in.", result.errors);
-        setPerson(null);
-      },
-      (error) => console.error("Could not ask who is signed in.", error),
-    );
-  }, []);
+  if (isPending) return null;
 
-  if (person === undefined) return null;
-
+  // Without an answer, still offer the way to sign in.
   return (
     <nav
       aria-label="Account"

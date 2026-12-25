@@ -23,7 +23,6 @@ const PAGE = `
   <button type="button" id="bar-name" hidden></button>
   <div class="cap">
     <button type="button" class="ib r" id="rb-bookmark" data-i="flag" data-n="Bookmark" aria-pressed="false"></button>
-    <button type="button" class="ib" id="type-btn" data-i="type" data-n="Type" aria-pressed="false" hidden></button>
     <button type="button" class="ib" id="details-btn" data-i="info" data-n="About this book"></button>
     <button type="button" class="ib" id="light-btn" data-n="Light and room" aria-haspopup="true" aria-expanded="false"><span data-i="lamp"></span><span id="light-time"></span></button>
     <button type="button" class="ib s" id="add-btn" data-i="plus" data-n="Add books" aria-haspopup="true" aria-expanded="false"></button>

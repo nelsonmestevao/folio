@@ -31,7 +31,8 @@ export type UserAttributesOnlySchema = {
 // Bookmark Schema
 export type BookmarkResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "id" | "name" | "page";
+  __primitiveFields: "bookId" | "id" | "name" | "page";
+  bookId: UUID;
   id: UUID;
   name: string | null;
   page: number;
@@ -41,7 +42,8 @@ export type BookmarkResourceSchema = {
 
 export type BookmarkAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "id" | "name" | "page";
+  __primitiveFields: "bookId" | "id" | "name" | "page";
+  bookId: UUID;
   id: UUID;
   name: string | null;
   page: number;
@@ -387,6 +389,16 @@ export type BookmarkFilterInput = {
   and?: Array<BookmarkFilterInput>;
   or?: Array<BookmarkFilterInput>;
   not?: Array<BookmarkFilterInput>;
+
+  bookId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
 
   id?: {
     eq?: UUID;
@@ -1118,7 +1130,7 @@ export type BookTextSheetFilterInput = {
 export const userFilterFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserFilterField = (typeof userFilterFields)[number];
 
-export const bookmarkFilterFields = ["id", "name", "page"] as const;
+export const bookmarkFilterFields = ["bookId", "id", "name", "page"] as const;
 export type BookmarkFilterField = (typeof bookmarkFilterFields)[number];
 
 export const markFilterFields = ["id", "page", "updatedAt", "version"] as const;
@@ -1146,7 +1158,7 @@ export type BookTextSheetFilterField = (typeof bookTextSheetFilterFields)[number
 export const userSortFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserSortField = (typeof userSortFields)[number];
 
-export const bookmarkSortFields = ["id", "name", "page"] as const;
+export const bookmarkSortFields = ["bookId", "id", "name", "page"] as const;
 export type BookmarkSortField = (typeof bookmarkSortFields)[number];
 
 export const markSortFields = ["id", "page", "updatedAt", "version"] as const;

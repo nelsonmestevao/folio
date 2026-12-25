@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 
+import { signedOut } from "../lib/queries.ts";
 import { LV, NR } from "./airleaf.ts";
 import type { LeafMesh } from "./airleaf.ts";
 import {
@@ -107,9 +108,9 @@ export class Reader {
   /** Where you were reading, while you look elsewhere, and the spread you went to */
   declare finger: Finger | null;
   declare jumpLanded: number | null;
-  /** A picture over it all, while the book gets other pages */
-  declare held?: HTMLCanvasElement | null;
   declare flagMeshes: Map<string, THREE.Mesh>;
+  /** The session ended before your notes were here */
+  declare signedOut?: boolean;
   /** Leaves were in the air the frame before */
   declare flew?: boolean;
   /** The lamps have moved: the light is to be worked out again */
@@ -287,8 +288,7 @@ export class Reader {
       (page) => this.onInkChanged(page),
       () => app.invalidate(),
     );
-    this.ink.onLost = () => app.ui.toast("No room left: your last marks could not be saved", 6000);
-    this.ink.load().then(() => this.refreshAllLeafTextures());
+    this.loadNotes();
     this.placeLightFrame();
     this.measureView();
     this.computeTexHeight();
@@ -372,68 +372,7 @@ export class Reader {
     this.app.invalidate();
   }
 
-  /** A picture of what there is to see lies over it all, and nothing can be touched, until reopen(). */
-  hold() {
-    if (this.held) return;
-    const { app } = this;
-    clearTimeout(this._saveT);
-    this.finishFlights(true);
-    this.saveSpread();
-    this.ink.cancel();
-    this.ink.saveNow();
-    const c = (this.held = document.createElement("canvas"));
-    c.className = "held";
-    app.draw();
-    c.width = app.canvas.width;
-    c.height = app.canvas.height;
-    c.getContext("2d")!.drawImage(app.canvas, 0, 0);
-    app.canvas.after(c);
-  }
-
-  /** The book has other pages now (textbook.ts: resetBook): open again where you were, without a trip to the shelf. */
-  async reopen() {
-    const { app, meta } = this;
-    if (app.magnifier.enabled) app.toggleMagnifier();
-    this.dropPicked();
-    this.closeText();
-    app.clearPeek();
-    this.finishClose(true);
-    app.arrange(meta.id);
-    this.open(app.shelf.entries[app.shelf.selected]);
-    this.s = this.sTarget;
-    this.tl = 99;
-    this.update(0, app.clock);
-    // (it never swung open: the light it lies in, all at once)
-    this.placeLightFrame();
-    this.rigNow();
-    this.model.relight(true);
-    this.model.work(1e9);
-    this.rigStale = this.lightStale = false;
-    const { held, visit } = this;
-    this.held = null;
-    const there = () => {
-      const { left, right } = this.spreadPages();
-      return (this.solo ? [this.pageHere()] : [left, right]).every(
-        (n) => !n || (this.pages.get(n) || ({} as { tex?: undefined })).tex,
-      );
-    };
-    for (
-      const until = performance.now() + 6000;
-      this.visit === visit && !there() && performance.now() < until;
-    )
-      await new Promise((ok) => setTimeout(ok, 40));
-    app.invalidate();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (!held) return;
-        held.classList.add("gone");
-        setTimeout(() => held.remove(), 320);
-      }),
-    );
-  }
-
-  /** `again`: only to be opened anew. */
-  finishClose(again = false) {
+  finishClose() {
     const app = this.app;
     for (const leaf of this.leafOf.values()) this.releaseLeaf(leaf);
     this.leafOf.clear();
@@ -467,7 +406,7 @@ export class Reader {
     const entry = this.entry!; // (there is one until the next line but three)
     app.shelf.syncMarkers(entry); // its flags as you left them
     app.shelf.syncPaper(entry); // and its page block, a little more read
-    if (!again && app.onReaderClosed) app.onReaderClosed(entry);
+    if (app.onReaderClosed) app.onReaderClosed(entry);
     this.entry = null;
     app.invalidate();
   }
@@ -737,11 +676,37 @@ export class Reader {
     this.app.ui.setFinger(null);
   }
 
-  /** Marks came in from outside (a backup): show them. */
-  async reloadMarks() {
-    await this.ink.load();
+  /** Your marks and bookmarks, from the server. Reading doesn't wait for them, but the tools do. */
+  async loadNotes() {
+    const { ink, meta, app } = this;
+    const here = () => this.active && this.ink === ink;
+    this.signedOut = false;
+    for (let said = false; ; said = true) {
+      try {
+        await Promise.all([ink.load(), store.loadBookmarks(meta)]);
+        break;
+      } catch (err) {
+        console.warn("notes", err);
+        if (!here()) return;
+        this.signedOut = signedOut(err); // (the outbox has asked to sign in)
+        if (this.signedOut) return;
+        if (!said) app.ui.toast("Your notes could not be loaded yet", 5000);
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+      if (!here()) return;
+    }
+    if (!here()) return;
     this.refreshAllLeafTextures();
-    this.app.invalidate();
+    this.syncFlags();
+    this.updateBar();
+  }
+
+  /** May you write in this book? If not, say what is missing. */
+  mayWrite(why: string, ready = this.ink?.ready) {
+    if (store.me() === null || this.signedOut) this.app.ui.askSignIn(why);
+    else if (ready) return true;
+    else this.app.ui.toast("Your notes are still on their way", 2200);
+    return false;
   }
 
   /** The flags follow the book's bookmarks. */
@@ -1041,7 +1006,7 @@ export class Reader {
 
   saveSpread() {
     this._saveT = 0;
-    if (!this.meta || !this.active || this.held) return;
+    if (!this.meta || !this.active) return;
     // your place is where you were reading: a look elsewhere doesn't move it
     const at = this.finger || this;
     this.meta.spread = at.s;
@@ -1064,6 +1029,7 @@ export class Reader {
 
   // =============================================================== tools & bar
   setTool(tool: Tool) {
+    if (this.tool !== tool && !this.mayWrite("Sign in to write in books")) return;
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;
@@ -1146,13 +1112,9 @@ export class Reader {
   }
 
   toggleBookmark() {
-    const b = new Set(this.meta.bookmarks || []);
-    if (b.has(this.s)) {
-      b.delete(this.s);
-      if (this.meta.flagNames) delete this.meta.flagNames[this.s];
-    } else b.add(this.s);
-    this.meta.bookmarks = [...b].sort((a, c) => a - c);
-    store.putBook(this.meta).catch(() => {});
+    const { meta } = this;
+    if (!this.mayWrite("Sign in to keep bookmarks", store.knowsBookmarks(meta))) return;
+    store.setBookmark(this.meta, this.s, !this.meta.bookmarks?.includes(this.s));
     this.syncFlags();
     this.updateBar();
   }

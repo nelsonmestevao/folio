@@ -297,6 +297,27 @@ defmodule Folio.AnnotationsTest do
       assert flags(owner, book) == [{2, "Mine"}]
     end
 
+    test "all of your bookmarks: only yours, and only in books that are there", ctx do
+      %{owner: owner, other: other, book: book} = ctx
+      second = book(owner)
+      gone = book(owner)
+      {:ok, _} = flag(owner, book, 1)
+      {:ok, _} = flag(owner, second, 3, "Third")
+      {:ok, _} = flag(owner, gone, 1)
+      {:ok, _} = flag(other, second, 4, "Theirs")
+      :ok = Library.delete_book(gone, actor: owner)
+
+      all = fn user ->
+        for flag <- Annotations.list_all_bookmarks!(actor: user),
+            do: {flag.book_id, flag.page, flag.name}
+      end
+
+      assert Enum.sort(all.(owner)) ==
+               Enum.sort([{book.id, 1, nil}, {book.id, 2, "Mine"}, {second.id, 3, "Third"}])
+
+      assert all.(other) == [{second.id, 4, "Theirs"}]
+    end
+
     test "nobody says whose a note is", %{owner: owner, other: other, book: book} do
       assert {:error, %Ash.Error.Invalid{}} =
                Annotations.put_bookmark(%{book_id: book.id, page: 3, user_id: owner.id},
@@ -308,6 +329,7 @@ defmodule Folio.AnnotationsTest do
       for result <- [
             Annotations.list_marks(book.id),
             Annotations.list_bookmarks(book.id),
+            Annotations.list_all_bookmarks(),
             put(nil, book, 1),
             put(nil, book, 1, []),
             flag(nil, book, 1),

@@ -225,6 +225,11 @@ defmodule FolioWeb.NotesControllerTest do
                run(conn, action, book, %{"fields" => ["page"]})
     end
 
+    assert %{"success" => false, "errors" => [%{"type" => "forbidden"}]} =
+             conn
+             |> post(~p"/rpc/run", %{"action" => "list_all_bookmarks", "fields" => ["page"]})
+             |> json_response(200)
+
     counts = %{
       "action" => "list_books",
       "fields" => ["markedPages", "bookmarkCount"]
@@ -256,6 +261,16 @@ defmodule FolioWeb.NotesControllerTest do
                book,
                %{"fields" => ["bookmarkCount", "markedPages"]} |> Map.put("input", %{})
              )
+
+    all = %{"action" => "list_all_bookmarks", "fields" => ["bookId", "page", "name"]}
+
+    assert conn |> post(~p"/rpc/run", all) |> json_response(200) |> Map.fetch!("data") ==
+             [Map.put(bookmark, "bookId", book.id)]
+
+    assert %{"success" => false} =
+             conn
+             |> post(~p"/rpc/run", %{all | "fields" => ["userId"]})
+             |> json_response(200)
 
     for field <- ["userId", "size", %{"user" => ["email"]}] do
       assert %{"success" => false} = run(conn, "list_marks", book, %{"fields" => [field]})

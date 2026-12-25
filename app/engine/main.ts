@@ -3,6 +3,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as THREE from "three";
 
+import { signedOut } from "../lib/queries.ts";
 import {
   GROUPS,
   layout as arrangeLayout,
@@ -16,7 +17,7 @@ import {
   sortBooks,
 } from "./arrange.ts";
 import type { GroupKey, OrderKey, Shelf as OwnShelf } from "./arrange.ts";
-import { makeBackup, openBackup, restoreBackup } from "./backup.ts";
+import { makeBackup, openBackup, restoreBackup, yoursOf } from "./backup.ts";
 import { loadBindings, setDefaultBinding } from "./binding.ts";
 import type { BindingKind } from "./binding.ts";
 import { restyleBookMaterials } from "./book3d.ts";
@@ -49,10 +50,9 @@ import { Shelf, SHELF_Z } from "./shelf.ts";
 import type { Entry, PutDown, ShelfRow } from "./shelf.ts";
 import { Stage } from "./stage.ts";
 import * as store from "./store.ts";
-import { resetBook } from "./textbook.ts";
 import { chooseLook, hexToRgb, luminance } from "./textures.ts";
 import { Titles } from "./titles.ts";
-import type { BookMeta, Look, PaperChoice, TextChoice } from "./types.ts";
+import type { BookMeta, Look, PaperChoice } from "./types.ts";
 import { UI } from "./ui.ts";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -92,7 +92,15 @@ type ShelfPointer = {
   lift: boolean;
 };
 /** What imports have to say when all are done. */
-type Imported = { added: number; skipped: number; failed: string[]; said: string[] };
+type Imported = {
+  added: number;
+  skipped: number;
+  /** Files that are no books */
+  failed: string[];
+  /** Why others did not get to the server */
+  problems: string[];
+  said: string[];
+};
 type SaveOption = { final?: boolean };
 
 const DEG = Math.PI / 180;
@@ -139,6 +147,11 @@ const READING_KEYS = new Set([
   "CapsLock",
 ]);
 
+/** The first two of a list, and how many more there are */
+const some = (all: string[]) =>
+  all.length > 2 ? [...all.slice(0, 2), `and ${all.length - 2} more`] : all;
+/** The largest file (bytes) that is fetched only to see the colour of its pages */
+const FETCHED_TO_MEASURE = 20e6;
 /** An error in words. */
 // (what is thrown here are errors, by the browser or by the libraries)
 const inWords = (err: unknown) => (err as Error).message || err;
@@ -197,7 +210,6 @@ export class App {
   // what goes on in the background
   toneBusy?: boolean;
   toneTried?: Set<string>;
-  resetting?: Promise<void>;
   libraryDirty?: boolean;
   turnSave?: (() => void) | null;
   turnSaveT?: Timer;
@@ -207,6 +219,8 @@ export class App {
   importing?: number;
   imports?: Promise<void>;
   importT?: Timer | 0;
+  /** ms: when you were last asked to sign in again */
+  askedAt?: number;
 
   // what is held or shown
   peek?: Peek | null;
@@ -278,7 +292,28 @@ export class App {
     this.shelf.setPlank(this.plank, this.theme === "dark");
     this.resize();
     this.bindInput();
+    store.openNotebook(
+      {
+        onPage: (id, page, strokes, was) => {
+          const { ink } = this.reader;
+          if (this.reader.active && ink.bookId === id) ink.adopt(page, was, strokes);
+        },
+        onRefused: ({ bookId }, why) => this.noteRefused("marks", why, bookId),
+        onBookmarkRefused: (why, bookId) => this.noteRefused("bookmark", why, bookId),
+        onSignedOut: () => this.signedOut(),
+        onUnsafe: (err) => {
+          console.error("notes", err);
+          this.ui.toast(
+            "This browser has no room for your notes. Stay here until they are sent.",
+            9000,
+          );
+        },
+      },
+      () => this.loadFlags(),
+    );
     await this.loadLibrary();
+    this.openAsked();
+    store.watchBooks((what) => this.onBooks(what));
     this.lighting.restore(); // the room light left on last time
     this.ui.syncLight(this.lighting);
     store.persist();
@@ -398,7 +433,12 @@ export class App {
 
   // ================================================================= library
   async loadLibrary(selectId?: string | null, { animate = false } = {}) {
-    this.metas = await store.listBooks();
+    try {
+      this.metas = await store.listBooks();
+    } catch (err) {
+      console.error("books", err); // (they come as soon as there is an answer: onBooks)
+      this.ui.toast(`Your books could not be loaded. ${inWords(err)}`, 9000);
+    }
     // books from before one type system for every spine were given a random style (serif, mono or sans): they
     // take the house style once; a style picked later in Details stays
     const retype = this.metas.filter((m) => m.look && (m.look.type || 0) < 2);
@@ -408,7 +448,7 @@ export class App {
       if (["#e58a6a", "#9fd0c0"].includes(m.look.accent)) m.look.accent = "#d9ab5f";
     }
     if (retype.length) store.putBooks(retype).catch((e) => console.warn("retype", e));
-    this.marks = await store.countMarks().catch(() => new Map());
+    this.marks = store.countMarks();
     const laid: BookMeta[] = [];
     for (const m of this.metas) if (await this.lay(m)) laid.push(m);
     if (laid.length) store.putBooks(laid).catch((e) => console.warn("lay", e));
@@ -421,6 +461,64 @@ export class App {
     this.ui.setCount(this.metas.length);
     this.invalidate();
     this.backfillPaperTone();
+    this.loadFlags();
+  }
+
+  /** Back from signing in: the book that was open opens again. */
+  openAsked() {
+    const id = new URLSearchParams(location.search).get("book");
+    if (!id) return;
+    history.replaceState(null, "", location.pathname);
+    this.openBookById(id);
+  }
+
+  /** Something did not work: say why, or ask to sign in if that is why. */
+  failed(what: string, err: unknown) {
+    if (signedOut(err)) this.ui.askSignIn(`${what} Sign in again`);
+    else this.ui.toast(`${what} ${inWords(err)}`, 6000);
+  }
+
+  noteRefused(what: string, why: string, bookId: string) {
+    const title = this.metas.find((m) => m.id === bookId)?.title ?? "a book that is gone";
+    this.ui.toast(`Your ${what} in “${title}” could not be saved. ${why}`, 9000);
+  }
+
+  /** The session has ended. The notes wait here, and reading goes on. */
+  signedOut() {
+    const now = performance.now();
+    if (now - (this.askedAt ?? -Infinity) < 60_000) return; // (every try to send them says so)
+    this.askedAt = now;
+    this.ui.askSignIn("Sign in again to save your notes");
+  }
+
+  /** Your bookmarks stand out of the books on the shelf, too. */
+  async loadFlags() {
+    if (!this.metas.some((m) => m.bookmarkCount && !m.bookmarks)) return;
+    try {
+      for (const m of await store.loadAllBookmarks()) {
+        const e = this.shelf.all.get(m.id);
+        if (e && e !== this.shelf.hiddenEntry) this.shelf.syncMarkers(e);
+      }
+    } catch (err) {
+      console.warn("bookmarks", err); // (they are asked for again with the next list)
+    }
+    this.invalidate();
+  }
+
+  /** The list came again, with books that others added or took away, or with other titles. */
+  onBooks({ moved, renamed }: { moved: boolean; renamed: BookMeta[] }) {
+    for (const m of renamed) this.shelf.refreshEntry(m);
+    if (renamed.length) {
+      this.titles.set(this.shelf.entries.map((e) => e.meta));
+      this.ui.syncName();
+    }
+    if (moved && this.reader.isOpen) this.libraryDirty = true;
+    else if (moved && this.shelf.lift) setTimeout(() => this.onBooks({ moved, renamed: [] }), 1000);
+    else if (moved) {
+      const cur = this.currentMeta();
+      this.loadLibrary(cur && cur.id, { animate: true });
+    }
+    this.invalidate();
   }
 
   /**
@@ -433,7 +531,12 @@ export class App {
     const open = r.isOpen && r.meta.id === meta.id;
     if (meta.cut == null && fromFor(meta) > 1) {
       // (you wrote on page 1: it stays inside too)
-      const marks = open ? r.ink.marks : await store.getMarks(meta.id).catch(() => new Map());
+      const none = new Map();
+      const marks = open
+        ? r.ink.marks
+        : meta.markedPages
+          ? await store.getMarks(meta.id).catch(() => none)
+          : none;
       if ((marks.get(1) || []).length) {
         meta.cut = 1;
         kept = true;
@@ -442,6 +545,7 @@ export class App {
     const to = fromFor(meta);
     if (to === fromOf(meta) || (open && r.phase !== "reading")) return kept; // (one just being opened: once it is shut)
     relay(meta, to);
+    store.layBookmarks(meta);
     if (open) r.relaid(to);
     else this.shelf.relaid(meta);
     return true;
@@ -449,8 +553,9 @@ export class App {
 
   /**
    * The colour of a book's pages (a scan's yellowed leaves), for its page block on the shelf: measured in the background
-   * after it was added, one book at a time, never while one is being read (its own pages come first) and not the very
-   * large files (they get it when opened).
+   * for the books that you opened in this browser, one at a time, never while one is being read (its own pages come
+   * first) and not the large files, which would all have to be fetched from the server (they get it when opened). A book
+   * that is added here was measured then (library.ts).
    */
   async backfillPaperTone() {
     if (this.toneBusy) return;
@@ -469,32 +574,31 @@ export class App {
           (x.cut == null || x.coverV !== COVER_V);
         // (the books you are reading first)
         const m = this.metas
-          .filter((x) => (!x.pageTone || x.inner == null || unsure(x)) && !tried.has(x.id))
+          .filter((x) => x.openedAt && !tried.has(x.id))
+          .filter((x) => !(x.pageTone || x.toneV! >= TONE_V) || x.inner == null || unsure(x))
           .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0))[0];
         if (!m) break;
         tried.add(m.id);
-        const blob = await store.getFile(m.id).catch(() => null);
-        if (!blob) continue;
-        if (blob.size > 150e6) {
+        if (m.size > FETCHED_TO_MEASURE) {
           if (unsure(m) && m.pageTone)
             await this.judge(m, null).catch((err) => console.warn("cover", m.title, err));
           continue;
         }
+        const blob = await store.getFile(m.id).catch(() => null);
+        if (!blob) continue;
         let doc = null;
         try {
           doc = await openPdf(await blob.arrayBuffer());
           if (unsure(m)) await this.judge(m, doc);
-          if (m.pageTone && m.inner != null) continue;
+          if ((m.pageTone || m.toneV! >= TONE_V) && m.inner != null) continue;
           const { tone, inner } = await samplePages(doc, fromOf(m));
           // the library may have been reloaded meanwhile: write to the book as it is now
           const cur = this.metas.find((x) => x.id === m.id);
           if (!cur) continue;
           cur.inner ??= inner;
           const toned = !tone || cur.pageTone;
-          if (!toned) {
-            cur.pageTone = tone;
-            cur.toneV = TONE_V;
-          }
+          if (!cur.pageTone) cur.toneV = TONE_V; // (if there is none to be found, that is known now)
+          if (!toned) cur.pageTone = tone;
           await store.putBook(cur);
           const e = this.shelf.all.get(cur.id);
           if (e) e.meta.inner = cur.inner;
@@ -526,7 +630,9 @@ export class App {
       const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 });
       canvas = await renderPageToCanvas(doc, 1, 1024, Math.round((1024 * height) / width));
     } else {
-      const pic = await createImageBitmap((await store.getCover(meta.id))!);
+      const cover = await store.getCover(meta.id);
+      if (!cover) return; // (no picture was kept: nothing to judge by)
+      const pic = await createImageBitmap(cover);
       canvas = document.createElement("canvas");
       canvas.width = pic.width;
       canvas.height = pic.height;
@@ -670,7 +776,7 @@ export class App {
         this.libraryDirty = true;
         return;
       }
-      if (patch.order === "marked") this.marks = await store.countMarks().catch(() => this.marks);
+      if (patch.order === "marked") this.marks = store.countMarks();
       const cur = this.currentMeta();
       this.arrange(cur && cur.id, { animate: true });
     }
@@ -723,51 +829,6 @@ export class App {
     saveStrongThrough(this.strongThrough);
     if (this.reader.isOpen) this.reader.applyPaper();
     this.invalidate();
-  }
-
-  /**
-   * A book made from a text is set in another way (textbook.ts); lying open, it stays open at your place. step(0 … 1).
-   */
-  resetText(id: string, choice: TextChoice, step: ((done: number) => void) | null = null) {
-    const go = () => this.resetNow(id, choice, step);
-    const run: Promise<void> = (this.resetting || Promise.resolve()).then(go, go); // (one after another)
-    this.resetting = run;
-    return run;
-  }
-
-  async resetNow(id: string, choice: TextChoice, step: ((done: number) => void) | null) {
-    const r = this.reader;
-    const find = () => this.metas.find((m) => m.id === id);
-    const mine = () => r.isOpen && r.meta.id === id;
-    const still = async () => {
-      while (r.isOpen && r.phase !== "reading") await new Promise((ok) => setTimeout(ok, 120));
-    };
-    let held = false;
-    await still();
-    try {
-      await resetBook(find()!, choice, {
-        step,
-        ready: () => {
-          if (mine() && r.phase === "reading") {
-            held = true;
-            r.hold();
-            return { meta: r.meta, marks: r.ink.marks };
-          }
-          return { meta: find()!, marks: null };
-        },
-      });
-    } finally {
-      if (held) await r.reopen();
-    }
-    if (held) return;
-    await still();
-    if (r.isOpen) this.libraryDirty = true;
-    else {
-      const cur = this.currentMeta();
-      this.arrange(cur && cur.id);
-      this.titles.set(this.shelf.entries.map((e) => e.meta));
-      this.invalidate();
-    }
   }
 
   /** Papers changed: page blocks recoloured, and books whose paper got thicker or thinner rebuilt. */
@@ -1029,11 +1090,33 @@ export class App {
 
   async updateMeta(meta: BookMeta, { retexture = false } = {}) {
     await store.putBook(meta);
-    if (retexture) {
-      this.shelf.refreshEntry(meta);
-      this.titles.set(this.shelf.entries.map((e) => e.meta));
-    }
+    if (retexture) this.retexture(meta);
     this.invalidate();
+  }
+
+  /** Print its cover and its spine anew. */
+  retexture(meta: BookMeta) {
+    this.shelf.refreshEntry(meta);
+    this.titles.set(this.shelf.entries.map((e) => e.meta));
+    this.invalidate();
+  }
+
+  /** Another title or author, for everyone. It shows at once, and goes back when the server doesn't take it. */
+  async renameBook(meta: BookMeta, names: { title: string; author: string }) {
+    const { title, author } = meta;
+    Object.assign(meta, names);
+    this.retexture(meta);
+    try {
+      await store.rename(meta, names);
+    } catch (err) {
+      console.error("rename", err);
+      if (meta.title === names.title && meta.author === names.author) {
+        Object.assign(meta, { title, author });
+        this.retexture(meta);
+      }
+      this.ui.syncName();
+      this.failed("The new name could not be saved.", err);
+    }
   }
 
   setLook(meta: BookMeta, patch: LookPatch) {
@@ -1086,7 +1169,13 @@ export class App {
       this.reader.close();
       return;
     }
-    await store.deleteBook(meta.id);
+    try {
+      await store.deleteBook(meta.id);
+    } catch (err) {
+      console.error("remove", err);
+      this.failed(`“${meta.title}” could not be removed.`, err);
+      return;
+    }
     const row = this.shelf.entries;
     const idx = this.shelf.selected;
     const next = row[idx + 1] || row[idx - 1];
@@ -1102,7 +1191,12 @@ export class App {
       this.reader.close();
       return;
     }
-    for (const m of metas) await store.deleteBook(m.id);
+    try {
+      for (const m of metas) await store.deleteBook(m.id);
+    } catch (err) {
+      console.error("remove", err);
+      this.failed("Not all of them could be removed.", err);
+    }
     const cur = this.currentMeta();
     await this.loadLibrary(cur && !ids.has(cur.id) ? cur.id : null);
   }
@@ -1150,15 +1244,14 @@ export class App {
     this.backing = true;
     try {
       this.saveNow();
-      const file = await makeBackup(this.metas, (i, n, title) =>
+      const yours = yoursOf(this.metas);
+      if (!yours.length) return this.ui.toast("No book here is yours to save yet", 4000);
+      const file = await makeBackup(yours, (i, n, title) =>
         this.ui.toast(title || "Backup", 60000, (i + 0.5) / n),
       );
       this.ui.hideToast();
       if (await this.giveFile(file, "Folio"))
-        this.ui.toast(
-          `${this.metas.length} ${this.metas.length === 1 ? "book" : "books"} saved`,
-          3000,
-        );
+        this.ui.toast(`${yours.length} ${yours.length === 1 ? "book" : "books"} saved`, 3000);
     } catch (err) {
       console.error("backup", err);
       this.ui.toast("The backup failed: " + inWords(err), 7000);
@@ -1173,10 +1266,15 @@ export class App {
       const back = await openBackup(file);
       if (!back) return this.ui.toast("That is not a Folio backup", 5000);
       this.saveNow();
-      const res = await restoreBackup(back, this.metas, (i, n, title) =>
-        this.ui.toast(title, 60000, (i + 0.5) / n),
+      // (the shelf is everyone's: the settings come along only where you have nothing of your own yet)
+      const fresh = !this.shelves.length && !this.metas.some((m) => m.openedAt);
+      const res = await restoreBackup(
+        back,
+        this.metas,
+        (i, n, title) => this.ui.toast(title, 60000, (i + 0.5) / n),
+        fresh,
       );
-      if (res.settings) {
+      if (res.settings && !res.problems.length) {
         location.reload(); // (the settings came along: they count from the start)
         return;
       }
@@ -1187,25 +1285,25 @@ export class App {
         parts.push(
           `missing: ${res.lost.slice(0, 2).join(", ")}${res.lost.length > 2 ? ` and ${res.lost.length - 2} more` : ""}`,
         );
-      this.ui.toast(parts.join(", "), res.lost.length ? 9000 : 3000);
+      parts.push(...some(res.problems));
+      this.ui.toast(parts.join(", "), res.lost.length || res.problems.length ? 12000 : 3000);
       if (this.reader.isOpen) {
-        this.metas = await store
-          .listBooks()
-          .then((all) => all.map((m) => this.metas.find((x) => x.id === m.id) || m)); // (the open book stays the same object)
+        this.metas = await store.listBooks();
         this.libraryDirty = true;
-        if (res.marked.includes(this.reader.meta.id)) await this.reader.reloadMarks();
-        this.reader.syncFlags();
+        if (res.marked.includes(this.reader.meta.id)) await this.reader.loadNotes();
       } else await this.loadLibrary(res.added.length ? res.added[res.added.length - 1].id : null);
     });
   }
 
   pickFiles() {
+    if (store.me() === null) return this.ui.askSignIn("Sign in to add books");
     const input = document.getElementById("file-input") as HTMLInputElement;
     input.value = "";
     input.click();
   }
 
   pickFolder() {
+    if (store.me() === null) return this.ui.askSignIn("Sign in to add books");
     const input = document.getElementById("folder-input") as HTMLInputElement;
     input.value = "";
     input.click();
@@ -1240,8 +1338,9 @@ export class App {
       moved: number;
       skipped: number;
       failed: string[];
+      problems: string[];
       shelves: OwnShelf[];
-    } = { added: 0, moved: 0, skipped: 0, failed: [], shelves: [] };
+    } = { added: 0, moved: 0, skipped: 0, failed: [], problems: [], shelves: [] };
     try {
       if (this.group !== "shelves") {
         this.group = "shelves";
@@ -1277,7 +1376,7 @@ export class App {
             order,
             sectionFor: (f) => g.sectionOf.get(f),
             onAdded: (m) => {
-              this.metas.push(m);
+              if (!this.metas.includes(m)) this.metas.push(m);
               lastId = m.id;
               this.importTick(m.id);
             },
@@ -1297,6 +1396,7 @@ export class App {
         report.moved += moved.length;
         report.skipped += res.skipped.length - moved.length;
         report.failed.push(...res.failed);
+        report.problems.push(...res.problems);
       }
       // the summary
       const said: string[] = [];
@@ -1312,7 +1412,8 @@ export class App {
           `${n} added to ${shelfNames}${secs ? ` in ${secs} section${secs === 1 ? "" : "s"}` : ""}`,
         );
       } else said.push(`Nothing new for ${shelfNames}`);
-      this.importDone({ skipped: report.skipped, failed: report.failed, said }, 4200);
+      const { skipped, failed, problems } = report;
+      this.importDone({ skipped, failed, problems, said }, 4200);
       clearTimeout(this.importT);
       this.importT = 0;
       if (reading) this.libraryDirty = true;
@@ -1344,11 +1445,15 @@ export class App {
   }
 
   /** What a finished import has to say; while more waits, it is kept for the end. `said`: about a folder's shelves. */
-  importDone({ added = 0, skipped = 0, failed = [], said = [] }: Partial<Imported>, ms: number) {
-    const t = (this.imported ||= { added: 0, skipped: 0, failed: [], said: [] });
+  importDone(
+    { added = 0, skipped = 0, failed = [], problems = [], said = [] }: Partial<Imported>,
+    ms: number,
+  ) {
+    const t = (this.imported ||= { added: 0, skipped: 0, failed: [], problems: [], said: [] });
     t.added += added;
     t.skipped += skipped;
     t.failed.push(...failed);
+    t.problems.push(...problems);
     t.said.push(...said);
     if (this.importing! > 1) return;
     this.imported = null;
@@ -1360,22 +1465,31 @@ export class App {
       parts.push(
         `can’t read ${t.failed.slice(0, 2).join(", ")}${n > 2 ? ` and ${n - 2} more` : ""}`,
       );
+    parts.push(...some(t.problems));
     const msg = parts.join(", ") || "Nothing new";
-    this.ui.toast(msg[0].toUpperCase() + msg.slice(1), n ? 9000 : ms);
+    this.ui.toast(msg[0].toUpperCase() + msg.slice(1), n || t.problems.length ? 9000 : ms);
   }
 
   /**
    * One lot of books comes in at a time. What is chosen meanwhile waits its turn, and says so. `importing`: how many lots
    * are still to be done.
    */
-  queueImport(count: number, job: () => Promise<void>) {
+  queueImport(count: number, work: () => Promise<void>) {
+    const job = async () => {
+      if (await store.whoAmI()) return work();
+      this.ui.askSignIn("Sign in to add books");
+    };
     if (this.importing) this.ui.toast(`${count} more to come`, 1600);
     this.importing = (this.importing || 0) + 1;
     this.imports = (this.imports || Promise.resolve())
       .then(job)
       .catch((err) => {
         console.error("import", err);
-        this.ui.toast("Import failed: " + inWords(err), 6000);
+        this.failed("Import failed.", err);
+        // (some may have come in before)
+        this.shelves = loadShelves();
+        if (!this.reader.isOpen) return this.loadLibrary(this.currentMeta()?.id);
+        this.libraryDirty = true;
       })
       .finally(() => this.importing!--);
     return this.imports;
@@ -1407,7 +1521,12 @@ export class App {
       },
     );
     this.importDone(
-      { added: res.added.length, skipped: res.skipped.length, failed: res.failed },
+      {
+        added: res.added.length,
+        skipped: res.skipped.length,
+        failed: res.failed,
+        problems: res.problems,
+      },
       2200,
     );
     if (res.added.length && !this.reader.isOpen) {

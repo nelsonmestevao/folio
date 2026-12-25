@@ -44,6 +44,11 @@ defmodule Folio.Annotations.Bookmark do
       prepare build(sort: [page: :asc])
     end
 
+    read :list_all do
+      description "Your bookmarks in every book, for the shelf."
+      prepare build(sort: [book_id: :asc, page: :asc])
+    end
+
     create :put do
       description "Bookmark a page, or give its bookmark another name. Without a name it has none."
       accept [:book_id, :page, :name]
@@ -108,7 +113,11 @@ defmodule Folio.Annotations.Bookmark do
 
   relationships do
     belongs_to :user, Folio.Accounts.User, allow_nil?: false
-    belongs_to :book, Folio.Library.Book, allow_nil?: false
+
+    belongs_to :book, Folio.Library.Book do
+      allow_nil? false
+      attribute_public? true
+    end
   end
 
   identities do

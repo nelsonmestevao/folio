@@ -13,11 +13,10 @@ import type { InkUI } from "./ui-ink.ts";
 import type { PanelUI } from "./ui-panel.ts";
 import type { RoomUI } from "./ui-room.ts";
 import type { ShelfUI } from "./ui-shelf.ts";
-import type { Setting, TypeUI } from "./ui-type.ts";
 import type { UI } from "./ui.ts";
 
 export type Timer = ReturnType<typeof setTimeout>;
-export type PanelMode = "index" | "book" | "shelf" | "settings" | "details" | "type";
+export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
 
 /** What the bars say about the open book (Reader.updateBar). */
 export type BarState = {
@@ -58,8 +57,6 @@ export interface UIPart {
   inkTool?: Tool;
   // which light's settings are shown (ui-room.ts)
   rowsFor?: LightId | null;
-  // how a text is set (ui-type.ts)
-  type?: Setting;
 
   // the interface's own (ui.ts)
   readonly reading: boolean;
@@ -80,5 +77,4 @@ export interface UIPart {
   tabs: PanelUI["tabs"];
   syncRoom: RoomUI["syncRoom"];
   toggleArrangePop: ShelfUI["toggleArrangePop"];
-  openType: TypeUI["openType"];
 }

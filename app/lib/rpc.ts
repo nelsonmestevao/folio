@@ -258,6 +258,47 @@ export async function listBookmarks<Fields extends Readonly<ListBookmarksFields>
 }
 
 
+export type ListAllBookmarksFields = UnifiedFieldSelection<BookmarkResourceSchema>[];
+export type InferListAllBookmarksResult<
+  Fields extends Readonly<ListAllBookmarksFields>,
+> = Array<InferResult<BookmarkResourceSchema, Fields>>;
+
+export type ListAllBookmarksResult<Fields extends Readonly<ListAllBookmarksFields>> = | { success: true; data: InferListAllBookmarksResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read Bookmark records
+ *
+ * @ashActionType :read
+ */
+export async function listAllBookmarks<Fields extends Readonly<ListAllBookmarksFields>>(
+  config: {
+  tenant?: string;
+  fields: Fields;
+  filter?: BookmarkFilterInput;
+  sort?: SortString<BookmarkSortField> | SortString<BookmarkSortField>[];
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ListAllBookmarksResult<Fields>> {
+  const payload = {
+    action: "list_all_bookmarks",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort })
+  };
+
+  return executeActionRpcRequest<ListAllBookmarksResult<Fields>>(
+    payload,
+    config
+  );
+}
+
+
 export type PutBookmarkInput = {
   bookId: UUID;
   page: number;

@@ -159,6 +159,11 @@ export type BookMeta = {
   openedAt: number;
   look: Look;
   outline?: Outline[];
+  /** You added it: you may change its title, or take it away */
+  canEdit?: boolean;
+  /** How many of its pages carry marks of yours on the server, and how many bookmarks there are */
+  markedPages?: number;
+  bookmarkCount?: number;
 
   // where you are
   spread: number;

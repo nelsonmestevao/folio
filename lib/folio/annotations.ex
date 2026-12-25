@@ -27,6 +27,7 @@ defmodule Folio.Annotations do
 
     resource Bookmark do
       rpc_action :list_bookmarks, :list
+      rpc_action :list_all_bookmarks, :list_all
       rpc_action :put_bookmark, :put
       rpc_action :delete_bookmark, :delete
     end
@@ -41,6 +42,7 @@ defmodule Folio.Annotations do
 
     resource Bookmark do
       define :list_bookmarks, action: :list, args: [:book_id]
+      define :list_all_bookmarks, action: :list_all
       define :put_bookmark, action: :put
       define :delete_bookmark, action: :delete, args: [:book_id, :page]
     end

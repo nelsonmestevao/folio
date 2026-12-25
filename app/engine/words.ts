@@ -454,7 +454,7 @@ export class Words {
   /** Highlight what is picked up. */
   markPicked(tool: Stroke["tool"]) {
     const P = this.picked;
-    if (!P) return;
+    if (!P || !this.mayWrite("Sign in to write in books")) return;
     this.ink.addStrokes(
       P.page,
       boxes(P.t, P.a, P.b).map((b) => alongLine(P.t, b, tool)),
