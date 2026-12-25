@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 
-import { fitNote, whiteAt } from "./note-space.ts";
+import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
 import {
   begun,
   boxOf,
   caretLine,
+  colsOf,
   isOn,
   linesOf,
   MOST,
@@ -58,6 +59,17 @@ test("the caret moves down on a new line, including an empty one", () => {
   expect(last - mid).toBeCloseTo(mid - top);
 });
 
+test("a space at the edge of a Post-it adds no extra line before Shift+Enter", () => {
+  const note = post();
+  const line = "x".repeat(colsOf(note));
+  const { note: written } = withWords(note, line + " \nnext", PAGE, ASPECT);
+  expect(written.pts).toEqual(note.pts);
+  expect(rowsOf(written.t, colsOf(written))).toEqual([
+    { text: line, start: 0 },
+    { text: "next", start: line.length + 2 },
+  ]);
+});
+
 test("a Chinese sign and a picture are as wide as two letters, and stay whole", () => {
   expect(linesOf("漢字漢字", 4)).toEqual(["漢字", "漢字"]);
   expect(linesOf("👩‍🚀👩‍🚀👩‍🚀", 4)).toEqual(["👩‍🚀👩‍🚀", "👩‍🚀"]);
@@ -73,6 +85,39 @@ test("dragging across print finds nearby paper and rewraps every word", () => {
   expect(moved.pts[2]).toBeLessThan(1);
   expect(moved.pts[3] - moved.pts[1]).toBeGreaterThan(0.025);
   expect(fitNote([PAGE], note, ASPECT)).toBeNull();
+});
+
+test("the typewriter fills a clear line up to the next obstacle or page edge", () => {
+  const start = at(0.06, 0.04);
+  expect(start.pts[2]).toBe(PAGE.x1);
+  const text = "one two three four five six seven eight nine ten eleven twelve thirteen";
+  const obstacle = { x0: 0.81, x1: 0.9, y0: 0.02, y1: 0.07 };
+  const { note } = writeOnPage([obstacle], start, text, ASPECT);
+  expect(linesOf(note.t, colsOf(note))).toEqual([text]);
+  expect(note.pts[2]).toBeLessThan(obstacle.x0);
+  const longer = text + " and more words";
+  const wrapped = writeOnPage([obstacle], note, longer, ASPECT).note;
+  expect(wrapped.pts[2]).toBeCloseTo(0.805, 4);
+  expect(linesOf(wrapped.t, colsOf(wrapped))).toHaveLength(2);
+});
+
+test("a second line can keep going beside the print below a wide first line", () => {
+  const obstacle = { x0: 0.15, x1: 0.9, y0: 0.03, y1: 0.4 };
+  const { note } = writeOnPage([obstacle], at(0.06, 0.017), "one two\nthree", ASPECT);
+  const text = "one two\nthree four";
+  const next = writeOnPage([obstacle], note, text, ASPECT);
+  expect(next.full).toBe(false);
+  expect(next.note.t).toBe(text);
+  expect(next.note.pts[2]).toBeLessThan(obstacle.x0);
+});
+
+test("moving out of a narrow margin undoes only automatic breaks", () => {
+  const t = "one two three four\nfive six";
+  const narrow = { ...at(0.9, 0.4), t };
+  expect(linesOf(t, colsOf(narrow)).length).toBeGreaterThan(2);
+  const moved = fitNote(PRINT, { ...narrow, pts: [0.1, 0.04, 0.186, 0.1] }, ASPECT)!;
+  expect(moved.pts.slice(0, 2)).toEqual([0.1, 0.04]);
+  expect(linesOf(moved.t, colsOf(moved))).toEqual(t.split("\n"));
 });
 
 test("a short wide gap can take a note that won't fit at its old width", () => {

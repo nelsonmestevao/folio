@@ -63,6 +63,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 ## Typed notes
 
 - The typewriter writes on blank paper, including gaps in the print. Point to see the caret. Over print it finds the nearest space. Drag a note to see how its words fit. If there is no room for all of them, the note stays where it was.
+- Type to the edge of the blank space. Press Shift+Enter to start a new line sooner. When a note moves to a wider space, the words spread out again and the breaks you made stay put.
 - Hold a word and drag to select more. Choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
 - Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Inside a note, underlines follow the ink in black, blue, red or green. Post-its use the highlighter’s six colours. Each tool remembers its own ink.
 - Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.

@@ -1,7 +1,18 @@
 // The page image also tells us about illustrations and scans without a text layer.
 // Keep only the runs of print, in page coordinates, while the page is in memory.
 import { clamp } from "./anim.ts";
-import { type Box, colsOf, heightOf, settled, SIZE, type TypedNote, wholePage } from "./typed.ts";
+import {
+  type Box,
+  boxOf,
+  colsOf,
+  heightOf,
+  lineWidth,
+  settled,
+  SIZE,
+  type TypedNote,
+  wholePage,
+  withWords,
+} from "./typed.ts";
 
 const GAP = 0.005;
 const COLUMNS = 160;
@@ -51,7 +62,7 @@ export function whiteAt(
   v: number,
   aspect: number,
   w = SIZE.margin,
-  width?: number,
+  maxWidth?: number,
 ): Box | null {
   const room = wholePage(aspect);
   const gap = GAP;
@@ -65,10 +76,9 @@ export function whiteAt(
   }
   // Start close to the pointer, keeping enough space for a short word near the edge.
   const min = Math.min(w * 4, room.x1 - room.x0);
-  if (min < w * 1.25 || (width && width > room.x1 - room.x0 + 0.0002)) return null;
-  const span = width ?? Math.min(0.52, room.x1 - room.x0);
-  const left = Math.max(room.x0, Math.min(u, room.x1 - (width ?? min)));
-  const right = Math.min(left + span, room.x1);
+  const left = maxWidth === undefined ? clamp(u, room.x0, room.x1 - min) : Math.max(u, room.x0);
+  if (room.x1 - left < w * 1.25) return null;
+  const right = Math.min(left + (maxWidth ?? 1), room.x1);
   for (const a of areas) {
     if (a.x1 + gap <= left || a.x0 - gap >= right) continue;
     if (a.y1 <= y) room.y0 = Math.max(room.y0, a.y1 + gap * aspect);
@@ -76,6 +86,21 @@ export function whiteAt(
   }
   if (room.y1 - room.y0 < line) return null;
   return { ...room, x0: left, x1: right };
+}
+
+/** Use the space ahead of the caret without reserving the rest of the line. */
+export function writeOnPage(areas: Box[] | null, s: TypedNote, text: string, aspect: number) {
+  const box = boxOf(s, aspect);
+  if (!areas) return withWords(s, text, box, aspect);
+  const y = box.y0 + s.w * aspect * 0.64;
+  const room = whiteAt(areas, box.x0, y, aspect, s.w, lineWidth(text, s.w));
+  if (!room) return withWords(s, text, box, aspect);
+  const result = withWords(s, text, room, aspect);
+  // A wider first line can run above print that leaves no room for the next one.
+  if (!result.full || room.x1 <= box.x1) return result;
+  const narrow = whiteAt(areas, box.x0, y, aspect, s.w, box.x1 - box.x0);
+  const wrapped = withWords(s, text, narrow ?? box, aspect);
+  return wrapped.note.t.length > result.note.t.length ? wrapped : result;
 }
 
 /** Sweep down the print. Each column remembers the last ink above it.
@@ -115,11 +140,11 @@ function blankSpaces(areas: Box[], aspect: number, visit: (room: Box) => void) {
   }
 }
 
-/** The closest place that takes every word. Try the original width, then wrap to fit. */
+/** The closest place that takes every word. Unwrap lines as space opens up. */
 export function fitNote(areas: Box[], s: TypedNote, aspect: number): TypedNote | null {
   const [u, v, right] = s.pts;
-  const width = right - u;
-  const min = Math.min(width, 4 * s.w);
+  const min = Math.min(right - u, 4 * s.w);
+  const width = Math.max(right - u, lineWidth(s.t, s.w));
   const heights = new Map<number, number>();
   let best: TypedNote | null = null;
   let distance = Infinity;
@@ -129,9 +154,9 @@ export function fitNote(areas: Box[], s: TypedNote, aspect: number): TypedNote |
     if (room.y0 > v + distance * aspect || room.y1 < v - distance * aspect) return;
     const near = clamp(u, room.x0, room.x1 - min);
     const available = room.x1 - near;
-    for (const w of [Math.min(width, available), Math.min(width, span), available, span]) {
+    for (const w of [Math.min(width, available), Math.min(width, span)]) {
       const x = clamp(u, room.x0, room.x1 - w);
-      if (Math.abs(x - u) >= distance) continue;
+      if (Math.abs(x - u) > distance) continue;
       const pts = [x, v, x + w, v].map((n) => Math.round(n * 10000) / 10000);
       const moved = { ...s, pts };
       const key = colsOf(moved);
@@ -143,9 +168,10 @@ export function fitNote(areas: Box[], s: TypedNote, aspect: number): TypedNote |
       if (h > room.y1 - room.y0) continue;
       const y = clamp(v, room.y0, room.y1 - h);
       const d = Math.hypot(x - u, (y - v) / aspect);
-      if (d >= distance) continue;
+      if (d > distance || (d === distance && best && w <= best.pts[2] - best.pts[0])) continue;
       best = settled(moved, room, aspect);
       distance = d;
+      if (d === 0) break;
     }
   }
   const here = whiteAt(areas, u, v + 0.64 * s.w * aspect, aspect, s.w);
