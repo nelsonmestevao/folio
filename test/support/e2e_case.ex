@@ -33,6 +33,22 @@ defmodule FolioWeb.E2ECase do
     end
   end
 
+  @doc """
+  Signs `user` in, without going through the fake Google. Call it before the
+  first `visit`:
+
+      conn |> sign_in(Folio.Fixtures.user()) |> visit(~p"/")
+  """
+  def sign_in(conn, user) do
+    {:ok, token, _claims} = AshAuthentication.Jwt.token_for_user(user)
+
+    PhoenixTest.Playwright.add_session_cookie(
+      conn,
+      [value: %{"user_token" => token}],
+      FolioWeb.Endpoint.session_options()
+    )
+  end
+
   # Each page writes down what the Content-Security-Policy blocks. The list is
   # in sessionStorage, so it outlives the test moving from page to page.
   @record_violations """

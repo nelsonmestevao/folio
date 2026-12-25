@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" class="overflow-auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in · Folio</title>
+    <link rel="icon" href={~p"/icons/icon-192.png"} type="image/png" />
+    <link rel="stylesheet" href={~p"/assets/css/app.css"} />
+  </head>
+  <%!-- The stylesheet is the reader's, where nothing scrolls and no text can be selected. --%>
+  <body class="overflow-auto select-text">
+    <main class="mx-auto max-w-lg px-4 py-12">
+      <h1 class="m-0 text-2xl font-semibold">The sign-in did not work</h1>
+      <p>Google's answer could not be used.</p>
+      <p :if={@email_refused?}>
+        Your Google account needs an email address that Google has verified.
+      </p>
+      <p>
+        <a href={~p"/auth/user/google?#{[return_to: @return_to]}"}>Try again</a>
+        or <a href={@return_to}>go back without signing in</a>.
+      </p>
+    </main>
+  </body>
+</html>

@@ -31,6 +31,12 @@ defmodule FolioWeb.ConnCase do
     end
   end
 
+  @doc "Signs `user` in, as after a sign-in with Google."
+  def sign_in(conn, user) do
+    {:ok, token, _claims} = AshAuthentication.Jwt.token_for_user(user)
+    Plug.Test.init_test_session(conn, %{"user_token" => token})
+  end
+
   setup tags do
     Folio.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}

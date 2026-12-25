@@ -49,11 +49,43 @@ or in a file called `.env.dev`, which git ignores.
 | `LOG_LEVEL`     | `all`       | The least serious messages to print         |
 | `AUTH_USERNAME` | `sysadmin`  | The username for `/sysadmin`                |
 | `AUTH_PASSWORD` | `sysadmin`  | The password for `/sysadmin`                |
+| `GOOGLE_CLIENT_ID` | none     | The Google client. Without it, you sign in through a fake Google |
+| `GOOGLE_CLIENT_SECRET` | none | Its secret. Needed once you set the ID      |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:4000/auth/user/google/callback` | Where Google sends people back to. The default follows `PORT` |
 
-Production has no default for these, and does not start without the first four:
+Production has no default for these, and does not start without the first seven:
 `DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `CLOAK_KEY`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`,
 `AUTH_USERNAME` and `AUTH_PASSWORD`. `/sysadmin` answers 404 until the last two
 are set.
+
+### Sign in with Google
+
+Google is the only way to sign in: `/auth/user/google`. The shelf's own link to
+it shows when you reach it with the Tab key.
+
+In development you need no Google account. Without `GOOGLE_CLIENT_ID`, a fake
+Google at `/fake-google` offers two people to sign in as. Production builds leave
+it out.
+
+To use the real Google, make a client:
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/), and pick
+   or make a project.
+2. Under **Google Auth Platform**, fill in the app's name and a contact address.
+   Choose **External** as the audience, so any Google account can sign in. Folio
+   asks only for `openid`, `email` and `profile`.
+3. Under **Clients**, create a client of the type **Web application**.
+4. Add this as an authorized redirect URI. It has to match letter for letter:
+   - in development: `http://localhost:4000/auth/user/google/callback`
+   - in production: `https://<your host>/auth/user/google/callback`
+5. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`, and the same redirect URI in `GOOGLE_REDIRECT_URI`.
+6. While the app is in testing, only the test users you list can sign in.
+   Publish it to let everyone in.
+
+In development, open Folio at `localhost`, not `127.0.0.1`: the sign-in's cookie
+belongs to one host name.
 
 ## Development
 
