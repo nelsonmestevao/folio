@@ -2176,6 +2176,7 @@ export class App {
       cam.zoom = z;
       cam.position.set(this.cameraBase.x + px, this.cameraBase.y + py, this.cameraBase.z);
       cam.updateProjectionMatrix();
+      if (this.reader.ink?.typing) this.reader.placeTyping();
       this.stage.stale = true;
       busy = true;
     }

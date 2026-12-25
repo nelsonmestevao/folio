@@ -57,14 +57,15 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
 - They make room at once when a stroke begins.
-- While a note is typed they stay away. The page comes closer and a small card stands beside the note.
+- While a note is typed they stay away. The page comes closer and the controls stand beside the note.
 - Page turns, typing and post-its make a sound only when Book sounds is on in Settings. This choice stays in the browser.
 
 ## Typed notes
 
 - Write on the paper wherever there is space, including gaps in the print. On print a note starts on a post-it. Make post-it lifts a note off the page. Back to page tries its old spot first.
 - Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Underlines follow the ink, in black, blue, red or green. The post-its have the highlighter's six colours.
-- The card (`typed-note.tsx`) has letters large enough to read and to type, and the page shows the note as it will stay. The card never covers the note while there is room beside, over or under it.
+- Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.
+- Point to see where typing will start. Drag a note to see how its words fit as you move. Over print, a margin note previews a post-it. Drag it back to blank paper before letting go to keep it on the page.
 - Press T to place a note. Tab finds the next blank space, the arrows move the caret and Enter starts the note. N opens the next note in view. Use Ctrl or Command with B, I or U for bold, italic or underline. These styles can be combined on selected words or the whole note.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.

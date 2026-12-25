@@ -248,6 +248,22 @@ test("a note that is being typed when the app is put away is kept once, and typi
   expect(layer.marks.get(PAGE)).toEqual([typed("Hmm")]);
 });
 
+test("a drag previews the post-it without saving it, even when the app is put away", () => {
+  const { layer } = ink();
+  const note = typed("In the margin");
+  const preview = typed(note.t, { paper: [255, 240, 130] });
+  layer.type(PAGE, null, note);
+  layer.retype(preview, true);
+  expect(layer.shown(PAGE)).toEqual([preview]);
+  expect(layer.papers(PAGE)).toHaveLength(1);
+  layer.saveNow();
+  expect(layer.marks.get(PAGE)).toEqual([note]);
+  layer.retype(note);
+  expect(layer.papers(PAGE)).toHaveLength(0);
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([note]);
+});
+
 test("a note that another device erased while it was open here is kept with what was typed", () => {
   const { layer } = ink();
   layer.addStrokes(PAGE, [typed("one")]);

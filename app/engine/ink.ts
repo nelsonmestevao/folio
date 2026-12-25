@@ -107,7 +107,14 @@ type Live = {
   predRect?: Rect | null;
 };
 /** A note that is being typed or moved: as it was before (null: it is new), and as it is now. */
-type Typing = { page: number; was: TypedNote | null; now: TypedNote };
+type Typing = {
+  page: number;
+  was: TypedNote | null;
+  now: TypedNote;
+  /** A drag shows where the note will land. Only the drop changes it. */
+  preview?: TypedNote;
+  selection?: [number, number];
+};
 /** Something that can be undone. swap: `was` became `strokes`. */
 type Done =
   | { type: "add" | "remove"; page: number; strokes: Stroke[] }
@@ -458,12 +465,14 @@ export class InkLayer {
     const all = this.marks.get(page) || [];
     const { typing } = this;
     if (typing?.page !== page) return all;
-    return [...all.filter((s) => s !== typing.was), typing.now];
+    return [...all.filter((s) => s !== typing.was), typing.preview ?? typing.now];
   }
 
   /** Where post-its lie on the page. */
   papers(page: number) {
-    return papersOf(this.shown(page), this.aspect);
+    const over = this.over?.page === page ? this.over.strokes : null;
+    const strokes = this.shown(page);
+    return papersOf(over ? strokes.concat(over) : strokes, this.aspect);
   }
 
   /** Overlay texture for a page, or null when the page has no ink. */
@@ -677,7 +686,10 @@ export class InkLayer {
     } else all(ctx);
     l.baseDirty = false;
     if (live) drawStroke(ctx, this.liveForDrawing(), W, H);
-    if (typing) drawStroke(ctx, typing.now, W, H);
+    if (typing) {
+      const { preview, now, selection } = typing;
+      drawTyped(ctx, preview ?? now, W, H, preview?.t ? undefined : selection);
+    }
     this.drawOver(page, ctx, W, H);
     l.dirty = false;
     l.tex.needsUpdate = true;
@@ -720,6 +732,7 @@ export class InkLayer {
       this.invalidate(was.page);
     }
     if (!over) return;
+    if (over.strokes?.some(isTyped) || was?.strokes?.some(isTyped)) this.onTexture?.(over.page);
     const l = this.layers.get(over.page);
     if (!l || !l.base) {
       if (l) l.baseDirty = true;
@@ -744,7 +757,10 @@ export class InkLayer {
   drawOver(page: number, ctx: Ctx, W: number, H: number) {
     const o = this.over;
     if (!o || o.page !== page) return;
-    for (const s of o.strokes || []) drawStroke(ctx, s, W, H);
+    for (const s of o.strokes || []) {
+      if (isTyped(s)) drawTyped(ctx, s, W, H, [0, 0]);
+      else drawStroke(ctx, s, W, H);
+    }
     if (o.wash) drawWash(ctx, o.wash, o.ends, W, H);
   }
 
@@ -890,10 +906,14 @@ export class InkLayer {
     this.invalidate(page);
   }
 
-  retype(now: TypedNote) {
+  retype(now: TypedNote, preview = false) {
     const { typing } = this;
     if (!typing) return;
-    typing.now = now;
+    if (preview) typing.preview = now;
+    else {
+      delete typing.preview;
+      typing.now = now;
+    }
     this.last = { page: typing.page, at: performance.now() };
     this.invalidate(typing.page, false);
     this.onTexture && this.onTexture(typing.page); // (its paper may have moved)
