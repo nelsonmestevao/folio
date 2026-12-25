@@ -17,6 +17,7 @@ import {
   meet,
   merge,
   reconcile,
+  rescue,
   sameMarks,
   union,
   without,
@@ -36,6 +37,8 @@ export type Entry = Key & {
   kept?: Stroke[];
   /** The page as it should be */
   strokes: Stroke[];
+  /** Written down by an app that knows typed notes: what it lacks was erased (`rescue` in marks.ts) */
+  knowsTyped?: boolean;
   /** Its book is no longer on the shelf: kept, but never sent */
   bookGone?: boolean;
 };
@@ -211,7 +214,8 @@ export function createOutbox(deps: OutboxDeps) {
       });
   }
 
-  async function take(entry: Entry) {
+  async function take(left: Entry) {
+    const entry = left.knowsTyped ? left : { ...rescue(left), knowsTyped: true };
     const { userId, bookId, page } = entry;
     const id = idOf(userId, bookId, page);
     const own = entries.get(id);
@@ -233,6 +237,7 @@ export function createOutbox(deps: OutboxDeps) {
       baseVersion: there.version,
       sent: null,
       strokes: there.strokes,
+      knowsTyped: true,
     };
     const { strokes, gone, kept } = merge(mine, entry);
     Object.assign(mine, { gone, kept });
@@ -316,6 +321,7 @@ export function createOutbox(deps: OutboxDeps) {
         sent: null,
         strokes: list,
         gone: without(there.strokes, list),
+        knowsTyped: true,
       };
       entries.set(id, entry);
     }

@@ -23,6 +23,9 @@ defmodule Folio.Annotations.Strokes do
   # Far more than any of them needs. A pen can leave the page a little.
   @max_number 1000
 
+  # In the JSON of a typed note. In a text it can't be: quotes have a \ before them there.
+  @typed ~s("tool":"type")
+
   @tools ~w(pen pencil pink yellow)
   @tips ~w(round chisel across)
   @grades ~w(2H HB 2B 4B)
@@ -31,6 +34,9 @@ defmodule Folio.Annotations.Strokes do
   def max_bytes, do: @max_bytes
 
   def empty?(%__MODULE__{json: json}), do: json == "[]"
+
+  @doc "Is there a typed note among them?"
+  def typed?(%__MODULE__{json: json}), do: String.contains?(json, @typed)
 
   @impl Ash.Type
   def storage_type(_constraints), do: :binary
@@ -80,6 +86,20 @@ defmodule Folio.Annotations.Strokes do
     after
       :zlib.close(z)
     end
+  end
+
+  # A typed note: `pts` are the corners of its box, and `t` is what it says.
+  # With `paper` it is a post-it, and with `fold` that one is folded away.
+  defp stroke?(%{"tool" => "type", "w" => w, "pts" => [_, _, _, _] = pts, "t" => words} = note)
+       when map_size(note) <= 10 do
+    between?(w, 0, @max_number) and numbers?(pts) and is_binary(words) and
+      String.trim(words) != "" and
+      Enum.all?(note, fn
+        {"tool", _type} -> true
+        {"paper", paper} -> known?({"c", paper})
+        {"fold", fold} -> is_boolean(fold)
+        pair -> known?(pair)
+      end)
   end
 
   # The size first, so a stroke with 100,000 keys costs nothing.

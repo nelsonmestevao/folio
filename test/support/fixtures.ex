@@ -80,6 +80,20 @@ defmodule Folio.Fixtures do
     )
   end
 
+  @doc "A typed note, as `app/engine/typed.ts` makes it. With `paper` it is a post-it."
+  def typed(attrs \\ %{}) do
+    Map.merge(
+      %{
+        "tool" => "type",
+        "c" => [24, 23, 22],
+        "w" => 0.0162,
+        "pts" => [0.02, 0.3, 0.13, 0.33],
+        "t" => "See p. 12"
+      },
+      attrs
+    )
+  end
+
   @doc "A stroke of the pen, as `makeStroke` in `app/engine/ink.ts` makes it."
   def stroke(attrs \\ %{}) do
     Map.merge(

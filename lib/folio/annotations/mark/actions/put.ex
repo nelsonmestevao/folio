@@ -28,6 +28,7 @@ defmodule Folio.Annotations.Mark.Actions.Put do
          :ok <- CheckPage.check(book_id, page),
          :ok <- Turn.take(book_id, context.actor),
          :ok <- same(there, base, opts),
+         :ok <- keeps_typed(there, arguments, opts),
          {:ok, version} <- save(there, arguments, opts) do
       {:ok, %{version: version}}
     end
@@ -48,6 +49,21 @@ defmodule Folio.Annotations.Mark.Actions.Put do
       nil when base == @none -> :ok
       _ -> {:error, Conflict.exception([])}
     end
+  end
+
+  # An app from before typed notes drops what it doesn't know, and would delete them.
+  defp keeps_typed(_there, %{knows_typed: true}, _opts), do: :ok
+
+  defp keeps_typed(there, _arguments, opts) do
+    case there |> Ash.Query.select([:strokes]) |> Ash.read_one!(opts) do
+      %{strokes: strokes} -> if Strokes.typed?(strokes), do: too_old(), else: :ok
+      nil -> :ok
+    end
+  end
+
+  defp too_old do
+    message = "This page has typed notes. Reload Folio to change it."
+    {:error, InvalidArgument.exception(field: :knows_typed, message: message)}
   end
 
   defp save(there, %{book_id: book_id, page: page, strokes: strokes}, opts) do

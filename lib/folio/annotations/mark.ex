@@ -1,6 +1,6 @@
 defmodule Folio.Annotations.Mark do
   @moduledoc """
-  What one person drew on one page of a book.
+  What one person drew and typed on one page of a book.
   """
 
   use Ash.Resource,
@@ -54,6 +54,12 @@ defmodule Folio.Annotations.Mark do
       argument :base_version, :string do
         description "The version of the strokes that these are based on, or `none` for a page that had none. If it is not the newest, nothing is saved."
         allow_nil? false
+      end
+
+      argument :knows_typed, :boolean do
+        description "Does the app that saves know typed notes? One from before them would leave them out, so it can't change a page that has some."
+        allow_nil? false
+        default false
       end
 
       run Actions.Put

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { bytesOf, clean, join, keptOf, merge, reconcile, sameMarks } from "./marks";
+import { bytesOf, clean, join, keptOf, merge, reconcile, rescue, sameMarks } from "./marks";
 import type { Stroke } from "./strokes";
 
 const s = (n: number, more: Partial<Stroke> = {}): Stroke => ({
@@ -139,4 +139,40 @@ test("half a letter in the words of a highlight goes, and the highlight stays", 
   const [long] = clean([lit("a" + "😀".repeat(5000))]);
   expect(long!.t).toEndWith("😀");
   expect(JSON.stringify(long)).not.toContain("\\ud83d");
+});
+
+const typed = (t: string, more: Partial<Stroke> = {}): Stroke => ({
+  tool: "type",
+  w: 0.02,
+  pts: [0.1, 0.1, 0.4, 0.2],
+  t,
+  ...more,
+});
+
+test("a typed note goes out as it is, and a broken one not at all", () => {
+  const notes = [typed("Hm"), typed("Yes", { paper: [255, 240, 130], fold: true })];
+  expect(clean(notes)).toEqual(notes);
+  expect(
+    clean([typed(" "), typed("x", { pts: [0.1, 0.1] }), typed("y", { pts: [NaN, 0, 1, 1] })]),
+  ).toEqual([]);
+  expect(clean([typed("x", { paper: [1, 2, 999] })])).toEqual([typed("x")]);
+  // (only a typed note lies on a paper)
+  expect(clean([s(0.1, { paper: [1, 2, 3], fold: true })])).toEqual([a]);
+});
+
+test("typed notes that differ in their words, paper or fold are not the same", () => {
+  const paper: Stroke["paper"] = [255, 240, 130];
+  expect(sameMarks([typed("a")], [typed("b")])).toBe(false);
+  expect(sameMarks([typed("a")], [typed("a", { paper })])).toBe(false);
+  expect(sameMarks([typed("a", { paper })], [typed("a", { paper, fold: true })])).toBe(false);
+});
+
+test("an app from before typed notes can't have erased one", () => {
+  const note = typed("Hm");
+  const left = { base: [a, note], sent: [x], strokes: [x], gone: [a, note] };
+  const saved = rescue(left);
+  expect(saved.strokes).toEqual([x, note]);
+  expect(saved.gone).toEqual([a]);
+  expect(reconcile(saved, back([a, note]))).toEqual([note, x]);
+  expect(reconcile(saved, [])).toContainEqual(note);
 });

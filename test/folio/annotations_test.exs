@@ -94,6 +94,22 @@ defmodule Folio.AnnotationsTest do
       assert marks(owner, book) == []
     end
 
+    test "an app from before typed notes can't change a page that has some", ctx do
+      %{owner: owner, book: book} = ctx
+      new = &Annotations.put_mark(book.id, 1, &1, &2, %{knows_typed: true}, actor: owner)
+      {:ok, %{version: first}} = new.([typed()], "none")
+
+      for strokes <- [[stroke()], []] do
+        assert {:error, error} = save(owner, book, 1, strokes, first)
+        assert Exception.message(error) =~ "Reload Folio"
+      end
+
+      assert marks(owner, book) == [{1, [typed()]}]
+
+      {:ok, %{version: second}} = new.([stroke()], first)
+      assert {:ok, _} = save(owner, book, 1, [stroke(), stroke()], second)
+    end
+
     test "of one person in one book have a limit", %{owner: owner, other: other, book: book} do
       :ok = put(owner, book, 1)
 
