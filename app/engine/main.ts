@@ -1249,7 +1249,10 @@ export class App {
       this.recover(meta);
     }
     this.updateMeta(meta, { retexture: true });
-    if (patch.cloth && this.reader.isOpen && this.reader.meta === meta) this.reader.syncFlags();
+    if (this.reader.isOpen && this.reader.meta === meta) {
+      this.reader.applyPaper(); // (the open book's boards are dressed there, too)
+      this.reader.syncFlags();
+    }
     if (this.theme === "color") this.setTheme(look);
   }
 
