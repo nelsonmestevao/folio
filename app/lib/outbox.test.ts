@@ -147,7 +147,13 @@ function fakeBrowser() {
 type World = { server: ReturnType<typeof fakeServer>; browser: ReturnType<typeof fakeBrowser> };
 const world = (): World => ({ server: fakeServer(), browser: fakeBrowser() });
 
-function openTab({ server, browser }: World, tab = "one", user = "ann") {
+type Status = ReturnType<typeof createOutbox>["status"];
+function openTab(
+  { server, browser }: World,
+  tab = "one",
+  user = "ann",
+  onChange: (status: Status) => void = () => {},
+) {
   const told: string[] = [];
   const shown: [number, Stroke[]][] = [];
   const timers: (() => void)[] = [];
@@ -172,6 +178,7 @@ function openTab({ server, browser }: World, tab = "one", user = "ann") {
     onRefused: (entry, why) => void told.push(`refused ${entry.page} ${why}`),
     onSignedOut: () => void told.push("signed out"),
     onUnsafe: () => void told.push("unsafe"),
+    onChange: () => onChange(() => outbox.status()),
   });
   return {
     outbox,
@@ -735,4 +742,113 @@ test("what a closed tab left is not joined with a list that was made before it",
   expect(w.server.page(1).strokes).toEqual([a]);
 });
 
+test("an undo that puts back a stroke that is there already saves it once", async () => {
+  const w = world();
+  w.server.write(1, [a, b]);
+  const desk = openTab(w);
+  await desk.outbox.open("book");
+  desk.draw(1, [b]);
+  await desk.outbox.flush();
+  // (the tablet's save, tried again, brings `a` back. The desk hears of it, and then undoes its erase.)
+  desk.draw(1, [structuredClone(a), b, a]);
+  await desk.outbox.flush();
+  expect(w.server.page(1).strokes).toEqual([a, b]);
+});
+
+test("strokes that are erased and put back again and again are kept once", async () => {
+  const w = world();
+  w.server.write(1, [a, b]);
+  const tab = openTab(w);
+  await tab.outbox.open("book");
+  for (let i = 0; i < 20; i++) {
+    w.server.offline = true;
+    tab.draw(1, [a]);
+    await tab.outbox.flush();
+    tab.draw(1, [a, b]);
+    await tab.outbox.flush();
+    w.server.offline = false;
+    w.server.breaks = 1; // (the list comes, but no save gets there)
+    await tab.outbox.open("book");
+  }
+  const [entry] = w.browser.kept.values();
+  expect(entry!.kept).toEqual([b]);
+});
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+// ------------------------------------------------------------------ what it says of itself
+test("it says how much waits, and whether the last try worked", async () => {
+  const w = world();
+  const tab = openTab(w);
+  await tab.outbox.open("book");
+  expect(tab.outbox.status()).toEqual({ waiting: 0, trouble: null, refused: [] });
+
+  w.server.offline = true;
+  tab.draw(1, [x]);
+  tab.draw(2, [y]);
+  await tab.outbox.flush();
+  expect(tab.outbox.status()).toEqual({ waiting: 2, trouble: "later", refused: [] });
+
+  w.server.offline = false;
+  w.server.signedIn = null;
+  await tab.outbox.flush();
+  expect(tab.outbox.status().trouble).toBe("signed-out");
+
+  w.server.signedIn = "ann";
+  await tab.outbox.flush();
+  expect(tab.outbox.status()).toEqual({ waiting: 0, trouble: null, refused: [] });
+});
+
+test("it tells of every change", async () => {
+  const w = world();
+  const seen: number[] = [];
+  const tab = openTab(w, "one", "ann", (status) => seen.push(status().waiting));
+  await tab.outbox.open("book");
+  tab.draw(1, [x]);
+  expect(seen.at(-1)).toBe(1);
+  await tab.outbox.flush();
+  expect(seen.at(-1)).toBe(0);
+});
+
+test("a refused page is listed with the reason, until it is changed and taken", async () => {
+  const w = world();
+  const tab = openTab(w);
+  await tab.outbox.open("book");
+  w.server.refuse = { page: 1 };
+  tab.draw(1, [x]);
+  await tab.outbox.flush();
+  expect(tab.outbox.status()).toEqual({
+    waiting: 0,
+    trouble: null,
+    refused: [{ bookId: "book", page: 1, why: "No.", bookGone: false }],
+  });
+  // (it is only kept here: it can't be thrown away by mistake)
+  await tab.outbox.forget("book", 1);
+  expect(tab.outbox.status().refused).toHaveLength(1);
+
+  w.server.refuse = null;
+  tab.draw(1, [y]);
+  await tab.outbox.flush();
+  expect(tab.outbox.status().refused).toEqual([]);
+  expect(w.server.page(1).strokes).toEqual([y]);
+});
+
+test("notes in a book that is gone are listed on the next visit too, and can be thrown away", async () => {
+  const w = world();
+  const first = openTab(w);
+  await first.outbox.open("book");
+  w.server.refuse = { page: 1, bookGone: true };
+  first.draw(1, [x]);
+  await first.outbox.flush();
+  first.close();
+
+  const next = openTab(w, "two");
+  await next.outbox.flush();
+  const { refused, waiting } = next.outbox.status();
+  expect(waiting).toBe(0);
+  expect(refused).toEqual([{ bookId: "book", page: 1, why: expect.any(String), bookGone: true }]);
+
+  await next.outbox.forget("book", 1);
+  expect(next.outbox.status().refused).toEqual([]);
+  expect(w.browser.kept.size).toBe(0);
+});

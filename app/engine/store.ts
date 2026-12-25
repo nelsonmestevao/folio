@@ -16,7 +16,7 @@ import {
 } from "../lib/local-books.ts";
 import { removeBook, renameBook } from "../lib/mutations.ts";
 import type { Notes, Told } from "../lib/notes.ts";
-import { openNotes, sendImport } from "../lib/notes.ts";
+import { countLeft, openNotes, openStores, sendImport } from "../lib/notes.ts";
 import type { ServerBook } from "../lib/queries.ts";
 import { booksQuery, fileQuery, keys, meQuery, outlineQuery, ServerError } from "../lib/queries.ts";
 import { queryClient } from "../lib/query-client.ts";
@@ -198,6 +198,8 @@ export async function persist() {
 
 let told: Told;
 let notes: Notes | null = null;
+let stores: ReturnType<typeof openStores> | null = null;
+let left = 0; // what waits here while nobody is signed in
 
 /**
  * Who is signed in, null for nobody, and undefined while the server has not said. (What the last answer said: a session
@@ -215,16 +217,38 @@ export function me() {
 export function openNotebook(tell: Told, late: () => void) {
   told = tell;
   let failed = false;
-  new QueryObserver(queryClient, {
+  const observer = new QueryObserver(queryClient, {
     ...meQuery,
     refetchInterval: ({ state }) => state.status === "error" && 10_000,
-  }).subscribe(({ data, isError }) => {
-    if (isError) failed = true; // (account.tsx says why)
+  });
+  const hear = ({
+    data,
+    isError,
+  }: {
+    data: { id: string } | null | undefined;
+    isError: boolean;
+  }) => {
+    if (isError) failed = true; // (account-menu.tsx says so)
     if (data === undefined) return;
     notebook();
+    if (data === null) void countNotes();
     if (failed) late();
     failed = false;
+  };
+  observer.subscribe(hear);
+  hear(observer.getCurrentResult()); // (the account in the bar may have asked first: that answer is not told again)
+  // (another tab may have left some, or sent them)
+  addEventListener("focus", () => me() === null && void countNotes());
+}
+
+/** Nobody is signed in: do changes wait here all the same? They go out once whoever made them signs in. */
+async function countNotes() {
+  stores ??= openStores();
+  left = await countLeft(stores).catch((error) => {
+    console.warn("notes that wait", error); // (a browser that keeps nothing has none)
+    return 0;
   });
+  told.onChange();
 }
 
 /** … once that is known. Throws when the server doesn't say: that is not the same as nobody. */
@@ -339,6 +363,27 @@ const flagsAt = (book: BookMeta, s: number) =>
     .bookmarks.shown(book.id)
     .map(({ page }) => page)
     .filter((page) => spreadOf(fromOf(book), page) === s);
+
+/** What of your notes waits here, and what the server will not take. */
+export const notesStatus = () => ({
+  /** While nobody is signed in: how many changes wait here, of anyone */
+  left: notes ? 0 : left,
+  marks: notes?.outbox.status(),
+  bookmarks: notes?.bookmarks.status(),
+});
+
+/** Try again now. */
+export function sendNotes() {
+  const mine = notebook();
+  void mine?.outbox.flush();
+  void mine?.bookmarks.flush();
+}
+
+/** You know of it. Marks go only when their book is gone (outbox.ts). */
+export function dropNote(what: "marks" | "bookmark", bookId: string, page: number) {
+  if (what === "marks") void notes?.outbox.forget(bookId, page);
+  else notes?.bookmarks.forget(bookId, page);
+}
 
 /** Add notes from a backup: strokes to pages without any, and bookmarks. */
 export async function addNotes(

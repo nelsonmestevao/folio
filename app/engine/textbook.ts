@@ -13,7 +13,7 @@ import type { FromWorker, ToWorker } from "./type/worker.ts";
 import type { BookMeta, BookSource, Made, Marks, Place, PlaceMap, TextChoice } from "./types.ts";
 
 /** A book that was set from beginning to end. */
-export type MadeWhole = Made & Required<Pick<Made, "map" | "about">>;
+export type MadeWhole = Made & Required<Pick<Made, "map">>;
 type Step = ((share: number) => void) | null;
 type TextFile = { name: string; bytes: ArrayBuffer };
 /** What typeset is asked for. Without the text itself if it is a function: the typesetter may have it still. */
@@ -29,10 +29,6 @@ type Need = { need: true };
 /** A book as it is and is to be, for `carry`. */
 type From = { meta: BookMeta; marks: Marks; blob: Blob; map: PlaceMap };
 type To = { doc: PDFDocumentProxy; map: PlaceMap; rtl: boolean; pages: number };
-
-export const isText = (f: { name: string; type: string }) =>
-  /\.(?:epub|txt|text|md|markdown)$/i.test(f.name) ||
-  /^(?:application\/epub\+zip|text\/(?:plain|markdown))$/i.test(f.type);
 
 // ------------------------------------------------------------------ the typesetter
 let worker: Worker | null = null;
@@ -159,8 +155,8 @@ export const coverOf = (made: Made) =>
 
 // ------------------------------------------------------------------ how it is set
 const KEY = "folio.type.v1";
-/** How new books are set: {} lets each have what suits it best. */
-export function newChoice(): TextChoice {
+/** How the last texts were set: {} lets each have what suits it best. */
+export function lastChoice(): TextChoice {
   try {
     return JSON.parse(localStorage.getItem(KEY) || "{}") || {};
   } catch {

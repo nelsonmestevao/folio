@@ -123,9 +123,9 @@ export type Made = {
   rtl: boolean;
   style: string;
   sheet: PaperChoice | null;
-  /** These two are missing when only the first pages were set */
+  about: TextAbout;
+  /** Missing when only the first pages were set */
   map?: PlaceMap;
-  about?: TextAbout;
   cover?: PictureFile;
 };
 

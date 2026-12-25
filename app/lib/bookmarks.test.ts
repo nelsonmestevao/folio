@@ -19,7 +19,7 @@ function world() {
     breaks: 0,
     slowList: null as Promise<void> | null,
   };
-  const self = { full: false };
+  const self = { full: false, changes: 0 };
   const id = (w: Pick<Waiting, "userId" | "bookId" | "page">) =>
     `${w.userId}/${w.bookId}/${w.page}`;
   const store: BookmarkStore = {
@@ -60,6 +60,7 @@ function world() {
       },
       user: () => user,
       later: (work) => (timers.push(work), () => {}),
+      onChange: () => void self.changes++,
       onRefused: (why) => void told.push(why),
       onSignedOut: () => void told.push("signed out"),
       onUnsafe: () => void told.push("unsafe"),
@@ -269,4 +270,30 @@ test("without room for the newer change, the older one does not go out after it"
   await w.tab().flush();
   expect(w.there.get(6)?.name).toBe("New");
   expect(w.kept.size).toBe(0);
+});
+
+test("it says how much waits, whether the last try worked, and what was refused", async () => {
+  const w = world();
+  const tab = w.tab();
+  await tab.open("book");
+  expect(tab.status()).toEqual({ waiting: 0, trouble: null, refused: [] });
+
+  w.net.up = false;
+  tab.put("ann", "book", 6, null);
+  await tab.flush();
+  expect(tab.status()).toEqual({ waiting: 1, trouble: "later", refused: [] });
+  w.net.up = true;
+  w.net.signedIn = false;
+  await tab.flush();
+  expect(tab.status().trouble).toBe("signed-out");
+
+  w.net.signedIn = true;
+  w.net.refuse = true;
+  await tab.flush();
+  const refused = [{ bookId: "book", page: 6, why: "No.", bookGone: false }];
+  expect(tab.status()).toEqual({ waiting: 0, trouble: null, refused });
+  expect(w.changes).toBeGreaterThan(0);
+
+  tab.forget("book", 6);
+  expect(tab.status().refused).toEqual([]);
 });

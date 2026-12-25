@@ -5,6 +5,7 @@
 // same part, from the list the type names. And what an event comes from (`e.target as HTMLElement`) is an element of the
 // part's own markup.
 
+import type { Menu, PanelMode } from "./events.ts";
 import type { Tool } from "./ink.ts";
 import type { LightId } from "./lights.ts";
 import type { App } from "./main.ts";
@@ -12,11 +13,9 @@ import type { BookUI } from "./ui-book.ts";
 import type { InkUI } from "./ui-ink.ts";
 import type { PanelUI } from "./ui-panel.ts";
 import type { RoomUI } from "./ui-room.ts";
-import type { ShelfUI } from "./ui-shelf.ts";
 import type { UI } from "./ui.ts";
 
 export type Timer = ReturnType<typeof setTimeout>;
-export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
 
 /** What the bars say about the open book (Reader.updateBar). */
 export type BarState = {
@@ -39,7 +38,7 @@ export interface UIPart {
   panelBody: HTMLElement;
   panelMode: PanelMode | null;
   /** The popover that is open, and the button it belongs to */
-  popped: { id: string; by: string | null } | null;
+  popped: { id: Menu; by: string | null } | null;
 
   // the book's panel (ui-book.ts)
   bookTab?: string;
@@ -76,5 +75,4 @@ export interface UIPart {
   openShelfPanel: PanelUI["openShelfPanel"];
   tabs: PanelUI["tabs"];
   syncRoom: RoomUI["syncRoom"];
-  toggleArrangePop: ShelfUI["toggleArrangePop"];
 }

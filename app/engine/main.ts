@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as THREE from "three";
 
 import { signedOut } from "../lib/queries.ts";
+import { actionsOf } from "./actions.ts";
 import {
   GROUPS,
   layout as arrangeLayout,
@@ -23,10 +24,13 @@ import type { BindingKind } from "./binding.ts";
 import { restyleBookMaterials } from "./book3d.ts";
 import { edgesPicture } from "./bookmats.ts";
 import { COVER_V, coverCut, judgeCover } from "./cover.ts";
+import { engineState, giveActions } from "./events.ts";
+import type { RefusedNote } from "./events.ts";
 import { loadFonts } from "./fonts.ts";
+import { isField, isForControl } from "./keys.ts";
 import { LampShow } from "./lampshow.ts";
 import { fromFor, fromOf, relay } from "./leaves.ts";
-import { exportAnnotated, filesFromDrop, folderShelves, importFiles } from "./library.ts";
+import { exportAnnotated, filesFromDrop, folderShelves, importFile } from "./library.ts";
 import { Lighting } from "./lighting.ts";
 import { Loupe } from "./loupe.ts";
 import type { Flag, FlagBox } from "./markers.ts";
@@ -50,10 +54,13 @@ import { Shelf, SHELF_Z } from "./shelf.ts";
 import type { Entry, PutDown, ShelfRow } from "./shelf.ts";
 import { Stage } from "./stage.ts";
 import * as store from "./store.ts";
+import { keepChoice } from "./textbook.ts";
 import { chooseLook, hexToRgb, luminance } from "./textures.ts";
 import { Titles } from "./titles.ts";
-import type { BookMeta, Look, PaperChoice } from "./types.ts";
+import type { BookMeta, Look, PaperChoice, TextChoice } from "./types.ts";
 import { UI } from "./ui.ts";
+import { countOf, Uploads } from "./uploads.ts";
+import type { Lot, Wanted } from "./uploads.ts";
 
 type Timer = ReturnType<typeof setTimeout>;
 /** A change to how a book is bound. */
@@ -91,16 +98,8 @@ type ShelfPointer = {
   /** It carries a book */
   lift: boolean;
 };
-/** What imports have to say when all are done. */
-type Imported = {
-  added: number;
-  skipped: number;
-  /** Files that are no books */
-  failed: string[];
-  /** Why others did not get to the server */
-  problems: string[];
-  said: string[];
-};
+/** What the uploads under way have brought so far: the books, and your shelves that they went to. */
+type Brought = { last: string | null; moved: number; shelves: Set<OwnShelf> };
 type SaveOption = { final?: boolean };
 
 const DEG = Math.PI / 180;
@@ -215,10 +214,11 @@ export class App {
   turnSaveT?: Timer;
   paperPrepT?: Timer;
   backing?: boolean;
-  imported?: Imported | null;
   importing?: number;
   imports?: Promise<void>;
   importT?: Timer | 0;
+  uploads: Uploads;
+  brought: Brought;
   /** ms: when you were last asked to sign in again */
   askedAt?: number;
 
@@ -234,6 +234,9 @@ export class App {
   shelfPointer?: ShelfPointer | null;
   edgeT?: Timer;
   ctrlDown?: boolean;
+  /** What was used last, and whether the focus came with the keyboard */
+  lastInput?: "pointer" | "keys";
+  focusByKeys?: boolean;
   rowWheelT?: number;
 
   // the frames
@@ -271,6 +274,12 @@ export class App {
     this.pending = null;
     this.clock = 0; // app time in seconds (scaled), drives every animation
     this.timeScale = 1; // debugging: < 1 for slow motion
+    this.brought = { last: null, moved: 0, shelves: new Set() };
+    this.uploads = new Uploads({
+      send: (wanted, choice, step) => this.sendBook(wanted, choice, step),
+      turn: (work) => this.queueImport(0, async () => (await work(), await this.uploaded())),
+      tell: () => this.tellUploads(),
+    });
     this.tapMs = 450; // longest press that still counts as a tap
   }
 
@@ -287,7 +296,7 @@ export class App {
     this.magnifier = new Loupe();
     this.shelf.onSelect = (e) => this.onSelect(e);
     this.setTheme(null, true);
-    this.ui.setSortLabel(this.arrangeLabel());
+    this.syncArrangement();
     this.shelf.onRowChange = (row) => this.onRowChange(row);
     this.shelf.setPlank(this.plank, this.theme === "dark");
     this.resize();
@@ -301,6 +310,7 @@ export class App {
         onRefused: ({ bookId }, why) => this.noteRefused("marks", why, bookId),
         onBookmarkRefused: (why, bookId) => this.noteRefused("bookmark", why, bookId),
         onSignedOut: () => this.signedOut(),
+        onChange: () => this.syncNotes(),
         onUnsafe: (err) => {
           console.error("notes", err);
           this.ui.toast(
@@ -311,6 +321,8 @@ export class App {
       },
       () => this.loadFlags(),
     );
+    giveActions(actionsOf(this));
+    engineState.set({ ready: true });
     await this.loadLibrary();
     this.openAsked();
     store.watchBooks((what) => this.onBooks(what));
@@ -418,7 +430,7 @@ export class App {
       );
     this.titles.layout();
     if (this.reader) this.reader.resize();
-    if (this.ui) this.ui.placePop();
+    if (this.ui) this.ui.placePop(); // (React's stand by themselves: popover.tsx)
     this.invalidate();
   }
 
@@ -433,9 +445,11 @@ export class App {
 
   // ================================================================= library
   async loadLibrary(selectId?: string | null, { animate = false } = {}) {
+    let counted = true;
     try {
       this.metas = await store.listBooks();
     } catch (err) {
+      counted = !!this.metas.length;
       console.error("books", err); // (they come as soon as there is an answer: onBooks)
       this.ui.toast(`Your books could not be loaded. ${inWords(err)}`, 9000);
     }
@@ -458,7 +472,9 @@ export class App {
       selectId = recent ? recent.id : null;
     }
     this.arrange(selectId, { animate });
-    this.ui.setCount(this.metas.length);
+    if (counted) this.ui.setCount(this.metas.length);
+    this.ui.syncBooks();
+    this.syncNotes();
     this.invalidate();
     this.backfillPaperTone();
     this.loadFlags();
@@ -481,6 +497,38 @@ export class App {
   noteRefused(what: string, why: string, bookId: string) {
     const title = this.metas.find((m) => m.id === bookId)?.title ?? "a book that is gone";
     this.ui.toast(`Your ${what} in “${title}” could not be saved. ${why}`, 9000);
+  }
+
+  /** What waits to be sent, and what will not go: the account menu shows it. */
+  syncNotes() {
+    const { marks, bookmarks, left } = store.notesStatus();
+    const trouble = [marks?.trouble, bookmarks?.trouble];
+    const refused = (
+      [
+        ["marks", marks],
+        ["bookmark", bookmarks],
+      ] as const
+    ).flatMap(([what, status]): RefusedNote[] =>
+      (status?.refused ?? []).map(({ bookId, page, why, bookGone }) => ({
+        key: `${what}/${bookId}/${page}`,
+        what,
+        bookId,
+        page,
+        title: this.metas.find((m) => m.id === bookId)?.title ?? "",
+        why,
+        bookGone,
+      })),
+    );
+    const was = engineState.get().notes;
+    engineState.set({
+      notes: {
+        waiting: left + (marks?.waiting ?? 0) + (bookmarks?.waiting ?? 0),
+        late: trouble.includes("later"),
+        signedOut: trouble.includes("signed-out"),
+        // (the same list while nothing about it is new)
+        refused: JSON.stringify(refused) === JSON.stringify(was.refused) ? was.refused : refused,
+      },
+    });
   }
 
   /** The session has ended. The notes wait here, and reading goes on. */
@@ -511,6 +559,7 @@ export class App {
     if (renamed.length) {
       this.titles.set(this.shelf.entries.map((e) => e.meta));
       this.ui.syncName();
+      this.ui.syncBooks();
     }
     if (moved && this.reader.isOpen) this.libraryDirty = true;
     else if (moved && this.shelf.lift) setTimeout(() => this.onBooks({ moved, renamed: [] }), 1000);
@@ -732,7 +781,22 @@ export class App {
     });
     this.shelf.setLayout(L, selectId, { animate });
     this.titles.set(this.shelf.entries.map((e) => e.meta));
-    this.ui.setSortLabel(this.arrangeLabel());
+    this.syncArrangement();
+  }
+
+  /** How the books stand, for the menu that says so. */
+  syncArrangement() {
+    const { group, sort: order, reverse } = this;
+    const { shelves } = engineState.get();
+    const mine = this.shelves.map(({ id, name }) => ({
+      id,
+      name,
+      count: this.metas.filter((m) => m.shelf === id).length,
+    }));
+    engineState.set({
+      arrangement: { group, order, reverse, label: this.arrangeLabel() },
+      shelves: JSON.stringify(mine) === JSON.stringify(shelves) ? shelves : mine,
+    });
   }
 
   arrangeLabel() {
@@ -770,7 +834,7 @@ export class App {
       this.reverse = !!patch.reverse;
       setPref("reverse", this.reverse ? "1" : "0");
     }
-    this.ui.setSortLabel(this.arrangeLabel());
+    this.syncArrangement();
     if (patch.group || patch.order || patch.reverse != null) {
       if (this.reader.isOpen) {
         this.libraryDirty = true;
@@ -973,6 +1037,7 @@ export class App {
 
   /** Re-stand the books after a change, keeping the face-out book (or `selectId`). */
   relayout(selectId: string | null = null, toNewShelf = false) {
+    this.syncArrangement();
     if (this.reader.isOpen) {
       this.libraryDirty = true;
       return;
@@ -1263,6 +1328,7 @@ export class App {
   /** … and brought back: what is missing here is added, nothing is taken away. */
   bringBack(file: File) {
     return this.queueImport(1, async () => {
+      if (!(await store.whoAmI())) return this.ui.askSignIn("Sign in to add books");
       const back = await openBackup(file);
       if (!back) return this.ui.toast("That is not a Folio backup", 5000);
       this.saveNow();
@@ -1309,125 +1375,156 @@ export class App {
     input.click();
   }
 
+  // ---------------------------------------------------------------- books to add
+  /** They are shown first: nothing goes out before you say so (upload-dialog.tsx). */
+  async choose(lots: Lot[]) {
+    // (without an answer the dialog opens all the same: the server says no, if it has to)
+    if (store.me() === undefined) await store.whoAmI().catch(() => {});
+    if (store.me() === null) return this.ui.askSignIn("Sign in to add books");
+    if (!this.uploads.running && !engineState.get().uploads.open)
+      this.uploads.sweep("added", "known", "unfit");
+    this.uploads.add(lots);
+    this.openUploads();
+  }
+
+  addFiles(files: File[]) {
+    const back = files.filter((f) => /\.zip$/i.test(f.name));
+    for (const f of back) this.bringBack(f);
+    files = files.filter((f) => !back.includes(f));
+    // in the bookcase, new books go onto the shelf you are looking at (now, not when their turn comes)
+    const id = this.shelf.mode === "case" ? this.shelf.row.shelfId : null;
+    const shelf = this.shelves.find((x) => x.id === id)?.name ?? null;
+    if (files.length) return this.choose(files.map((file) => ({ file, shelf })));
+  }
+
   /**
    * Add a whole folder as one of your shelves; its subfolders become sections on it. Several folders (dropped
    * together) give several shelves. A shelf of the same name gets the new books; books already in the library
-   * that stand on no shelf join it. The bookcase shows the shelf while it fills.
+   * that stand on no shelf join it.
    */
   addFolder(files: File[], pathOf?: (file: File) => string) {
-    return this.queueImport(files.length, () => this.takeFolder(files, pathOf));
-  }
-
-  async takeFolder(files: File[], pathOf?: (file: File) => string) {
-    let groups = folderShelves(files, pathOf);
-    if (!groups.length) {
-      this.ui.toast("No books in that folder", 2600);
-      return;
-    }
+    const groups = folderShelves(files, pathOf);
+    if (!groups.length) return this.ui.toast("No books in that folder", 2600);
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
     // folders are added the ordinary way
-    const loose = groups.find((g) => !g.name);
-    if (loose && groups.length === 1) loose.name = "New shelf";
-    else if (loose) groups = groups.filter((g) => g !== loose);
-    const total = groups.reduce((n, g) => n + g.files.length, 0);
-    const reading = this.reader.isOpen;
-    let done = 0;
-    let lastId: string | null = null;
-    const report: {
-      added: number;
-      moved: number;
-      skipped: number;
-      failed: string[];
-      problems: string[];
-      shelves: OwnShelf[];
-    } = { added: 0, moved: 0, skipped: 0, failed: [], problems: [], shelves: [] };
-    try {
-      if (this.group !== "shelves") {
-        this.group = "shelves";
-        setPref("group", this.group);
-        this.ui.setSortLabel(this.arrangeLabel());
-      }
-      for (const g of groups) {
-        const name = g.name.trim().slice(0, 40) || "New shelf";
-        let s = this.shelves.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        if (!s) {
-          s = { id: newShelfId(), name };
-          this.shelves.push(s);
-          saveShelves(this.shelves);
-        }
-        report.shelves.push(s);
-        // show the shelf straight away, and let it fill
-        if (!reading) {
-          this.arrange(null, { animate: true });
-          const ri = this.shelf.rows.findIndex((r) => r.shelfId === s.id);
-          if (ri >= 0) this.shelf.goToRow(ri);
-        }
-        const order =
-          this.sort === "manual"
-            ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024
-            : null;
-        const res = await importFiles(
-          g.files,
-          this.metas,
-          (i, _n, fname) => this.ui.toast(fname, 60000, (done + i + 0.5) / total),
-          {
-            shelf: s.id,
-            shelfName: s.name,
-            order,
-            sectionFor: (f) => g.sectionOf.get(f),
-            onAdded: (m) => {
-              if (!this.metas.includes(m)) this.metas.push(m);
-              lastId = m.id;
-              this.importTick(m.id);
-            },
-          },
-        );
-        done += g.files.length;
-        const moved: BookMeta[] = [];
-        for (const { meta, file } of res.known) {
-          if (meta.shelf) continue;
-          meta.shelf = s.id;
-          meta.shelfName = s.name;
-          meta.section = g.sectionOf.get(file) || null;
-          moved.push(meta);
-        }
-        if (moved.length) await store.putBooks(moved);
-        report.added += res.added.length;
-        report.moved += moved.length;
-        report.skipped += res.skipped.length - moved.length;
-        report.failed.push(...res.failed);
-        report.problems.push(...res.problems);
-      }
-      // the summary
-      const said: string[] = [];
-      const shelfNames = report.shelves.map((x) => `“${x.name}”`).join(", ");
-      if (report.added || report.moved) {
-        const n = report.added + report.moved;
-        const secs = new Set(
-          this.metas
-            .filter((m) => report.shelves.some((x) => x.id === m.shelf) && m.section)
-            .map((m) => m.shelf + "|" + m.section),
-        ).size;
-        said.push(
-          `${n} added to ${shelfNames}${secs ? ` in ${secs} section${secs === 1 ? "" : "s"}` : ""}`,
-        );
-      } else said.push(`Nothing new for ${shelfNames}`);
-      const { skipped, failed, problems } = report;
-      this.importDone({ skipped, failed, problems, said }, 4200);
-      clearTimeout(this.importT);
-      this.importT = 0;
-      if (reading) this.libraryDirty = true;
-      else {
-        await this.loadLibrary(lastId || (this.currentMeta() && this.currentMeta()!.id));
-        const last = report.shelves[report.shelves.length - 1];
-        const ri = this.shelf.rows.findIndex((r) => r.shelfId === last.id);
-        if (ri >= 0 && ri !== this.shelf.r) this.shelf.goToRow(ri);
-      }
-    } finally {
-      clearTimeout(this.importT);
-      this.importT = 0;
+    const only = groups.length === 1;
+    return this.choose(
+      groups.flatMap(({ name, files: all, sectionOf }) => {
+        const shelf = name.trim().slice(0, 40) || (only ? "New shelf" : null);
+        return all.map((file) => ({ file, shelf, section: sectionOf.get(file) }));
+      }),
+    );
+  }
+
+  openUploads() {
+    this.ui.closePopovers();
+    this.ui.hideToast();
+    this.tellUploads(true);
+  }
+
+  /** What was only chosen is left out, and what is on its way goes on. What failed stays, to be tried again. */
+  closeUploads() {
+    this.tellUploads(false);
+    this.uploads.sweep("chosen", "unfit");
+    if (!this.uploads.running) this.uploads.sweep("added", "known");
+  }
+
+  startUploads(choice: TextChoice) {
+    if (this.uploads.items.some((x) => x.text && x.stage === "chosen")) keepChoice(choice);
+    void this.uploads.run(choice);
+  }
+
+  tellUploads(open = engineState.get().uploads.open) {
+    const { items, running, signedOut, lot } = this.uploads;
+    engineState.set({ uploads: { open, items, running: !!running, signedOut } });
+    // (with the dialog closed, the foot of the screen says how far they are)
+    const now = !open && items.find((x) => x.stage === "going");
+    if (!now) return;
+    const left = items.filter((x) => lot.includes(x.id) && x.stage === "waiting").length;
+    this.ui.toast(now.name, 60000, (lot.length - left - 1 + now.share) / lot.length);
+  }
+
+  /** One of the files: a book on the server, and on your shelf for it. */
+  async sendBook({ file, shelf, section }: Wanted, choice: TextChoice, step: (x: number) => void) {
+    const { brought } = this;
+    const s = shelf == null ? null : this.shelfCalled(shelf);
+    if (s) brought.shelves.add(s);
+    const last = Math.max(0, ...this.metas.map((m) => m.order || 0));
+    const placed = {
+      shelf: s?.id ?? null,
+      shelfName: s?.name ?? null,
+      section,
+      order: this.sort === "manual" ? last + 1024 : null,
+    };
+    const { meta, known } = await importFile(file, this.metas, choice, placed, step);
+    if (!known) {
+      if (!this.metas.includes(meta)) this.metas.push(meta);
+      brought.last = meta.id;
+      if (s) this.importTick(meta.id);
+    } else if (s && !meta.shelf) {
+      Object.assign(meta, { shelf: s.id, shelfName: s.name, section });
+      await store.putBook(meta);
+      brought.moved++;
     }
-    if (loose && loose.name === "") this.addFiles(loose.files); // (next in the queue)
+    return { known };
+  }
+
+  /** The shelf of that name, or a new one. It is shown straight away, and fills. */
+  shelfCalled(name: string) {
+    const its = (x: OwnShelf) => x.name.toLowerCase() === name.toLowerCase();
+    let s = this.shelves.find(its);
+    if (!s) {
+      s = { id: newShelfId(), name };
+      this.shelves.push(s);
+      saveShelves(this.shelves);
+    }
+    if (this.brought.shelves.has(s)) return s;
+    if (this.group !== "shelves") {
+      this.group = "shelves";
+      setPref("group", this.group);
+      this.syncArrangement();
+    }
+    if (!this.reader.isOpen) {
+      this.arrange(null, { animate: true });
+      this.goToShelf(s);
+    }
+    return s;
+  }
+
+  goToShelf(s: OwnShelf) {
+    const i = this.shelf.rows.findIndex((r) => r.shelfId === s.id);
+    if (i >= 0 && i !== this.shelf.r) this.shelf.goToRow(i);
+  }
+
+  /** All of them are done: stand the new books on the shelf, and say how it went where the dialog doesn't. */
+  async uploaded() {
+    const { last, moved, shelves } = this.brought;
+    this.brought = { last: null, moved: 0, shelves: new Set() };
+    clearTimeout(this.importT);
+    this.importT = 0;
+    const { items, lot } = this.uploads;
+    const { added, known, failed } = countOf(items.filter((x) => lot.includes(x.id)));
+    const fine = !known && !failed;
+    // (nothing to read there that these few words don't say)
+    if (fine && !items.some((x) => x.stage === "chosen" || x.stage === "unfit"))
+      this.closeUploads();
+    if (!engineState.get().uploads.open) {
+      const names = [...shelves].map((s) => `“${s.name}”`).join(", ");
+      const said = [
+        added && `${added} added${names && ` to ${names}`}`,
+        known && `${known} already here`,
+        failed && `${failed} could not be added`,
+      ].filter(Boolean);
+      this.ui.toast(said.join(", "), failed ? 12000 : 3000, null, failed ? "uploads" : null);
+    }
+    if (!last && !moved) return;
+    if (this.reader.isOpen) {
+      this.libraryDirty = true;
+      return;
+    }
+    await this.loadLibrary(last ?? this.currentMeta()?.id);
+    const shown = [...shelves].at(-1);
+    if (shown) this.goToShelf(shown);
   }
 
   /** While a folder comes in: stand the new books on the shelf every couple of seconds. */
@@ -1444,45 +1541,15 @@ export class App {
     }, 1800);
   }
 
-  /** What a finished import has to say; while more waits, it is kept for the end. `said`: about a folder's shelves. */
-  importDone(
-    { added = 0, skipped = 0, failed = [], problems = [], said = [] }: Partial<Imported>,
-    ms: number,
-  ) {
-    const t = (this.imported ||= { added: 0, skipped: 0, failed: [], problems: [], said: [] });
-    t.added += added;
-    t.skipped += skipped;
-    t.failed.push(...failed);
-    t.problems.push(...problems);
-    t.said.push(...said);
-    if (this.importing! > 1) return;
-    this.imported = null;
-    const parts = t.said;
-    if (t.added) parts.push(`${t.added} added`);
-    if (t.skipped) parts.push(`${t.skipped} already here`);
-    const n = t.failed.length;
-    if (n)
-      parts.push(
-        `can’t read ${t.failed.slice(0, 2).join(", ")}${n > 2 ? ` and ${n - 2} more` : ""}`,
-      );
-    parts.push(...some(t.problems));
-    const msg = parts.join(", ") || "Nothing new";
-    this.ui.toast(msg[0].toUpperCase() + msg.slice(1), n || t.problems.length ? 9000 : ms);
-  }
-
   /**
-   * One lot of books comes in at a time. What is chosen meanwhile waits its turn, and says so. `importing`: how many lots
-   * are still to be done.
+   * One lot of books comes in at a time: the uploads, or a backup. What comes meanwhile waits its turn; `count`: it says
+   * so, of that many. `importing`: how many lots are still to be done.
    */
   queueImport(count: number, work: () => Promise<void>) {
-    const job = async () => {
-      if (await store.whoAmI()) return work();
-      this.ui.askSignIn("Sign in to add books");
-    };
-    if (this.importing) this.ui.toast(`${count} more to come`, 1600);
+    if (this.importing && count) this.ui.toast(`${count} more to come`, 1600);
     this.importing = (this.importing || 0) + 1;
     this.imports = (this.imports || Promise.resolve())
-      .then(job)
+      .then(work)
       .catch((err) => {
         console.error("import", err);
         this.failed("Import failed.", err);
@@ -1493,49 +1560,6 @@ export class App {
       })
       .finally(() => this.importing!--);
     return this.imports;
-  }
-
-  addFiles(files: File[]) {
-    const back = files.filter((f) => /\.zip$/i.test(f.name));
-    for (const f of back) this.bringBack(f);
-    files = files.filter((f) => !back.includes(f));
-    if (!files.length) return this.imports;
-    // in the bookcase, new books go onto the shelf you are looking at (now, not when their turn comes)
-    const shelfId = this.shelf.mode === "case" ? this.shelf.row.shelfId : null;
-    return this.queueImport(files.length, () => this.takeFiles(files, shelfId));
-  }
-
-  async takeFiles(files: File[], shelfId: string | null) {
-    const s = this.shelves.find((x) => x.id === shelfId);
-    const res = await importFiles(
-      files,
-      this.metas,
-      (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
-      {
-        shelf: s ? s.id : null,
-        shelfName: s ? s.name : null,
-        order:
-          this.sort === "manual"
-            ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024
-            : null,
-      },
-    );
-    this.importDone(
-      {
-        added: res.added.length,
-        skipped: res.skipped.length,
-        failed: res.failed,
-        problems: res.problems,
-      },
-      2200,
-    );
-    if (res.added.length && !this.reader.isOpen) {
-      this.metas = await store.listBooks();
-      await this.loadLibrary(res.added[res.added.length - 1].id);
-    } else if (res.added.length) {
-      this.metas = await store.listBooks();
-      this.libraryDirty = true;
-    }
   }
 
   toggleMagnifier() {
@@ -1586,6 +1610,10 @@ export class App {
     window.addEventListener("pointercancel", (e) => this.onPointerUp(e));
     c.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     window.addEventListener("keydown", (e) => this.onKey(e));
+    // (which of the two moved the focus: see keys.ts)
+    window.addEventListener("pointerdown", () => (this.lastInput = "pointer"), true);
+    window.addEventListener("keydown", () => (this.lastInput = "keys"), true);
+    window.addEventListener("focusin", () => (this.focusByKeys = this.lastInput !== "pointer"));
     // is Ctrl (⌘) really held? a pinch on a touchpad only says so (see wheelZoom)
     for (const type of ["keydown", "keyup"] as const)
       window.addEventListener(type, (e) => (this.ctrlDown = e.ctrlKey || e.metaKey), true);
@@ -1601,21 +1629,20 @@ export class App {
 
     // drag & drop
     let dragDepth = 0;
-    const drop = document.getElementById("drop")!;
     window.addEventListener("dragenter", (e) => {
       if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
       dragDepth++;
-      drop.hidden = false;
+      engineState.set({ dropping: true });
     });
     window.addEventListener("dragleave", () => {
       dragDepth = Math.max(0, dragDepth - 1);
-      if (!dragDepth) drop.hidden = true;
+      if (!dragDepth) engineState.set({ dropping: false });
     });
     window.addEventListener("dragover", (e) => e.preventDefault());
     window.addEventListener("drop", (e) => {
       e.preventDefault();
       dragDepth = 0;
-      drop.hidden = true;
+      engineState.set({ dropping: false });
       const files = [...(e.dataTransfer?.files || [])];
       const items = e.dataTransfer?.items;
       // a dropped folder becomes a shelf (the entries must be taken while the event lasts)
@@ -1852,7 +1879,7 @@ export class App {
       this.reverse = false;
       setPref("sort", this.sort);
       setPref("reverse", "0");
-      this.ui.setSortLabel(this.arrangeLabel());
+      this.syncArrangement();
     } else {
       res.entry.meta.order = orderBetween(res.prev && res.prev.meta, res.next && res.next.meta);
       changed = [res.entry.meta];
@@ -1891,8 +1918,15 @@ export class App {
   }
 
   onKey(e: KeyboardEvent) {
-    const tag = (e.target && (e.target as Element).tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const at = e.target instanceof HTMLElement ? e.target : document.body;
+    const focus = {
+      tag: at.tagName,
+      byKeys: !!this.focusByKeys,
+      inDialog: !!document.querySelector("dialog[open]"),
+      inPopover: !!this.ui.popped && !!at.closest(".pop"),
+    };
+    if (isForControl(focus, e.key)) return;
+    if (e.key === "Escape" && isField(at.tagName)) return at.blur(); // (and the next one closes what it is in)
     if (this.reader.isOpen && !READING_KEYS.has(e.key)) this.ui.pokeChrome();
     if (e.key === "Escape") {
       if (this.ui.escape()) return;

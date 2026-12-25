@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { bytesOf, clean, join, merge, reconcile, sameMarks } from "./marks";
+import { bytesOf, clean, join, keptOf, merge, reconcile, sameMarks } from "./marks";
 import type { Stroke } from "./strokes";
 
 const s = (n: number, more: Partial<Stroke> = {}): Stroke => ({
@@ -94,6 +94,12 @@ test("what a closed tab left goes on top of an older page, and of a newer one", 
   });
   // (erased there, and new here)
   expect(merge({ ...none, base: [], strokes: [b] }, left).strokes).toEqual([b, x]);
+});
+
+test("what has to stay is listed once, however often it is said", () => {
+  expect(keptOf({ base: [a, b], sent: [a], strokes: [a, b], kept: [b] })).toEqual([b]);
+  const left = { base: [], sent: null, strokes: [x], kept: [x] };
+  expect(merge({ base: [], sent: null, strokes: [], kept: [x] }, left).kept).toEqual([x]);
 });
 
 test("nothing was sent yet: we join from what we began with", () => {

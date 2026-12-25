@@ -260,7 +260,23 @@ const locks: Locks = {
   },
 };
 
-export type Told = Pick<OutboxDeps, "onPage" | "onRefused" | "onSignedOut" | "onUnsafe"> & {
+/**
+ * How many changes wait in this browser, whoever made them: for when nobody is signed in. Only the number, since the next
+ * person here may be another. Marks in a book that is gone wait for nothing.
+ */
+export async function countLeft({ marks, bookmarks }: ReturnType<typeof openStores>) {
+  const [keys, waiting] = await Promise.all([marks.keys(), bookmarks.all()]);
+  const entries = await Promise.all(keys.map((key) => marks.get(key)));
+  const pages = entries.flatMap((e) =>
+    e && !e.bookGone ? [JSON.stringify([e.userId, e.bookId, e.page])] : [],
+  );
+  return new Set(pages).size + waiting.length;
+}
+
+export type Told = Pick<
+  OutboxDeps,
+  "onPage" | "onRefused" | "onSignedOut" | "onUnsafe" | "onChange"
+> & {
   onBookmarkRefused(why: string, bookId: string): void;
 };
 

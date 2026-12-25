@@ -140,6 +140,7 @@ function openTab(name: string, server: Server, browser: Browser) {
     later: () => () => {},
     onRefused: () => {},
     onSignedOut: () => {},
+    onChange() {},
     onUnsafe: () => {},
   };
 
@@ -301,10 +302,11 @@ async function day(seed: number) {
       if (last) {
         const { stroke, drawn } = last;
         const now = tab.ink.get(last.page) ?? [];
-        const others = now.filter((s) => s.pts[0] !== stroke.pts[0]);
+        // (as ink.ts does it: by the object, so a stroke that came back meanwhile is there twice after an undo)
+        const others = now.filter((s) => s !== stroke);
         if (drawn) erase(stroke, tab);
         else erased.get(stroke.pts[0]!)?.delete(tab.name);
-        tab.change(last.page, drawn ? others : [...others, stroke]);
+        tab.change(last.page, drawn ? others : [...now, stroke]);
         if (chance(0.7)) tab.save();
       }
     } else if (what === 5) {

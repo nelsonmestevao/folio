@@ -65,7 +65,7 @@ export function without(list: Stroke[], others: Stroke[]) {
 export const meet = (a: Stroke[], b: Stroke[]) => b.length > 0 && without(a, b).length < a.length;
 
 /** Both, each stroke once. Where `mine` has it too, the object is that one: undo finds it by that. */
-function union(a: Stroke[], b: Stroke[], mine: Stroke[] = a) {
+export function union(a: Stroke[], b: Stroke[], mine: Stroke[] = a) {
   const own = new Map(mine.map((s) => [keyOf(s), s]));
   const all = new Map([...a, ...b].map((s) => [keyOf(s), s]));
   return [...all].map(([key, s]) => own.get(key) ?? s);
@@ -73,7 +73,7 @@ function union(a: Stroke[], b: Stroke[], mine: Stroke[] = a) {
 
 /** What has to stay, with what the save that is on its way leaves out. */
 export const keptOf = ({ base, sent, kept = [] }: Change) =>
-  sent ? [...kept, ...without(base, sent)] : kept;
+  sent ? union(kept, without(base, sent)) : kept;
 
 /** Those of our strokes that a page can lack without anyone having erased them */
 const ours = (change: Change) => without(change.strokes, without(change.base, keptOf(change)));
@@ -103,7 +103,7 @@ export function merge(own: Change, left: Change): Required<Omit<Change, "base" |
   return {
     strokes,
     gone: without([...(own.gone ?? []), ...gone], strokes),
-    kept: [...(own.kept ?? []), ...keptOf(left), ...added],
+    kept: union(union(own.kept ?? [], keptOf(left)), added),
   };
 }
 

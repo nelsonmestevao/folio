@@ -5,49 +5,81 @@ defmodule FolioWeb.E2E.LoginTest do
   import Folio.Fixtures
 
   @sign_in "nav[aria-label=Account] a"
-  @sign_out "nav[aria-label=Account] button"
+  @account "nav[aria-label=Account] button"
 
   test "a reader signs in, comes back to their page, and signs out", %{conn: conn} do
     conn
     |> visit("/?from=here")
-    |> assert_has(@sign_in, text: "Sign in with Google")
-    # The control shows only while the keyboard is on it.
-    |> press(@sign_in, "Enter")
+    |> assert_has("#{@sign_in}[aria-label='Sign in with Google']", text: "Sign in")
+    |> click(@sign_in)
     |> assert_has("h1", text: "Fake Google")
     |> click_link("Inês Duarte")
     |> assert_has("canvas#stage")
     |> assert_path("/", query_params: %{"from" => "here"})
-    |> assert_has("nav[aria-label=Account]", text: "Inês Duarte")
-    |> refute_has(@sign_in)
-    |> press(@sign_out, "Enter")
-    |> assert_has(@sign_in)
-    |> refute_has(@sign_out)
-    |> visit(~p"/")
-    |> assert_has(@sign_in)
-  end
-
-  test "the link shows while the keyboard is on it", %{conn: conn} do
-    size = "document.querySelector('nav[aria-label=Account]').getBoundingClientRect().width"
-
-    conn
-    |> visit(~p"/")
-    |> assert_has(@sign_in)
-    |> evaluate(size, &assert(&1 <= 1))
-    |> evaluate("document.querySelector('#{@sign_in}').focus()")
-    |> evaluate(size, &assert(&1 > 100))
-    |> evaluate(
-      "getComputedStyle(document.querySelector('nav[aria-label=Account]')).position",
-      &assert(&1 == "fixed")
+    # (whoever keeps the picture is not told which page shows it)
+    |> assert_has(
+      "#{@account}[aria-label='Account: Inês Duarte'] img[referrerpolicy=no-referrer]"
     )
+    |> refute_has(@sign_in)
+    |> click(@account)
+    |> assert_has("#account-menu", text: "Inês Duarte")
+    |> click_button("Sign out")
+    |> assert_has(@sign_in)
+    |> refute_has(@account)
+    |> visit(~p"/")
+    |> assert_has(@sign_in)
   end
 
-  test "a reader can sign in when the server won't say who they are", %{conn: conn} do
+  test "a picture that does not come leaves the initials", %{conn: conn} do
     conn
-    |> refuse_rpc()
+    |> sign_in(user(name: "Ada Lovelace", picture: "/icons/none.png"))
     |> visit(~p"/")
-    |> assert_has(@sign_in, text: "Sign in with Google")
+    |> assert_has(@account, text: "AL")
+    |> refute_there("#{@account} img")
+  end
+
+  test "when the server won't say who you are, the page says so and asks again", %{conn: conn} do
+    conn
+    |> before_each_page("""
+    window.loggedErrors = "";
+    const realError = console.error;
+    console.error = (...args) => {
+      window.loggedErrors += args.join(" ");
+      realError(...args);
+    };
+    """)
+    |> before_each_page(cut_rpc(["current_user"], true))
+    |> sign_in(user(name: "Ada"))
+    |> visit(~p"/")
+    |> assert_has("#{@account}[aria-label='Account: not known']")
+    |> refute_has(@sign_in)
     |> evaluate("window.loggedErrors", &assert(&1 =~ "Could not ask who is signed in."))
-    |> evaluate("window.loggedErrors", &assert(&1 =~ "403"))
+    |> click(@account)
+    |> assert_has("#account-menu", text: "can’t find out who is signed in")
+    |> click_button("Ask again")
+    |> assert_has("#account-menu", text: "can’t find out who is signed in")
+    |> evaluate("void (window.cut = false)")
+    # (as when the network is back)
+    |> evaluate("void window.dispatchEvent(new Event('focus'))")
+    |> evaluate("void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    |> assert_has("#{@account}[aria-label='Account: Ada']")
+  end
+
+  test "the menu closes when it turns out that nobody is signed in", %{conn: conn} do
+    conn
+    |> before_each_page(cut_rpc(["current_user"], true))
+    |> visit(~p"/")
+    |> click(@account)
+    |> assert_has("#account-menu", text: "can’t find out who is signed in")
+    # Asking again can fail for good, as when the session is gone: a new page helps then.
+    |> assert_has("#account-menu a[href^='/auth/user/google']", text: "Sign in")
+    |> evaluate("void (window.cut = false)")
+    |> evaluate("void window.dispatchEvent(new Event('focus'))")
+    |> evaluate("void document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    |> assert_has(@sign_in)
+    |> wait_until("document.activeElement === document.querySelector('#{@sign_in}')")
+    |> refute_there("#account-menu")
+    |> evaluate("folio.ui.popped", &assert(&1 == nil))
   end
 
   test "a reader who cancels at Google is still signed out", %{conn: conn} do
@@ -63,30 +95,6 @@ defmodule FolioWeb.E2E.LoginTest do
     conn
     |> sign_in(user(name: "Ada"))
     |> visit(~p"/")
-    |> assert_has("nav[aria-label=Account]", text: "Ada")
-  end
-
-  # Answers every RPC call with a 403, and keeps what the page logs as errors.
-  defp refuse_rpc(conn) do
-    unwrap(conn, fn %{context_id: context_id} ->
-      {:ok, _} =
-        PlaywrightEx.BrowserContext.add_init_script(context_id,
-          source: """
-          const realFetch = window.fetch;
-          window.fetch = (input, init) =>
-            String(input).startsWith("/rpc/")
-              ? Promise.resolve(new Response("", { status: 403 }))
-              : realFetch(input, init);
-
-          window.loggedErrors = "";
-          const realError = console.error;
-          console.error = (...args) => {
-            window.loggedErrors += JSON.stringify(args);
-            realError(...args);
-          };
-          """,
-          timeout: 5_000
-        )
-    end)
+    |> assert_has("#{@account}[aria-label='Account: Ada']")
   end
 end

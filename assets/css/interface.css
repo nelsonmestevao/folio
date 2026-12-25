@@ -1,0 +1,441 @@
+/* The parts of the interface that came with React: the account, the upload dialog, and what they are made of. The rest of
+   the look is in engine.css, and they use it. */
+
+/* (these take the focus so that the keyboard is in the right place, not because they do something) */
+.panel:focus,
+.pop:focus,
+#uploads-title:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ the account, at the end of the bar */
+#account {
+  display: flex;
+}
+#ap-shelves .move {
+  width: 42px;
+}
+.ib.text {
+  padding: 0 14px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* (notes wait here: a quiet second line) */
+.ib.text:has(small) {
+  flex-direction: column;
+  line-height: 1.15;
+}
+.ib.text small {
+  color: var(--text2);
+  font-size: 12px;
+}
+#account-btn {
+  position: relative;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.avatar.unknown {
+  background: var(--fill2);
+  color: var(--fg);
+}
+/* some of your notes are not on the server */
+#account-btn .stuck {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--flag);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+#account-menu {
+  width: 300px;
+}
+#account-menu p {
+  margin: 0 0 10px;
+}
+#account-menu > .btn + p {
+  margin-top: 14px;
+}
+#account-menu .btn {
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+#account-menu .btn.red {
+  color: #fff;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.who .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 17px;
+}
+.who div {
+  min-width: 0;
+}
+.who :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who b {
+  font-weight: 600;
+}
+.who small {
+  color: var(--text2);
+  font-size: 14px;
+}
+#notes-status {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+#notes-status > p:last-child {
+  margin: 0;
+}
+#notes-status ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#notes-status * + ul,
+#notes-status li + li {
+  margin-top: 14px;
+}
+
+/* ------------------------------------------------------------------ adding books */
+#uploads {
+  width: min(600px, calc(100vw - 20px));
+  max-width: none;
+  max-height: calc(100dvh - var(--t) - var(--b) - 20px);
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: var(--lift);
+  overflow: hidden;
+}
+#uploads[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pop 0.2s ease-out;
+}
+#uploads::backdrop {
+  background: rgba(0, 0, 0, 0.32);
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 20px 16px;
+}
+.sheet-body > p {
+  margin: 0;
+}
+.sheet-body > .summary {
+  margin: 4px 0;
+  font-weight: 600;
+}
+.everyone {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border-top: 0.5px solid var(--fill2);
+}
+.sheet-foot .main {
+  flex: 1 1 180px;
+}
+.files {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.files li > svg {
+  color: var(--text2);
+}
+.files .w {
+  flex: 1;
+  min-width: 0;
+}
+.files :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.files b {
+  font-weight: 500;
+}
+.files small {
+  color: var(--text2);
+  font-size: 14px;
+}
+.files .meter {
+  margin-top: 6px;
+}
+.files .n {
+  color: var(--text2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.files :is([data-stage="failed"], [data-stage="unfit"]) .n {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* how a book made from a text is set: its own first page in each style */
+.setting {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 0.5px solid var(--fill2);
+}
+.setting h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.setting p {
+  margin: 0 0 16px;
+  color: var(--text2);
+}
+.styles,
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 16px 12px;
+  margin-bottom: 14px;
+}
+.styles button,
+.faces button {
+  border-radius: 6px;
+  align-self: end;
+}
+.styles .pg {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  border-radius: 2px;
+  background-color: var(--fill);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 2px 7px rgba(0, 0, 0, 0.2);
+}
+.styles canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+  animation: dawn 0.25s ease;
+}
+@keyframes dawn {
+  from {
+    opacity: 0;
+  }
+}
+.styles [aria-checked="true"] .pg {
+  outline: 2.5px solid var(--fg);
+  outline-offset: 3px;
+}
+.styles small,
+.faces small {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--text2);
+  text-align: center;
+}
+:is(.styles, .faces) [aria-checked="true"] small {
+  color: var(--fg);
+}
+.faces {
+  gap: 6px;
+}
+.faces button {
+  padding: 4px 2px 8px;
+  border-radius: 12px;
+}
+.faces [aria-checked="true"] {
+  background: var(--fill);
+}
+.faces i {
+  display: block;
+  height: 44px;
+  background: currentColor;
+  -webkit-mask: var(--m) var(--at) / var(--s) no-repeat;
+  mask: var(--m) var(--at) / var(--s) no-repeat;
+}
+.faces small {
+  margin-top: 0;
+  font-size: 12px;
+}
+.setting summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+}
+.setting summary::-webkit-details-marker {
+  display: none;
+}
+.setting summary svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text2);
+  transition: transform 0.18s ease;
+}
+.setting [open] > summary svg {
+  transform: rotate(90deg);
+}
+
+/* ------------------------------------------------------------------ narrow */
+@media (max-width: 640px) {
+  /* (the bar has no room left: the account stands under its end) */
+  #account {
+    position: absolute;
+    top: calc(var(--t) + 60px);
+    right: calc(var(--r) + 12px);
+    border-radius: 23px;
+  }
+  body[data-mode="reading"] #account {
+    background: var(--panel);
+    box-shadow: var(--lift);
+  }
+  /* (what was found stands there) */
+  body:has(#finder:not([hidden])) #account {
+    display: none;
+  }
+  .sheet-foot .btn:not(.main) {
+    flex: 1;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+}
+
+/* ------------------------------------------------------------------ for a finger: 44 px each way */
+@media (pointer: coarse) {
+  #account .ib,
+  #uploads .ib,
+  #ap-shelves .move {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .setting input[type="range"] {
+    height: 44px;
+  }
+  .setting .switch::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  /* These look as they always did, and only take taps from further around */
+  #bar-name {
+    position: relative;
+  }
+  #bar-name::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+/* (on a narrow screen a button is 42 px wide. Those at the end of a row have room for more.) */
+@media (pointer: coarse) and (max-width: 640px) {
+  :is(.cap, .panel-tools, .panel-head, .with) > .ib {
+    position: relative;
+  }
+  :is(.cap, .panel-tools, .panel-head, .with) > .ib::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .cap:first-child > .ib:first-child::after,
+  .panel-tools > .find + .ib::after,
+  .with > .ib::after {
+    left: -2px;
+  }
+  .cap:last-child > .ib:nth-last-child(1 of .ib)::after,
+  .panel-head > .ib::after {
+    right: -2px;
+  }
+  .with > input {
+    margin-right: 2px;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+}
+/* (the two groups of the bar give each other 2 px, and the name between them) */
+@media (pointer: coarse) and (min-width: 381px) and (max-width: 640px) {
+  #bar {
+    column-gap: 2px;
+  }
+  .cap:first-child > .ib:nth-last-child(1 of .ib)::after {
+    right: -2px;
+  }
+  .cap:last-child > .ib:first-child::after {
+    left: -2px;
+  }
+}
+
+/* ------------------------------------------------------------------ very narrow */
+/* The buttons take the whole bar: the shelf's name stands under its start, across from the account. */
+@media (max-width: 380px) {
+  #bar-name {
+    position: absolute;
+    top: calc(var(--t) + 64px);
+    left: calc(var(--l) + 12px);
+    max-width: 40vw;
+  }
+}
+/* (so it does on a wider phone while a candle's minutes stand in the bar) */
+@media (max-width: 440px) {
+  #bar:has(#light-time:not(:empty)) #bar-name {
+    position: absolute;
+    top: calc(var(--t) + 64px);
+    left: calc(var(--l) + 12px);
+    max-width: 40vw;
+  }
+}
+/* (no room for the minutes: the light's menu has them) */
+@media (max-width: 359px) {
+  #light-time {
+    display: none;
+  }
+}

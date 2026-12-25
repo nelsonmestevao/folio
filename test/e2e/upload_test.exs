@@ -92,7 +92,7 @@ defmodule FolioWeb.E2E.UploadTest do
     |> add_file(file)
     |> assert_has("#toast.on", text: "1 added")
     |> add_file(file)
-    |> assert_has("#toast.on", text: "1 already here")
+    |> assert_has("#uploads [role=status]", text: "1 already here")
 
     assert [_] = Folio.Library.list_books!()
   end
@@ -111,7 +111,7 @@ defmodule FolioWeb.E2E.UploadTest do
     context.conn
     |> evaluate("folio.metas.length", &assert(&1 == 0))
     |> add_file(file)
-    |> assert_has("#toast.on", text: "1 already here")
+    |> assert_has("#uploads [role=status]", text: "1 already here")
 
     assert [_] = Folio.Library.list_books!()
   end
@@ -123,11 +123,67 @@ defmodule FolioWeb.E2E.UploadTest do
 
     conn
     |> add_file(path)
-    |> assert_has("#toast.on", text: "an’t read #{Path.basename(path)}")
-    |> add_file("../e2e_case.ex")
-    |> assert_has("#toast.on", text: "an’t read e2e_case.ex")
+    |> assert_has("#uploads li", text: Path.basename(path))
+    |> assert_has("#uploads li[data-stage=failed]", text: "Folio can’t read this file.")
+    |> choose_file("#file-input", "../e2e_case.ex")
+    |> assert_has("#uploads li[data-stage=unfit]", text: "e2e_case.ex")
+    |> refute_has("#uploads .main", text: "Add")
 
     assert [] = Folio.Library.list_books!()
+  end
+
+  test "a text is set in the style that you choose", %{conn: conn} do
+    conn
+    |> choose_file("#file-input", own_text())
+    |> assert_has("#uploads", text: "Everyone who opens Folio will see this book")
+    |> assert_has("#uploads", text: "once a book is added, this can’t be changed")
+    # Its own first page: as it suits the text best, in the six styles of today, and in the
+    # five old manners that suit it.
+    |> assert_has("#uploads .styles canvas", count: 12)
+    |> click("#uploads [role=radio]", "Essay")
+    |> assert_has("#uploads [role=radio][aria-checked=true]", text: "Essay")
+    |> start_upload()
+    |> assert_has("#toast.on", text: "1 added")
+
+    assert [%{text: %{style: "essay"}}] = Folio.Library.list_books!()
+  end
+
+  test "a PDF asks for no style, and a file can be left out", %{conn: conn} do
+    conn
+    |> choose_file("#file-input", ["lamps.pdf", own_text()])
+    |> assert_has("#uploads .styles")
+    |> click("#uploads li:nth-child(2) button")
+    |> refute_there("#uploads .styles")
+    |> assert_has("#uploads .main", text: "Add 1 book")
+    |> press("body", "Escape")
+    |> refute_there("#uploads")
+
+    assert [] = Folio.Library.list_books!()
+  end
+
+  test "a folder that is dropped becomes a shelf, and its subfolders sections", %{conn: conn} do
+    dir = Path.join(System.tmp_dir!(), "sea-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    for name <- ["one.txt", "north/two.txt", "north/deep/three.txt", "north/picture.png"] do
+      path = Path.join(dir, name)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, "#{name}\n\nA text in #{dir}.\n")
+    end
+
+    conn
+    |> wait_until("folio.metas.length === 0")
+    |> drop(dir)
+    |> assert_has("#uploads li", count: 3)
+    |> assert_has("#uploads li", text: "#{Path.basename(dir)} / north", count: 2)
+    |> start_upload()
+    |> assert_has("#toast.on", text: "3 added to “#{Path.basename(dir)}”")
+    |> evaluate("folio.metas.map((m) => [m.fileName, m.shelfName, m.section]).sort()", fn books ->
+      shelf = Path.basename(dir)
+
+      assert [["one.txt", ^shelf, nil], ["three.txt", ^shelf, _], ["two.txt", ^shelf, "north"]] =
+               books
+    end)
   end
 
   test "a backup brings a book back with its notes", %{conn: conn, user: user} do
@@ -338,12 +394,22 @@ defmodule FolioWeb.E2E.UploadTest do
   end
 
   describe "without the server" do
-    test "an import says what was not sent", %{conn: conn} do
+    test "an upload says what was not sent, and it can be tried again", %{conn: conn} do
+      names = [own_text(), own_text(), own_text()]
+
       conn
+      |> evaluate("void (window.realSend = XMLHttpRequest.prototype.send)")
       |> evaluate(@no_uploads)
-      |> add_file([own_text(), own_text(), own_text()])
-      |> assert_has("#toast.on", text: "The server could not be reached")
-      |> assert_has("#toast.on", text: "2 more were not sent")
+      |> add_file(names)
+      |> assert_has("#uploads [role=status]", text: "3 not added")
+      |> assert_has("#uploads li", text: "The server could not be reached")
+      |> assert_has("#uploads li", text: "Not sent: the server could not be reached.", count: 2)
+      |> evaluate("void (XMLHttpRequest.prototype.send = window.realSend)")
+      |> click_button("Try again")
+      |> assert_has("#toast.on", text: "3 added")
+      |> refute_there("#uploads")
+
+      assert [_, _, _] = Folio.Library.list_books!()
     end
 
     test "a book that was added stays, with what is known of it here, though the list fails",
@@ -387,10 +453,42 @@ defmodule FolioWeb.E2E.UploadTest do
     |> wait_until("folio.metas.length === 0")
     |> clear_cookies()
     |> add_file(own_text())
-    |> assert_has("#toast.on", text: "Sign in again")
-    |> assert_has("#toast a[href^='/auth/user/google']")
+    |> assert_has("#uploads", text: "Sign in again to add books")
+    |> assert_has("#uploads a[href^='/auth/user/google']")
 
     assert [] = Folio.Library.list_books!()
+  end
+
+  # Drops a file or a folder on the page, as from the system's own window.
+  defp drop(conn, path) do
+    unwrap(conn, fn %{context_id: context_id, page_id: page_id} ->
+      send = fn guid, method, params ->
+        answer =
+          PlaywrightEx.Connection.send(
+            PlaywrightEx.Supervisor.Connection,
+            %{guid: guid, method: method, params: params},
+            5_000
+          )
+
+        refute Map.has_key?(answer, :error)
+        answer
+      end
+
+      %{result: %{session: %{guid: session}}} =
+        send.(context_id, :newCDPSession, %{page: %{guid: page_id}})
+
+      for type <- ["dragEnter", "dragOver", "drop"] do
+        send.(session, :send, %{
+          method: "Input.dispatchDragEvent",
+          params: %{
+            type: type,
+            x: 600,
+            y: 300,
+            data: %{items: [], files: [path], dragOperationsMask: 1}
+          }
+        })
+      end
+    end)
   end
 
   defp set_like(conn, style),

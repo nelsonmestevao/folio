@@ -129,7 +129,7 @@ defmodule Folio.Fixtures do
         "email" => "reader-#{n}@example.com",
         "email_verified" => true,
         "name" => "Reader #{n}",
-        "picture" => "https://example.com/#{n}.png"
+        "picture" => "/icons/icon-192.png?#{n}"
       },
       Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
     )

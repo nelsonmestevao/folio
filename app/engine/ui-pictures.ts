@@ -12,13 +12,23 @@ import { coverArt, spineArt } from "./stamping.ts";
 import * as store from "./store.ts";
 import type { BookMeta, Look } from "./types.ts";
 
-const at = (name: string) => `/media/ui/${name}.webp`;
+const picture = (name: string) => `/media/ui/${name}.webp`;
 
-/** One picture of a strip of `n`, as a style. */
+/** One picture of a strip of `n`, as the properties of a style. */
 // (over: a little larger than its place, so that nothing of its neighbours shows at the edge)
-export const tile = (name: string, k: number, n: number, over = 0) => {
+export const tileOf = (name: string, k: number, n: number, over = 0) => {
   const z = 1 + 2 * over;
-  return `background-image:url(${at(name)});background-size:${+(n * z * 100).toFixed(2)}% ${+(z * 100).toFixed(2)}%;background-position:${n > 1 ? (((k * z + over) / (n * z - 1)) * 100).toFixed(3) : 50}% ${over ? 50 : 0}%`;
+  const at = n > 1 ? (((k * z + over) / (n * z - 1)) * 100).toFixed(3) : 50;
+  return {
+    backgroundImage: `url(${picture(name)})`,
+    backgroundSize: `${+(n * z * 100).toFixed(2)}% ${+(z * 100).toFixed(2)}%`,
+    backgroundPosition: `${at}% ${over ? 50 : 0}%`,
+  };
+};
+/** … and as the text of one. */
+export const tile = (...of: Parameters<typeof tileOf>) => {
+  const { backgroundImage, backgroundSize, backgroundPosition } = tileOf(...of);
+  return `background-image:${backgroundImage};background-size:${backgroundSize};background-position:${backgroundPosition}`;
 };
 export const LIGHT_TILES: LightId[] = ["candle", "oil", "desk", "fire", "sun", "rain"];
 export const BOARD_TILES = ["none", "painted", "oak", "glass"];
@@ -40,7 +50,7 @@ function load(name: string) {
     const im = new Image();
     im.onload = () => ok(im);
     im.onerror = no;
-    im.src = at(name);
+    im.src = picture(name);
   });
 }
 

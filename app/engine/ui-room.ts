@@ -1,5 +1,6 @@
 // The room: what light you read by, the wall, the board the books stand on.
-import { ICON, nameIt } from "./icons.ts";
+import { engineState } from "./events.ts";
+import { ICON } from "./icons.ts";
 import { DIM, LIGHTS } from "./lighting.ts";
 import type { Lighting } from "./lighting.ts";
 import type { LightId } from "./lights.ts";
@@ -50,7 +51,6 @@ export interface RoomUI extends UIPart {}
 export class RoomUI {
   initRoom() {
     const L = () => this.app.lighting;
-    $("light-btn").addEventListener("click", () => this.toggleLightPop());
     $("lp-lights").innerHTML = LIGHT_TILES.map(
       (id, k) =>
         `<button type="button" class="pic" data-light="${id}" aria-pressed="false" aria-label="${LIGHTS[id].label}" title="${LIGHTS[id].label}" style="${tile("lights", k, LIGHT_TILES.length)}"></button>`,
@@ -241,16 +241,19 @@ export class RoomUI {
   syncLight(L: Lighting | undefined) {
     if (!L) return;
     const c = L.candleLit;
-    const b = $("light-btn");
-    b.dataset.on = String(!!(L.room || c));
     const m = c ? Math.ceil(c.remaining / 60) : 0;
-    $("light-time").textContent = c ? `${m}′` : "";
-    nameIt(
-      b,
-      ["Light and room", L.room && LIGHTS[L.room].label, c && `candle, ${m} minutes left`]
-        .filter(Boolean)
-        .join(": "),
-    );
+    const name = [
+      "Light and room",
+      L.room && LIGHTS[L.room].label,
+      c && `candle, ${m} minutes left`,
+    ];
+    engineState.set({
+      light: {
+        on: !!(L.room || c),
+        time: c ? `${m}′` : "",
+        name: name.filter(Boolean).join(": "),
+      },
+    });
     if ($("light-pop").hidden) return;
     for (const t of $("lp-lights").children as HTMLCollectionOf<HTMLElement>)
       t.setAttribute("aria-pressed", String(L.isOn(t.dataset.light as LightId)));
