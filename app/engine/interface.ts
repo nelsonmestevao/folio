@@ -433,10 +433,13 @@ export class UI {
     this.closePopovers();
     spots.set({ picked: this.app.reader.pickedBox() });
     engineState.set({
-      picked: (["yellow", "pink"] as const).map((tool) => {
-        const { name, ui: colour } = inkSettings.markerColor(tool);
-        return { tool, name: name.toLowerCase(), colour };
-      }),
+      picked: {
+        paper: inkSettings.paperColor().rgb,
+        markers: (["yellow", "pink"] as const).map((tool) => {
+          const { name, ui: colour } = inkSettings.markerColor(tool);
+          return { tool, name: name.toLowerCase(), colour };
+        }),
+      },
     });
   }
 

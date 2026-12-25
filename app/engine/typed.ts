@@ -1,10 +1,11 @@
 // A typed note goes on a blank part of the page or on a post-it. It is kept
 // with the page's strokes (lib/strokes.ts), so it is saved and joined with them:
 //   { tool: "type", t (its words), w (the letters' size, as a part of the page's width), c (the ink),
-//     pts: [x0, y0, x1, y1] (its box), paper (a post-it's colour), fold (it is folded away) }
+//     pts: [x0, y0, x1, y1] (its box), paper (a post-it's colour), anchor (its lines), fold (folded away) }
 //
 // Both faces break lines at the same letters so the words fit the same box on screen and in the PDF.
 
+import type { WordBox } from "./text.ts";
 import type { Rgb, Stroke } from "./types.ts";
 
 export type TypedNote = Stroke & { tool: "type"; t: string };
@@ -28,10 +29,9 @@ const LEAD = 1.28; // em: from line to line
 const SPREAD = 0.045; // em: the ribbon's ink runs a little, or letters this small would look grey
 const PAD = 0.9; // em: a post-it's margin
 const POST_IT = 21; // letters in a line of a post-it
-const LEAST = 4; // lines: a post-it is never lower
-const NARROWEST = 6; // letters: a margin with room for fewer takes no note
+const INITIAL_LINES = 4;
+const NARROWEST = 6; // letters on a post-it
 const EDGE = 0.014; // this far from the edge of the page
-const GAP = 0.012; // … and from the print
 const TAB = { w: 0.062, h: 0.034 }; // a folded post-it, in widths of the page
 
 const round4 = (x: number) => Math.round(x * 10000) / 10000;
@@ -159,7 +159,7 @@ export function runsOf(s: Emphasis, text: string, offset = 0) {
 }
 
 const padOf = (s: Stroke) => (s.paper ? PAD * s.w : 0);
-const colsOf = (s: Stroke) =>
+export const colsOf = (s: Stroke) =>
   Math.max(1, Math.floor((s.pts[2]! - s.pts[0]! - 2 * padOf(s)) / (ADVANCE * s.w)));
 
 /** Vertical centre of the line containing the caret, in page coordinates. */
@@ -182,32 +182,13 @@ export function fieldOf(s: TypedNote) {
 const widthFor = (cols: number, w: number, pad: number) => (cols + 0.5) * ADVANCE * w + 2 * pad;
 
 /** How high its words make it, as a part of the page's height. `aspect`: the page's width over its height. */
-function heightOf(s: TypedNote, aspect: number) {
+export function heightOf(s: TypedNote, aspect: number) {
   const n = rowsOf(s.t, colsOf(s)).length;
-  return ((s.paper ? Math.max(LEAST, n) : n) * LEAD * s.w + 2 * padOf(s)) * aspect;
+  const text = (n * LEAD * s.w + 2 * padOf(s)) * aspect;
+  return s.paper ? Math.max(text, s.pts[3] - s.pts[1]) : text;
 }
 
 // ------------------------------------------------------------------ where it stands
-/** What of a page is print, as far as its words say. */
-export type Print = { l: number; r: number; t: number; b: number };
-/** (a scan without words) */
-const USUAL: Print = { l: 0.12, r: 0.88, t: 0.08, b: 0.92 };
-
-/** The margin around (u, v), or null where there is print or too little room to type. */
-export function marginAt(print: Print | null, u: number, v: number, aspect: number): Box | null {
-  const { l, r, t, b } = print ?? USUAL;
-  const [low, high] = [EDGE * aspect, 1 - EDGE * aspect];
-  const wide = (x0: number, x1: number) => x1 - x0 >= widthFor(NARROWEST, SIZE.margin, 0);
-  if (u < l && wide(EDGE, l - GAP)) return { x0: EDGE, x1: l - GAP, y0: low, y1: high };
-  if (u > r && wide(r + GAP, 1 - EDGE)) return { x0: r + GAP, x1: 1 - EDGE, y0: low, y1: high };
-  if (u < l || u > r) return null;
-  const line = LEAD * SIZE.margin * aspect;
-  const gap = GAP * aspect;
-  if (v < t && t - gap - low >= line) return { x0: l, x1: r, y0: low, y1: t - gap };
-  if (v > b && high - b - gap >= line) return { x0: l, x1: r, y0: b + gap, y1: high };
-  return null;
-}
-
 /** All of the page: where a post-it can lie. */
 export const wholePage = (aspect: number): Box => ({
   x0: EDGE,
@@ -225,43 +206,68 @@ export function settled(s: TypedNote, room: Box, aspect: number): TypedNote {
   return { ...s, pts: [x, y, x + w, y + h].map(round4) };
 }
 
-/** An empty note begun at (u, v): in the margin there, or else on a post-it of this colour. */
-export function begun(
-  { u, v, margin, ink, paper }: { u: number; v: number; margin: Box | null; ink: Rgb; paper: Rgb },
-  aspect: number,
-): TypedNote {
-  const w = margin ? SIZE.margin : SIZE.paper;
-  const pad = margin ? 0 : PAD * w;
-  // (above and below the print it begins where you tap; beside it, it takes all the room there is)
-  const across = margin && margin.x1 - margin.x0 > 0.4;
-  const left = across
-    ? clamp(u, margin.x0, margin.x1 - widthFor(NARROWEST, w, 0))
-    : (margin?.x0 ?? 0);
-  const cols = margin ? Math.max(1, Math.floor((margin.x1 - left) / (ADVANCE * w) - 0.5)) : POST_IT;
-  const width = widthFor(cols, w, pad);
-  const x = margin ? left : u - width / 2;
-  const y = v - (margin ? 0.5 * LEAD * w : pad + LEAD * w) * aspect;
-  const note: TypedNote = {
-    tool: "type",
-    t: "",
-    w: +w.toFixed(5),
-    c: ink,
-    pts: [x, y, x + width, y],
-  };
-  if (!margin) note.paper = paper;
-  return settled(note, margin ?? wholePage(aspect), aspect);
+/** Start at the caret in a blank part of the page. */
+export function begun(room: Box, v: number, ink: Rgb, aspect: number): TypedNote {
+  const w = +SIZE.margin.toFixed(5);
+  const y = v - 0.5 * LEAD * w * aspect;
+  return settled({ tool: "type", t: "", w, c: ink, pts: [room.x0, y, room.x1, y] }, room, aspect);
 }
 
-/** A note from the margin on a post-it of its own, in the same place. */
-export function onPaper(s: TypedNote, paper: Rgb, aspect: number, keepSize = false): TypedNote {
-  const [x0, y0] = s.pts as [number, number];
-  const w = keepSize || Math.abs(s.w - SIZE.margin) > 0.00001 ? s.w : +SIZE.paper.toFixed(5);
-  const origin: TypedNote["origin"] = [x0, y0, s.pts[2]!, s.w];
+export type Anchor = NonNullable<Stroke["anchor"]>;
+
+/** Keep the selected lines with the note so moving or folding it leaves the underline in place. */
+export function anchorOf(boxes: WordBox[], offset = 0): Anchor {
+  const unit = (v: number) => clamp(v, 0, 1);
+  const lines: Anchor = [];
+  for (const { x0, x1, y0, y1, line } of boxes) {
+    const l = unit(Math.min(x0, x1)),
+      r = unit(Math.max(x0, x1));
+    const t = unit(y0),
+      b = unit(y1);
+    if (l < r && t < b) lines.push([offset, l, t, r, b, !!line.down]);
+  }
+  return lines;
+}
+
+/** Start just below the selected words, or above them near the foot of the page. */
+export function postIt(anchor: Anchor, ink: Rgb, paper: Rgb, aspect: number): TypedNote {
+  const w = +SIZE.paper.toFixed(5);
+  const width = widthFor(POST_IT, w, PAD * w);
+  const height = (INITIAL_LINES * LEAD + 2 * PAD) * w * aspect;
   const room = wholePage(aspect);
-  const wide = Math.min(room.x1 - room.x0, widthFor(POST_IT, SIZE.paper, PAD * SIZE.paper));
-  const note = { ...s, w, paper, origin, pts: [x0, y0, x0 + wide, y0] };
-  if (heightOf(note, aspect) > room.y1 - room.y0) note.pts[2] = x0 + room.x1 - room.x0;
-  return settled(note, room, aspect);
+  const [, left, , right] = anchor[0];
+  const x = (left + right - width) / 2;
+  const below = Math.max(...anchor.map((a) => a[4])) + 0.012 * aspect;
+  const above = Math.min(...anchor.map((a) => a[2])) - 0.012 * aspect - height;
+  const y = below + height <= room.y1 || above < room.y0 ? below : above;
+  return settled(
+    { tool: "type", t: "", w, c: ink, paper, anchor, pts: [x, y, x + width, y + height] },
+    room,
+    aspect,
+  );
+}
+
+/** Move the loose corner. Keep all the words, even if a narrower sheet needs more lines. */
+export function resizePostIt(s: TypedNote, right: number, bottom: number, aspect: number) {
+  if (!s.paper) return s;
+  const [x, y] = s.pts;
+  const room = wholePage(aspect);
+  const min = Math.min(s.pts[2], x + widthFor(NARROWEST, s.w, padOf(s)));
+  const pts = [x, y, clamp(right, min, room.x1), clamp(bottom, y, room.y1)].map(round4);
+  const resized = { ...s, pts };
+  if (heightOf(resized, aspect) > room.y1 - y + 0.0001) return s;
+  return settled(resized, room, aspect);
+}
+
+/** One thin band under each line, or beside vertical text. */
+export function underlines(s: Stroke, offset = 0): Box[] {
+  const bands: Box[] = [];
+  for (const [page, x0, y0, x1, y1, down] of s.anchor ?? []) {
+    if (page !== offset) continue;
+    if (down) bands.push({ x0: x1 - (x1 - x0) * 0.13, x1, y0, y1 });
+    else bands.push({ x0, x1, y0: y1 - (y1 - y0) * 0.13, y1 });
+  }
+  return bands;
 }
 
 /** What can be typed: no signs that nobody sees, and only so many. */
@@ -277,7 +283,11 @@ export function withWords(s: TypedNote, text: string, room: Box, aspect: number)
   const all = [...letters.segment(plain(text))].map((x) => x.segment);
   const fits = (n: number) => {
     const t = all.slice(0, n).join("");
-    return t.length <= LONGEST && heightOf({ ...s, t }, aspect) <= room.y1 - room.y0 + 1e-6;
+    return (
+      t.length <= LONGEST &&
+      (!s.paper || s.pts[2] - s.pts[0] >= 2 * padOf(s) + 2 * ADVANCE * s.w) &&
+      heightOf({ ...s, t }, aspect) <= room.y1 - room.y0 + 0.0001
+    );
   };
   let n = all.length;
   if (!fits(n)) {
@@ -289,6 +299,7 @@ export function withWords(s: TypedNote, text: string, room: Box, aspect: number)
     }
     n = low;
   }
+  if (!n && !fits(0)) return { note: s, full: true };
   const note = settled(edited(s, all.slice(0, n).join("")), room, aspect);
   return { note, full: n < all.length };
 }

@@ -158,6 +158,7 @@ export function actionsOf(app: App): EngineActions {
       ui.renamed();
     },
 
+    postPicked: () => reader.postPicked(),
     copyPicked: () => ui.copyPicked(),
     markPicked: (tool) => reader.markPicked(tool),
     findPicked() {
@@ -167,14 +168,13 @@ export function actionsOf(app: App): EngineActions {
     },
     goToFlag: () => app.goToFlag(),
 
-    convertNote: () => reader.convertNote(),
     styleNote: (hand, points) => reader.styleNote(hand, points),
     formatNote: (style, start, end) => reader.formatNote(style, start, end),
     typeWords: (text) => reader.typeWords(text),
     selectNote: (start, end) => reader.selectNote(start, end),
     dyeNote: (key, id) => reader.dyeNote(key, id),
-    nudgeNote: (dx, dy) => reader.nudgeNote(dx, dy),
-    grabNote: (x, y) => reader.grabNote(x, y),
+    nudgeNote: (dx, dy, resize) => reader.nudgeNote(dx, dy, resize),
+    grabNote: (x, y, resize) => reader.grabNote(x, y, resize),
     carryNote: (x, y) => reader.carryNote(x, y),
     layNote: (cancel) => reader.layNote(cancel),
     foldNote: () => reader.foldNote(),

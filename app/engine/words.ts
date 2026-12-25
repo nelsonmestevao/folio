@@ -347,6 +347,43 @@ export class Words {
     }, HOLD);
   }
 
+  /** With the keyboard, start at a search result or the first word on the page. */
+  selectWords() {
+    if (this.phase !== "reading" || this.flights.length || !this.text) return;
+    const found = this.search?.hits[this.search.at];
+    const hit = found && Object.values(this.spreadPages()).includes(found.n) ? found : null;
+    const page = hit?.n ?? this.pageHere();
+    const text = this.text;
+    const start = (t: PageWords) => {
+      if (this.text !== text || this.tool || !Object.values(this.spreadPages()).includes(page))
+        return;
+      if (hit) {
+        this.pick(page, t, hit.a, hit.b);
+        this.offerPicked();
+      } else this.stepWord(page, t, 1, false);
+    };
+    const t = text.words(page, start);
+    if (t) start(t);
+  }
+
+  /** Left and right move one word. Shift holds the first word in place. */
+  stepWord(page: number, t: PageWords, dir: number, extend: boolean) {
+    const p = this.picked;
+    const fixed = extend && p ? (p.fixed ?? [p.a, p.b]) : undefined;
+    const back = p && fixed && p.a < fixed[0];
+    const edge = p && (back ? wordAt(t, p.a) : wordAt(t, p.b - 1));
+    const from = !p ? 0 : dir > 0 ? (edge?.[1] ?? p.b) : (edge?.[0] ?? p.a) - 1;
+    for (let i = from; i >= 0 && i < t.str.length; i += dir) {
+      const w = wordAt(t, i);
+      if (!w || (dir > 0 && w[0] < from)) continue;
+      this.pick(page, t, Math.min(w[0], fixed?.[0] ?? w[0]), Math.max(w[1], fixed?.[1] ?? w[1]));
+      if (this.picked && fixed) this.picked.fixed = fixed;
+      this.offerPicked();
+      return;
+    }
+    if (!p) this.app.ui.toast("There are no words to select here.");
+  }
+
   pick(page: number, t: PageWords, a: number, b: number) {
     this.picked = { page, t, a, b } as Picked; // (showPicked adds the wash)
     this.showPicked();
@@ -386,6 +423,7 @@ export class Words {
     const a = Math.min(g.word[0], w[0]);
     const b = Math.max(g.word[1], w[1]);
     if (a === P.a && b === P.b) return;
+    delete P.fixed;
     P.a = a;
     P.b = b;
     this.showPicked();

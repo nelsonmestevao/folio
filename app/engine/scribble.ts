@@ -63,12 +63,9 @@ export function scribble(cv: HTMLCanvasElement, tool: Tool, share: number, print
     LINES.forEach((t, i) => x.fillText(t, W * from, H / 2 + (i - 1) * lh * 1.7));
   }
   if (kind === "type") {
-    // a note on the paper, and one on a post-it
     const [c, w] = [inkSettings.typeColor().rgb, (15 * dpr) / W];
     const note = { tool: "type", c, w } as const;
     drawTyped(x, { ...note, t: "See p. 12", pts: [0.05, 0.36, 0.48, 0.7] }, W, H);
-    const paper = inkSettings.paperColor().rgb;
-    drawTyped(x, { ...note, t: "Why?", pts: [0.62, 0.12, 0.92, 0.88], paper }, W, H);
     return;
   }
   if (kind === "eraser") {

@@ -30,6 +30,15 @@ export type Stroke = {
   bold?: true | string;
   italic?: true | string;
   under?: true | string;
-  /** Left, top, right and letter size before a note became a post-it. */
+  /** Selected lines. A new layout can carry some of them onto later pages. */
+  anchor?: [
+    pageOffset: number,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+    down: boolean,
+  ][];
+  /** Older post-its remember where they were typed. */
   origin?: [number, number, number, number];
 };

@@ -1,10 +1,14 @@
 // The page image also tells us about illustrations and scans without a text layer.
 // Keep only the runs of print, in page coordinates, while the page is in memory.
-import { type Box, SIZE, wholePage } from "./typed.ts";
+import { clamp } from "./anim.ts";
+import { type Box, colsOf, heightOf, settled, SIZE, type TypedNote, wholePage } from "./typed.ts";
+
+const GAP = 0.005;
+const COLUMNS = 160;
 
 export function printedAreas(page: HTMLCanvasElement): Box[] {
   const small = document.createElement("canvas");
-  const width = (small.width = 160);
+  const width = (small.width = COLUMNS);
   const height = (small.height = Math.min(
     480,
     Math.max(1, Math.round((width * page.height) / page.width)),
@@ -50,7 +54,7 @@ export function whiteAt(
   width?: number,
 ): Box | null {
   const room = wholePage(aspect);
-  const gap = 0.005;
+  const gap = GAP;
   const line = 1.28 * w * aspect;
   const y = Math.max(room.y0 + line / 2, Math.min(v, room.y1 - line / 2));
   for (const a of areas) {
@@ -72,4 +76,80 @@ export function whiteAt(
   }
   if (room.y1 - room.y0 < line) return null;
   return { ...room, x0: left, x1: right };
+}
+
+/** Sweep down the print. Each column remembers the last ink above it.
+ * When a gap ends, try the rectangles running up to those heights. */
+function blankSpaces(areas: Box[], aspect: number, visit: (room: Box) => void) {
+  const page = wholePage(aspect);
+  const tops = new Float64Array(COLUMNS).fill(page.y0);
+  const lines = [...areas].sort((a, b) => a.y0 - b.y0);
+  const stack: number[] = [];
+  let i = 0;
+  while (true) {
+    const bottom = i < lines.length ? Math.min(page.y1, lines[i].y0 - GAP * aspect) : page.y1;
+    stack.length = 0;
+    for (let x = 0; x <= COLUMNS; x++) {
+      const top = x === COLUMNS ? Infinity : tops[x];
+      while (stack.length && tops[stack.at(-1)!] < top) {
+        const y0 = tops[stack.pop()!];
+        if (y0 >= bottom || (stack.length && tops[stack.at(-1)!] === y0)) continue;
+        const left = (stack.at(-1) ?? -1) + 1;
+        visit({
+          x0: Math.max(page.x0, left / COLUMNS),
+          x1: Math.min(page.x1, x / COLUMNS),
+          y0,
+          y1: bottom,
+        });
+      }
+      stack.push(x);
+    }
+    if (bottom === page.y1) break;
+    const start = lines[i].y0;
+    do {
+      const a = lines[i++];
+      const end = Math.min(COLUMNS, Math.ceil((a.x1 + GAP) * COLUMNS));
+      for (let x = Math.max(0, Math.floor((a.x0 - GAP) * COLUMNS)); x < end; x++)
+        tops[x] = Math.max(tops[x], a.y1 + GAP * aspect);
+    } while (i < lines.length && lines[i].y0 === start);
+  }
+}
+
+/** The closest place that takes every word. Try the original width, then wrap to fit. */
+export function fitNote(areas: Box[], s: TypedNote, aspect: number): TypedNote | null {
+  const [u, v, right] = s.pts;
+  const width = right - u;
+  const min = Math.min(width, 4 * s.w);
+  const heights = new Map<number, number>();
+  let best: TypedNote | null = null;
+  let distance = Infinity;
+  function tryRoom(room: Box) {
+    const span = room.x1 - room.x0;
+    if (span < min || room.y1 - room.y0 < s.w * aspect) return;
+    if (room.y0 > v + distance * aspect || room.y1 < v - distance * aspect) return;
+    const near = clamp(u, room.x0, room.x1 - min);
+    const available = room.x1 - near;
+    for (const w of [Math.min(width, available), Math.min(width, span), available, span]) {
+      const x = clamp(u, room.x0, room.x1 - w);
+      if (Math.abs(x - u) >= distance) continue;
+      const pts = [x, v, x + w, v].map((n) => Math.round(n * 10000) / 10000);
+      const moved = { ...s, pts };
+      const key = colsOf(moved);
+      let h = heights.get(key);
+      if (h === undefined) {
+        h = heightOf(moved, aspect);
+        heights.set(key, h);
+      }
+      if (h > room.y1 - room.y0) continue;
+      const y = clamp(v, room.y0, room.y1 - h);
+      const d = Math.hypot(x - u, (y - v) / aspect);
+      if (d >= distance) continue;
+      best = settled(moved, room, aspect);
+      distance = d;
+    }
+  }
+  const here = whiteAt(areas, u, v + 0.64 * s.w * aspect, aspect, s.w);
+  if (here) tryRoom(here);
+  if (distance > 0.0001) blankSpaces(areas, aspect, tryRoom);
+  return best;
 }

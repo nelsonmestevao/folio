@@ -749,6 +749,9 @@ input[type="range"]::-moz-range-thumb {
   z-index: 13;
   --from: 5px;
 }
+#picked [data-act="post"] svg {
+  fill: inherit;
+}
 #picked .dot {
   width: 24px;
   height: 24px;
@@ -811,7 +814,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 8px 12px;
   --from: 5px;
 }
-#typed-note .pop:has([data-act="move"]:active) {
+#typed-note .pop:has(:is([data-act="move"], [data-act="resize"]):active) {
   opacity: 0;
   cursor: grabbing;
 }
@@ -869,9 +872,13 @@ input[type="range"]::-moz-range-thumb {
   min-height: 44px;
   min-width: 44px;
 }
-#typed-note [data-act="move"] {
+#typed-note :is([data-act="move"], [data-act="resize"]) {
   touch-action: none; /* (it is dragged) */
   cursor: grab;
+}
+
+#typed-note [data-act="resize"] {
+  cursor: nwse-resize;
 }
 
 /* ------------------------------------------------------------------ to a page */

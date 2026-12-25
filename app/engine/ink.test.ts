@@ -248,20 +248,42 @@ test("a note that is being typed when the app is put away is kept once, and typi
   expect(layer.marks.get(PAGE)).toEqual([typed("Hmm")]);
 });
 
-test("a drag previews the post-it without saving it, even when the app is put away", () => {
+test("resizing a Post-it previews the new box without saving it until the drop", () => {
   const { layer } = ink();
-  const note = typed("In the margin");
-  const preview = typed(note.t, { paper: [255, 240, 130] });
+  const note = typed("Question", {
+    paper: [255, 240, 130],
+    anchor: [[0, 0.2, 0.4, 0.3, 0.42, false]],
+  });
+  const preview = { ...note, pts: [0.2, 0.2, 0.5, 0.3] };
   layer.type(PAGE, null, note);
   layer.retype(preview, true);
   expect(layer.shown(PAGE)).toEqual([preview]);
-  expect(layer.papers(PAGE)).toHaveLength(1);
+  expect(layer.papers(PAGE)).toEqual([{ x0: 0.2, y0: 0.2, x1: 0.5, y1: 0.3 }]);
   layer.saveNow();
   expect(layer.marks.get(PAGE)).toEqual([note]);
-  layer.retype(note);
-  expect(layer.papers(PAGE)).toHaveLength(0);
+  layer.retype(preview);
   layer.endTyping();
-  expect(layer.marks.get(PAGE)).toEqual([note]);
+  expect(layer.marks.get(PAGE)).toEqual([preview]);
+});
+
+test("underlines across pages go and come back with their Post-it", () => {
+  const { layer, told } = ink();
+  const note = typed("Question", {
+    paper: [255, 240, 130],
+    anchor: [
+      [0, 0.2, 0.4, 0.3, 0.42, false],
+      [1, 0.1, 0.1, 0.2, 0.2, true],
+    ],
+  });
+  layer.addStrokes(PAGE, [note]);
+  expect(layer.linkedNote(PAGE, 0.25, 0.41)?.note).toBe(note);
+  expect(layer.linkedNote(PAGE + 1, 0.15, 0.15)).toEqual({ page: PAGE, note });
+  told.length = 0;
+  layer.swap(PAGE, note, null);
+  expect(told).toContain(PAGE + 1);
+  expect(layer.linkedNote(PAGE + 1, 0.15, 0.15)).toBeNull();
+  layer.undo();
+  expect(layer.linkedNote(PAGE + 1, 0.15, 0.15)?.note).toBe(note);
 });
 
 test("a note that another device erased while it was open here is kept with what was typed", () => {

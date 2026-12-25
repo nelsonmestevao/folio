@@ -355,6 +355,8 @@ defmodule FolioWeb.E2E.NotesTest do
         "bold" => "111000000",
         "italic" => true,
         "under" => "111000000",
+        "paper" => [255, 240, 130],
+        "anchor" => [[0, 0.1, 0.2, 0.3, 0.22, false], [1, 0.1, 0.1, 0.2, 0.12, false]],
         "c" => [26, 104, 70]
       })
 
@@ -393,11 +395,12 @@ defmodule FolioWeb.E2E.NotesTest do
     |> let_it_play()
     |> assert_has("body[data-mode=reading]")
     |> evaluate(@operators, fn now ->
-      # Only the pages with a pen stroke and a handwritten note have more to draw.
+      # The pen, the Post-it and the rest of its underline occupy three pages.
       assert length(now) == book.pages
       assert hd(now) > hd(before)
       assert Enum.at(now, 1) > Enum.at(before, 1)
-      assert Enum.drop(now, 2) == Enum.drop(before, 2)
+      assert Enum.at(now, 2) > Enum.at(before, 2)
+      assert Enum.drop(now, 3) == Enum.drop(before, 3)
     end)
   end
 

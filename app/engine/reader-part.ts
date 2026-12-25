@@ -155,7 +155,14 @@ export type PageImage = {
 };
 
 export type Search = { q: string; hits: Hit[]; at: number };
-export type Picked = { page: number; t: PageWords; a: number; b: number; wash: WordBox[] };
+export type Picked = {
+  page: number;
+  t: PageWords;
+  a: number;
+  b: number;
+  wash: WordBox[];
+  fixed?: [number, number];
+};
 /** A highlighter running along the lines: the letter and the word it was set down on, and where. */
 export type Follow = {
   page: number;
@@ -349,6 +356,7 @@ export interface ReaderPart {
   dropNote: Typing["dropNote"];
   editNote: Typing["editNote"];
   finishTyping: Typing["finishTyping"];
+  goToNote: Typing["goToNote"];
   newNote: Typing["newNote"];
   noteUnder: Typing["noteUnder"];
   pointTypewriter: Typing["pointTypewriter"];

@@ -3,9 +3,18 @@
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { type Drawer, inkSettings, MARKER_COLORS, TOOL_KIND } from "./ink.ts";
-import { boxes, type PageWords, readPage, type TextLine } from "./text.ts";
-import { isTyped, onPaper, type TypedNote } from "./typed.ts";
+import { type Drawer, MARKER_COLORS, TOOL_KIND } from "./ink.ts";
+import { fitNote } from "./note-space.ts";
+import { boxes, type PageWords, readPage, type TextLine, type WordBox } from "./text.ts";
+import {
+  type Anchor,
+  anchorOf,
+  boxOf,
+  isTyped,
+  settled,
+  type TypedNote,
+  wholePage,
+} from "./typed.ts";
 import type { Marks, PlaceMap, Rgb, Stroke } from "./types.ts";
 import { alongLine, markHigh } from "./words.ts";
 
@@ -173,13 +182,6 @@ function wordsDown(p: PageLook, s: Stroke, x0: number, x1: number): Covered | nu
   };
 }
 
-/** A typed note from a margin that is narrower now would lie over the print: it gets a post-it. */
-function clear(note: TypedNote, { t, W, H }: PageLook) {
-  const [x0, y0, x1, y1] = note.pts as [number, number, number, number];
-  const over = t.lines.some((l) => l.x0 < x1 && l.x1 > x0 && l.y0 < y1 && l.y1 > y0);
-  return note.paper || !over ? note : onPaper(note, inkSettings.paperColor().rgb, W / H);
-}
-
 /**
  * marks: Map(page → strokes); before, after: { doc, map }. → { marks: Map }
  */
@@ -222,6 +224,67 @@ export async function moveMarks(
     return null;
   };
 
+  // Highlighters and Post-its follow the same letters through a change of layout.
+  const eachLine = async (w: Covered, visit: (q: PageLook, box: WordBox) => void) => {
+    const ls = byBlock.get(w.b) || [];
+    for (let k = 0; k < ls.length; k++) {
+      const l = ls[k];
+      const end = ls[k + 1] ? ls[k + 1].l : Infinity;
+      if (end <= w.from || l.l >= w.to) continue;
+      const q = await look(news, after, l.n);
+      const L = q.t.lines.find((x) =>
+        x.down
+          ? Math.abs(((x.x0 + x.x1) / 2) * q.W - (l.x0 + l.x1) / 2) < 0.25 * x.h * q.H &&
+            x.y0 * q.H < l.y + 0.7 * x.h * q.H &&
+            x.y1 * q.H > l.y + 1
+          : lineOf(q, x, (l.x0 + l.x1) / 2) &&
+            Math.abs(x.base * q.H - l.y) < 1.5 &&
+            x.x1 * q.W > l.x0 &&
+            x.x0 * q.W < l.x1,
+      );
+      if (!L) continue;
+      // count along to its first letter, and to its last
+      let i = L.down ? downTo(q, L, l.y) : startIn(q, L, l);
+      let at = l.l;
+      let a = -1;
+      let b = -1;
+      for (; i < L.b && at < w.to && !(L.down && at >= end); i++) {
+        if (!LETTER.test(q.t.str[i])) continue;
+        if (at >= w.from) {
+          if (a < 0) a = i;
+          b = i + 1;
+        }
+        at++;
+      }
+      if (a < 0) continue;
+      // (points and quotation marks that belong to it, but not the hyphen)
+      while (b < L.b && /[.,;:!?”’»)\]·]/.test(q.t.str[b])) b++;
+      for (const box of boxes(q.t, a, b)) visit(q, box);
+    }
+  };
+
+  async function movePost(n: number, note: TypedNote, anchor: Anchor) {
+    const lines: Anchor = [];
+    let first: PageLook | undefined;
+    for (const [offset, x0, y0, x1, y1] of anchor) {
+      if (n + offset > before.doc.numPages) continue;
+      const p = await look(olds, before, n + offset);
+      const w = wordsOf(p, { ...note, pts: [x0, y0, x1, y1] });
+      if (!w) continue;
+      await eachLine(w, (q, box) => {
+        first ??= q;
+        lines.push(...anchorOf([box], q.n - first.n));
+      });
+    }
+    if (!first || !lines.length) return false;
+    const { W, H, n: page } = first as PageLook;
+    const dx = lines[0][1] - anchor[0][1],
+      dy = lines[0][2] - anchor[0][2];
+    const pts = note.pts.map((v, i) => v + (i % 2 ? dy : dx));
+    put(page, [settled({ ...note, pts, anchor: lines }, wholePage(W / H), W / H)]);
+    return true;
+  }
+
   for (const [n, list] of [...marks].sort((a, b) => a[0] - b[0])) {
     if (!list.length) continue;
     const p = await look(olds, before, n);
@@ -229,6 +292,7 @@ export async function moveMarks(
     // along the lines: neighbouring strokes of one colour are one piece again
     const runs: Covered[] = [];
     for (const s of list) {
+      if (isTyped(s) && s.anchor && (await movePost(n, s, s.anchor))) continue;
       const w = followsWords(s) ? wordsOf(p, s) : null;
       if (!w) {
         free.push(s);
@@ -247,47 +311,11 @@ export async function moveMarks(
       else runs.push(w);
     }
     for (const w of runs) {
-      const ls = byBlock.get(w.b) || [];
-      for (let k = 0; k < ls.length; k++) {
-        const l = ls[k];
-        const end = ls[k + 1] ? ls[k + 1].l : Infinity;
-        if (end <= w.from || l.l >= w.to) continue;
-        const q = await look(news, after, l.n);
-        const L = q.t.lines.find((x) =>
-          x.down
-            ? Math.abs(((x.x0 + x.x1) / 2) * q.W - (l.x0 + l.x1) / 2) < 0.25 * x.h * q.H &&
-              x.y0 * q.H < l.y + 0.7 * x.h * q.H &&
-              x.y1 * q.H > l.y + 1
-            : lineOf(q, x, (l.x0 + l.x1) / 2) &&
-              Math.abs(x.base * q.H - l.y) < 1.5 &&
-              x.x1 * q.W > l.x0 &&
-              x.x0 * q.W < l.x1,
-        );
-        if (!L) continue;
-        // count along to its first letter, and to its last
-        let i = L.down ? downTo(q, L, l.y) : startIn(q, L, l);
-        let at = l.l;
-        let a = -1;
-        let b = -1;
-        for (; i < L.b && at < w.to && !(L.down && at >= end); i++) {
-          if (!LETTER.test(q.t.str[i])) continue;
-          if (at >= w.from) {
-            if (a < 0) a = i;
-            b = i + 1;
-          }
-          at++;
-        }
-        if (a < 0) continue;
-        // (points and quotation marks that belong to it, but not the hyphen)
-        while (b < L.b && /[.,;:!?”’»)\]·]/.test(q.t.str[b])) b++;
-        for (const box of boxes(q.t, a, b)) {
-          const s = alongLine(q.t, box, w.s.tool as Drawer);
-          const tip = w.s.tip === "round" ? "round" : L.down ? "across" : "chisel";
-          put(l.n, [
-            { ...s, c: w.s.c, a: w.s.a, tip, w: (w.high * markHigh(box.line)) / q.t.place },
-          ]);
-        }
-      }
+      await eachLine(w, (q, box) => {
+        const s = alongLine(q.t, box, w.s.tool as Drawer);
+        const tip = w.s.tip === "round" ? "round" : box.line.down ? "across" : "chisel";
+        put(q.n, [{ ...s, c: w.s.c, a: w.s.a, tip, w: (w.high * markHigh(box.line)) / q.t.place }]);
+      });
     }
     if (!free.length) continue;
     // by hand: what belongs together moves together
@@ -334,7 +362,12 @@ export async function moveMarks(
           (v, i) => +(i % 2 ? (y + v * p.H - mid) / q.H : (x + v * p.W - cx) / q.W).toFixed(5),
         ),
       }));
-      put(m, g.typed ? [clear(moved[0] as TypedNote, q)] : moved);
+      const note = moved[0];
+      if (isTyped(note) && !note.paper) {
+        const aspect = q.W / q.H;
+        const others = (out.get(m) ?? []).filter(isTyped).map((s) => boxOf(s, aspect));
+        put(m, [fitNote([...q.t.lines, ...others], note, aspect) ?? note]);
+      } else put(m, moved);
     }
   }
   return { marks: out };

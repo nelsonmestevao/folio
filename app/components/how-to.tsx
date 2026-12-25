@@ -52,7 +52,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M34 24h14" />
       <Tip x={43} y={31} />
     </>,
-    "Hold a word to copy, mark or look it up; draw on for more",
+    "Hold a word and drag to select more. Copy, highlight, search or add a Post-it",
   ],
   [
     <>
@@ -81,7 +81,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M43 17h16v15H43z" fill="currentColor" fillOpacity=".3" />
       <path d="M46.5 22h9M46.5 26h6" />
     </>,
-    "Type in any blank space. On print you get a post-it. Use Back to page to write on the paper again",
+    "The typewriter finds blank paper as you move a note. Drag the diagonal arrow to resize a Post-it",
   ],
   [
     <>
@@ -99,6 +99,7 @@ const KEYS = [
   ["Esc", "Close"],
   ["H P G E", "Highlighter, pen, pencil, eraser"],
   ["T", "Tab finds space, arrows move, Enter starts a note"],
+  ["S", "Select a word. Shift and the arrows select more. Enter adds a Post-it"],
   ["N", "Open the next note here"],
   ["⌘ B", "Bold in a note"],
   ["⌘ I", "Italic in a note"],

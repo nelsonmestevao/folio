@@ -9,7 +9,7 @@ type Asked = [what: string, ...with_: unknown[]];
  * The gestures over an open book on a screen of 1000 × 800 with its spine in the middle, without the book itself: what
  * they ask the reader for is written down.
  */
-function reader({ canTurn = true } = {}) {
+function reader({ canTurn = true, linked = false } = {}) {
   const asked: Asked[] = [];
   const note =
     (what: string, answer?: unknown) =>
@@ -35,7 +35,7 @@ function reader({ canTurn = true } = {}) {
     },
     armHold() {},
     dropPicked() {},
-    // (no typed note is on the page)
+    ink: { linkedNote: () => (linked ? { page: 3 } : null) },
     finishTyping: () => false,
     noteUnder: () => null,
     across: () => false,
@@ -114,6 +114,14 @@ test("a page is lifted as soon as its outer edge is touched, and a tap there tur
   expect(r.asked).toEqual([["startDrag", 1, 880, 400]]);
   r.up(881, 400, 1100);
   expect(r.asked[1][0]).toBe("tapDrag");
+});
+
+test("a tap on words linked to a Post-it leaves the page edge down", () => {
+  const r = reader({ linked: true });
+  r.down(880, 400, 1000);
+  expect(r.mode()).toBe("pending");
+  r.up(881, 400, 1100);
+  expect(r.asked).toEqual([["tap", 880, 400, "touch", 1100]]);
 });
 
 test("a page held by its edge for long lies down again", () => {

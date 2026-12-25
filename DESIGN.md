@@ -62,11 +62,13 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 ## Typed notes
 
-- Write on the paper wherever there is space, including gaps in the print. On print a note starts on a post-it. Make post-it lifts a note off the page. Back to page tries its old spot first.
-- Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Underlines follow the ink, in black, blue, red or green. The post-its have the highlighter's six colours.
+- The typewriter writes on blank paper, including gaps in the print. Point to see the caret. Over print it finds the nearest space. Drag a note to see how its words fit. If there is no room for all of them, the note stays where it was.
+- Hold a word and drag to select more. Choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
+- Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Inside a note, underlines follow the ink in black, blue, red or green. Post-its use the highlighter’s six colours. Each tool remembers its own ink.
 - Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.
-- Point to see where typing will start. Drag a note to see how its words fit as you move. Over print, a margin note previews a post-it. Drag it back to blank paper before letting go to keep it on the page.
+- Drag the diagonal arrow to resize a Post-it. It grows to fit its words. Drag the Post-it itself to move it.
 - Press T to place a note. Tab finds the next blank space, the arrows move the caret and Enter starts the note. N opens the next note in view. Use Ctrl or Command with B, I or U for bold, italic or underline. These styles can be combined on selected words or the whole note.
+- Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.
 

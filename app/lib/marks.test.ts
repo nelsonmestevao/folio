@@ -173,6 +173,10 @@ test("typed notes that differ in their words, paper or fold are not the same", (
     expect(sameMarks([typed("a")], [typed("a", style)])).toBe(false);
     expect(clean([typed("a", style)])).toEqual([typed("a", style)]);
   }
+  const linked = typed("a", { paper, anchor: [[0, 0.1, 0.2, 0.5, 0.3, false]] });
+  expect(sameMarks([linked], [typed("a", { paper })])).toBe(false);
+  expect(clean([linked])).toEqual([linked]);
+  expect(clean([typed("a", { paper, anchor: [] })])).toEqual([typed("a", { paper })]);
   expect(sameMarks([typed("a")], [typed("a", { paper })])).toBe(false);
   expect(sameMarks([typed("a", { paper })], [typed("a", { paper, fold: true })])).toBe(false);
 });
