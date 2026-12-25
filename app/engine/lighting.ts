@@ -150,7 +150,7 @@ export type LightingApp = {
   shelf: { lampFrame(): LampFrame };
   reader: { isOpen: boolean; phase: string | null; lampFrame(): LampFrame };
   stage?: { stale: boolean } | null;
-  ui: { toast(text: string, ms?: number): void; syncLight(lighting: Lighting): void };
+  ui: { toast(text: string, ms?: number): void; syncLight(): void };
   invalidate(): void;
 };
 
@@ -364,7 +364,7 @@ export class Lighting {
       `${reason === "done" ? L.ended : L.out}: ${mins}, ${pp}`,
       reason === "done" ? 4200 : 3000,
     );
-    this.app.ui.syncLight(this);
+    this.app.ui.syncLight();
   }
 
   /** The side a light is set to … */

@@ -165,7 +165,10 @@ if config_env() == :test and System.get_env("E2E") == "true" do
         browser_launch_opts: [args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]],
         # Has to be here: the browser is started by a pool, and a pool that is
         # not named falls back to defaults that win over the options above.
-        browser_pools: [[id: :default_pool]]
+        browser_pools: [[id: :default_pool]],
+        # There are fewer browsers than test modules, so the last ones wait until
+        # others are done. That can take minutes on a small machine.
+        browser_pool_checkout_timeout: to_timeout(minute: 10)
       ] ++ executable_path
 end
 

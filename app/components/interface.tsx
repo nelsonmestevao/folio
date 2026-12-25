@@ -1,8 +1,19 @@
 import { AccountMenu } from "@/components/account-menu";
 import { BookList } from "@/components/book-list";
+import { BookPanel } from "@/components/book-panel";
+import { ContentsPanel } from "@/components/contents-panel";
 import { EmptyShelf } from "@/components/empty-shelf";
+import { Finder } from "@/components/finder";
+import { FlagTip } from "@/components/flag-tip";
+import { GoToPage } from "@/components/go-to-page";
+import { InkTools } from "@/components/ink-tools";
+import { PickedWords } from "@/components/picked-words";
+import { RoomPanel } from "@/components/room-panel";
+import { SettingsPanel } from "@/components/settings-panel";
 import { AddMenu, ArrangeMenu } from "@/components/shelf-menu";
+import { ShelfPanel } from "@/components/shelf-panel";
 import { Toast } from "@/components/toast";
+import { Tray } from "@/components/tray";
 import { DropHint, UploadDialog } from "@/components/upload-dialog";
 import { useEngine } from "@/hooks/use-engine";
 
@@ -18,10 +29,21 @@ export function Interface() {
 
   return (
     <>
+      <Tray />
       {menu === "add-menu" ? <AddMenu /> : null}
       {menu === "arrange-pop" ? <ArrangeMenu /> : null}
       {menu === "account-menu" ? <AccountMenu /> : null}
+      {menu === "light-pop" ? <RoomPanel /> : null}
+      {menu === "goto" ? <GoToPage /> : null}
+      {menu === "ink-pop" ? <InkTools /> : null}
       {panel === "index" ? <BookList /> : null}
+      {panel === "book" ? <ContentsPanel /> : null}
+      {panel === "details" ? <BookPanel /> : null}
+      {panel === "settings" ? <SettingsPanel /> : null}
+      {panel === "shelf" ? <ShelfPanel /> : null}
+      <Finder />
+      <PickedWords />
+      <FlagTip />
       {empty ? <EmptyShelf /> : null}
       {uploading ? <UploadDialog /> : null}
       {dropping ? <DropHint /> : null}

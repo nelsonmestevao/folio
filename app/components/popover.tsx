@@ -1,6 +1,13 @@
-import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { act } from "@/engine/events.ts";
+import { act, engineState } from "@/engine/events.ts";
 import { placeBeside, type Spot } from "@/engine/place.ts";
 import { leftField, reachable, useFocusInside } from "@/hooks/use-focus-inside";
 
@@ -11,14 +18,17 @@ type PopoverProps = {
   label: string;
   /** menu: a list of things to do, to go through with the arrow keys */
   role?: "menu" | "dialog";
+  /** tray: its button is in the tray, and it stands over that, `gap` px higher */
+  over?: "tray";
+  gap?: number;
   children: ReactNode;
 };
 
 /**
- * What opens from a button in the bar. The engine says which one is open, and closes it on a tap beside it. It also leaves
- * the keys alone while the focus is in here (engine/keys.ts).
+ * What opens from a button in the bar or the tray. The engine says which one is open, and closes it on a tap beside it.
+ * engine/keys.ts says which keys it leaves alone while the focus is in here.
  */
-export function Popover({ id, by, label, role = "dialog", children }: PopoverProps) {
+export function Popover({ id, by, label, role = "dialog", over, gap, children }: PopoverProps) {
   const box = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<Spot>({ left: 0, top: 0 });
 
@@ -28,7 +38,8 @@ export function Popover({ id, by, label, role = "dialog", children }: PopoverPro
     if (!el || !button) return;
     const place = () => {
       const screen = { width: window.innerWidth, height: window.innerHeight };
-      setSpot(placeBeside(button.getBoundingClientRect(), el.offsetWidth, screen));
+      const tray = over && document.getElementById(over)?.getBoundingClientRect().top;
+      setSpot(placeBeside(button.getBoundingClientRect(), el.offsetWidth, screen, tray, gap));
     };
     place();
     // (what is in it can change its width)
@@ -39,9 +50,11 @@ export function Popover({ id, by, label, role = "dialog", children }: PopoverPro
       watch.disconnect();
       removeEventListener("resize", place);
     };
-  }, [by]);
+  }, [by, over, gap]);
 
-  useFocusInside(box, by);
+  // (after a shortcut the keys are still for the shelf or the book: Tab leads into the box)
+  const [byShortcut] = useState(() => engineState.get().byShortcut);
+  useFocusInside(box, by, { onBox: byShortcut, toBefore: byShortcut });
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const { key } = event;
@@ -76,7 +89,7 @@ export function Popover({ id, by, label, role = "dialog", children }: PopoverPro
       role={role}
       aria-label={label}
       tabIndex={-1}
-      style={spot}
+      style={{ ...spot, "--from": spot.bottom === undefined ? "-8px" : "8px" } as CSSProperties}
       onKeyDown={onKeyDown}
     >
       {children}

@@ -27,7 +27,8 @@ import { COVER_V, coverCut, judgeCover } from "./cover.ts";
 import { engineState, giveActions } from "./events.ts";
 import type { RefusedNote } from "./events.ts";
 import { loadFonts } from "./fonts.ts";
-import { isField, isForControl } from "./keys.ts";
+import { UI } from "./interface.ts";
+import { isField, isForControl, isPressed, MENUS, TYPED } from "./keys.ts";
 import { LampShow } from "./lampshow.ts";
 import { fromFor, fromOf, relay } from "./leaves.ts";
 import { exportAnnotated, filesFromDrop, folderShelves, importFile } from "./library.ts";
@@ -58,7 +59,6 @@ import { keepChoice } from "./textbook.ts";
 import { chooseLook, hexToRgb, luminance } from "./textures.ts";
 import { Titles } from "./titles.ts";
 import type { BookMeta, Look, PaperChoice, TextChoice } from "./types.ts";
-import { UI } from "./ui.ts";
 import { countOf, Uploads } from "./uploads.ts";
 import type { Lot, Wanted } from "./uploads.ts";
 
@@ -124,6 +124,12 @@ function setPref(key: string, value: string) {
     /* not remembered */
   }
 }
+
+/** A panel, a popover or a dialog, or something in one */
+const inBox = (at: EventTarget | null) =>
+  at instanceof Element && !!at.closest(".panel, .pop, dialog");
+/** It can't have the focus any more */
+const isGone = (at: Element) => !at.isConnected || at.matches(":disabled");
 
 // with these you read on, or look closer: they don't call the bars over the text
 const READING_KEYS = new Set([
@@ -234,9 +240,16 @@ export class App {
   shelfPointer?: ShelfPointer | null;
   edgeT?: Timer;
   ctrlDown?: boolean;
-  /** What was used last, and whether the focus came with the keyboard */
-  lastInput?: "pointer" | "keys";
+  /** The key that was pressed last; null: the mouse or a finger was */
+  lastKey?: string | null;
+  /** Someone went with the keyboard to what has the focus */
   focusByKeys?: boolean;
+  /** It only got the focus back, from a box that has closed: Enter and the space bar must not press it */
+  gotBack?: boolean;
+  /** What someone went to with the keyboard, outside of such a box */
+  reached?: Element | null;
+  /** What has the focus, also while another window is in front */
+  focused?: Element | null;
   rowWheelT?: number;
 
   // the frames
@@ -327,7 +340,7 @@ export class App {
     this.openAsked();
     store.watchBooks((what) => this.onBooks(what));
     this.lighting.restore(); // the room light left on last time
-    this.ui.syncLight(this.lighting);
+    this.ui.syncLight();
     store.persist();
     requestAnimationFrame((t) => this.frame(t));
     setTimeout(() => this.reader.warm(), 1500); // the open book's parts and shaders, before the first one opens
@@ -430,7 +443,6 @@ export class App {
       );
     this.titles.layout();
     if (this.reader) this.reader.resize();
-    if (this.ui) this.ui.placePop(); // (React's stand by themselves: popover.tsx)
     this.invalidate();
   }
 
@@ -473,7 +485,7 @@ export class App {
     }
     this.arrange(selectId, { animate });
     if (counted) this.ui.setCount(this.metas.length);
-    this.ui.syncBooks();
+    this.ui.syncPanel();
     this.syncNotes();
     this.invalidate();
     this.backfillPaperTone();
@@ -554,15 +566,16 @@ export class App {
   }
 
   /** The list came again, with books that others added or took away, or with other titles. */
-  onBooks({ moved, renamed }: { moved: boolean; renamed: BookMeta[] }) {
+  onBooks({ moved, renamed, rights }: store.BookNews) {
     for (const m of renamed) this.shelf.refreshEntry(m);
     if (renamed.length) {
       this.titles.set(this.shelf.entries.map((e) => e.meta));
       this.ui.syncName();
-      this.ui.syncBooks();
     }
+    if (renamed.length || rights) this.ui.syncPanel();
     if (moved && this.reader.isOpen) this.libraryDirty = true;
-    else if (moved && this.shelf.lift) setTimeout(() => this.onBooks({ moved, renamed: [] }), 1000);
+    else if (moved && this.shelf.lift)
+      setTimeout(() => this.onBooks({ moved, renamed: [], rights: false }), 1000);
     else if (moved) {
       const cur = this.currentMeta();
       this.loadLibrary(cur && cur.id, { animate: true });
@@ -729,7 +742,7 @@ export class App {
     this.clearPeek();
     this.peek = { ...hit, where };
     if (where === "shelf") this.shelf.liftFlag(hit.entry!, hit.flag.key);
-    this.ui.showFlagTip(hit.flag, () => this.goToFlag());
+    this.ui.showFlagTip(hit.flag);
     clearTimeout(this.peekT);
     this.peekT = setTimeout(() => this.clearPeek(), this.peekMs || 6000);
     this.invalidate();
@@ -1038,6 +1051,7 @@ export class App {
   /** Re-stand the books after a change, keeping the face-out book (or `selectId`). */
   relayout(selectId: string | null = null, toNewShelf = false) {
     this.syncArrangement();
+    this.ui.syncPanel();
     if (this.reader.isOpen) {
       this.libraryDirty = true;
       return;
@@ -1126,6 +1140,7 @@ export class App {
   }
 
   async onReaderClosed(entry: Entry) {
+    this.ui.onClosed();
     if (this.magnifier.enabled) this.toggleMagnifier();
     if (this.theme === "color") this.setTheme(this.shelf.entries[this.shelf.selected]?.look);
     if (await this.lay(entry.meta)) await store.putBook(entry.meta).catch(() => {});
@@ -1180,6 +1195,7 @@ export class App {
         this.retexture(meta);
       }
       this.ui.syncName();
+      this.ui.syncPanel();
       this.failed("The new name could not be saved.", err);
     }
   }
@@ -1373,6 +1389,10 @@ export class App {
     const input = document.getElementById("folder-input") as HTMLInputElement;
     input.value = "";
     input.click();
+  }
+
+  pickBackup() {
+    (document.getElementById("backup-input") as HTMLInputElement).click();
   }
 
   // ---------------------------------------------------------------- books to add
@@ -1611,9 +1631,13 @@ export class App {
     c.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     window.addEventListener("keydown", (e) => this.onKey(e));
     // (which of the two moved the focus: see keys.ts)
-    window.addEventListener("pointerdown", () => (this.lastInput = "pointer"), true);
-    window.addEventListener("keydown", () => (this.lastInput = "keys"), true);
-    window.addEventListener("focusin", () => (this.focusByKeys = this.lastInput !== "pointer"));
+    window.addEventListener("pointerdown", (e) => this.onPress(e), true);
+    window.addEventListener("keydown", (e) => this.onAnyKey(e), true);
+    window.addEventListener("focusin", (e) => this.onFocus(e));
+    // (when the window goes to the back, what has the focus keeps it)
+    window.addEventListener("focusout", ({ target }) => {
+      if (document.activeElement !== target) this.focused = null;
+    });
     // is Ctrl (⌘) really held? a pinch on a touchpad only says so (see wheelZoom)
     for (const type of ["keydown", "keyup"] as const)
       window.addEventListener(type, (e) => (this.ctrlDown = e.ctrlKey || e.metaKey), true);
@@ -1917,15 +1941,48 @@ export class App {
     this.shelf.wheel(e.deltaMode === 1 ? d * 30 : d);
   }
 
+  onPress({ target }: PointerEvent) {
+    this.lastKey = null;
+    if (!inBox(target)) this.reached = null;
+  }
+
+  onAnyKey({ key }: KeyboardEvent) {
+    this.lastKey = key;
+    // (nothing has the focus: whoever went somewhere is not there any more)
+    if (document.activeElement === document.body) this.reached = null;
+  }
+
+  onFocus({ target, relatedTarget }: FocusEvent) {
+    if (!(target instanceof Element) || target === this.focused) return; // (the window is in front again)
+    this.focused = target;
+    if (inBox(target)) return;
+    // (a box has closed and gave the focus back: that is not going there. For someone who went to a button that is gone
+    // now, the one that got the focus stands in for it.)
+    if (inBox(relatedTarget) && this.lastKey !== "Tab") {
+      const { reached } = this;
+      this.focusByKeys = target === reached || (!!reached && isGone(reached));
+      if (this.focusByKeys) this.reached = target;
+      this.gotBack = !this.focusByKeys;
+      return;
+    }
+    this.gotBack = false;
+    this.focusByKeys = this.lastKey !== null;
+    this.reached = this.focusByKeys ? target : null;
+  }
+
   onKey(e: KeyboardEvent) {
     const at = e.target instanceof HTMLElement ? e.target : document.body;
+    const pop = this.ui.popped && at.closest(".pop");
     const focus = {
       tag: at.tagName,
       byKeys: !!this.focusByKeys,
       inDialog: !!document.querySelector("dialog[open]"),
-      inPopover: !!this.ui.popped && !!at.closest(".pop"),
+      inPopover: !!pop && pop !== at,
+      inMenu: !!pop && MENUS.has(pop.id),
+      typing: at.matches(TYPED),
     };
     if (isForControl(focus, e.key)) return;
+    if (this.gotBack && isPressed(at.tagName, e.key)) e.preventDefault(); // (the browser would press it)
     if (e.key === "Escape" && isField(at.tagName)) return at.blur(); // (and the next one closes what it is in)
     if (this.reader.isOpen && !READING_KEYS.has(e.key)) this.ui.pokeChrome();
     if (e.key === "Escape") {
@@ -1939,7 +1996,7 @@ export class App {
     }
     const plain = !e.ctrlKey && !e.metaKey;
     if (plain && (e.key === "l" || (e.key === "c" && this.reader.isOpen))) {
-      this.ui.toggleLightPop();
+      this.ui.toggleLightPop(undefined, true);
       e.preventDefault();
       return;
     }
@@ -1994,7 +2051,7 @@ export class App {
   }
   lightCandle(minutes: number) {
     this.lighting.lightCandle(minutes);
-    this.ui.syncLight(this.lighting);
+    this.ui.syncLight();
   }
 
   /** Debug/testing: step the simulation by `sec` seconds without waiting for frames. */
@@ -2034,7 +2091,7 @@ export class App {
     if (this.palette.update(dt, this.lighting.evening)) busy = true;
     if (this.lighting.candleLit && t - (this.lightUiT || 0) > 0.5) {
       this.lightUiT = t;
-      this.ui.syncLight(this.lighting);
+      this.ui.syncLight();
     }
 
     // pending open once the shelf has settled

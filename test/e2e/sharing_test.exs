@@ -42,13 +42,8 @@ defmodule FolioWeb.E2E.SharingTest do
 
     conn
     |> evaluate("folio.ui.openDetails(folio.metas[0])")
-    |> evaluate("""
-    void (() => {
-      const title = document.querySelector("#f-title");
-      title.value = "The Lamp Keeper";
-      title.dispatchEvent(new Event("change"));
-    })()
-    """)
+    |> click("#panel [data-tab=book]")
+    |> fill_in("#f-title", "Title", with: "The Lamp Keeper")
 
     eventually(fn -> assert Folio.Library.get_book!(book.id).title == "The Lamp Keeper" end)
 
@@ -148,13 +143,16 @@ defmodule FolioWeb.E2E.SharingTest do
     |> evaluate("""
     void (() => {
       const { reader, ui } = folio;
-      reader.outline = [{ title: "One", page: '">#{evil}', depth: 0 }];
-      reader.meta.bookmarks = ['">#{evil}'];
-      reader.meta.flagNames = {};
+      reader.outline = [{ title: '">#{evil}', page: 1, depth: 0 }];
+      reader.meta.bookmarks = [1, 2];
+      reader.meta.flagNames = { 2: '">#{evil}' };
       ui.openBook("notes");
     })()
     """)
-    |> evaluate("!!document.querySelector('#panel [data-flag]')", &assert/1)
+    |> evaluate(
+      "[...document.querySelectorAll('#panel [data-flag]')].map((f) => [f.placeholder, f.value])",
+      &assert(&1 == [["\">#{evil}", ""], ["\">#{evil}", "\">#{evil}"]])
+    )
     |> refute_there(".evil")
   end
 
@@ -169,7 +167,7 @@ defmodule FolioWeb.E2E.SharingTest do
     |> wait_until("folio.metas.length === 1 && folio.shelf.entries.length === 1")
     |> click("#light-btn")
     |> evaluate("void (window.before = #{requests})")
-    |> evaluate("document.querySelector('#lp-wall [data-wall=dark]').click()")
+    |> evaluate("document.querySelector('#lp-wall [data-value=dark]').click()")
     |> evaluate("document.querySelectorAll('#lp-lights [data-light]')[1].click()")
     |> assert_has("body[data-theme=dark]")
     |> evaluate("folio.lighting.room", &send(self(), {:lamp, &1}))

@@ -3,11 +3,26 @@
 // there touches the scene.
 
 import type { GroupKey, OrderKey } from "./arrange.ts";
-import type { TextAbout, TextChoice } from "./types.ts";
+import type { BindingKind } from "./binding.ts";
+import type { Tool, ToolKind, ToolSettings } from "./ink.ts";
+import type { LightId } from "./lights.ts";
+import type { Theme } from "./palette.ts";
+import type { ScreenBox } from "./place.ts";
+import type { Look, PaperChoice, Rgb, TextAbout, TextChoice } from "./types.ts";
+import type {
+  BookPart,
+  BookView,
+  ContentsView,
+  FindsView,
+  NoteRow,
+  SettingsPart,
+  SettingsView,
+  ShelfView,
+} from "./views.ts";
 
-/** The popover that is open. The last three are still the engine's own (ui.ts). */
+/** The popover that is open */
 export type Menu = "add-menu" | "arrange-pop" | "account-menu" | "light-pop" | "goto" | "ink-pop";
-/** The panel that is open. All but the index are still the engine's own (ui-panel.ts). */
+/** The panel that is open */
 export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
 
 /** A book in the list of all books. */
@@ -101,6 +116,77 @@ export type NotesState = {
   refused: RefusedNote[];
 };
 
+/** A light that burns: what that real source can do. */
+export type LightView = {
+  id: LightId;
+  brightness: number;
+  warmth?: number;
+  time?: number;
+  liveliness?: number;
+  /** It follows the clock; `hour`: the time of day that it shows */
+  clock: boolean;
+  hour: string;
+  side: -1 | 1;
+  /** Of a candle: how long it burns, and what is left of that */
+  minutes: number;
+  left: string;
+};
+
+/** What is open under the lamp in the bar. */
+export type RoomView = {
+  lights: { id: LightId; on: boolean }[];
+  /** The one whose settings show; null: none is on */
+  light: LightView | null;
+  daylight: number;
+  dark: boolean;
+  wall: Theme;
+  walls: { key: Theme; label: string; bg: string }[];
+  board: string;
+};
+
+/** What the tray says about the open book. */
+export type TrayView = {
+  /** What the open pages are called; `right`: null when there is one */
+  left: string;
+  right: string | null;
+  canPrev: boolean;
+  canNext: boolean;
+  undo: boolean;
+  redo: boolean;
+  /** In hand */
+  tool: Tool | null;
+  /** After a jump: the page where you were reading, to go back to */
+  back: string | null;
+  magnifier: boolean;
+};
+
+/** The tools, each in its ink. */
+export type ToolsView = {
+  all: { tool: Tool; kind: ToolKind | "eraser"; name: string; rgb: Rgb }[];
+  /** The one whose settings are open (or were last) */
+  open: Tool | null;
+  settings: ToolSettings | null;
+  /** It says that there is more to it */
+  bobs: Tool | null;
+};
+
+/** To go to a page. */
+export type GotoView = {
+  /** Where you are */
+  at: number;
+  first: number;
+  pages: number;
+  /** What the last page is called */
+  last: string;
+  /** Where the bookmarks are on the slider, in percent */
+  flags: number[];
+  /** Another when the pages are called something else */
+  named: number;
+};
+
+/** The label of a raised flag. `name`: of its bookmark, if it has one */
+export type FlagTipView = { key: string; name: string; label: string };
+
 export type EngineState = {
   /** It listens: before that, its buttons do nothing */
   ready: boolean;
@@ -113,6 +199,8 @@ export type EngineState = {
   bookId: string | null;
   bookmarked: boolean;
   menu: Menu | null;
+  /** A shortcut opened it, and not its button: the keys are still for the shelf or the book */
+  byShortcut: boolean;
   panel: PanelMode | null;
   /** Goes up each time someone wants to search the books */
   searched: number;
@@ -123,11 +211,26 @@ export type EngineState = {
   books: BookRow[];
   /** The book you are at */
   here: string | null;
+  room: RoomView | null;
+  tray: TrayView;
+  tools: ToolsView;
+  goto: GotoView | null;
+  /** Words are picked up: what they can be highlighted with */
+  picked: { tool: "yellow" | "pink"; name: string; colour: string }[] | null;
+  flag: FlagTipView | null;
+  /** The book and the shelf whose panel is open */
+  details: BookView | null;
+  shelf: ShelfView | null;
+  settings: SettingsView | null;
+  /** The open book's own panel: its contents and pages, what was found, what you marked and wrote */
+  contents: ContentsView | null;
+  finds: FindsView | null;
+  written: NoteRow[] | null;
   toast: Toast;
   /** Files are held over the page */
   dropping: boolean;
-  /** What was found in the open book stands where its name does */
-  finding: boolean;
+  /** What was looked for in the open book, to step through while its panel is shut (`at`: -1 before the first step) */
+  finder: { q: string; at: number; count: number } | null;
   uploads: UploadsState;
   notes: NotesState;
 };
@@ -157,6 +260,106 @@ export type EngineActions = {
   openShelf(id: string): void;
   goToBook(id: string): void;
   removeBooks(ids: string[]): void;
+  removeBook(id: string): void;
+  // the settings
+  showSettings(part: SettingsPart): void;
+  /** Not `final`: a slider still moves */
+  setLibraryPaper(paper: PaperChoice, final: boolean): void;
+  /** Books wear as they are read */
+  setWears(on: boolean): void;
+  /** The other side's print shows more */
+  setStrongThrough(on: boolean): void;
+  setNewBinding(kind: BindingKind): void;
+  saveBackup(): void;
+  pickBackup(): void;
+  // the room
+  /** Light it, or put it out */
+  tapLight(id: LightId): void;
+  setLight(
+    id: LightId,
+    key: "brightness" | "warmth" | "time" | "liveliness" | "side",
+    value: number,
+  ): void;
+  followClock(id: LightId, on: boolean): void;
+  lightCandle(minutes: number): void;
+  addCandleTime(minutes: number): void;
+  setDaylight(value: number): void;
+  setDark(on: boolean): void;
+  setWall(wall: Theme): void;
+  setBoard(board: string): void;
+  // the tray
+  turnPage(by: -1 | 1): void;
+  /** To where you were reading, after a jump */
+  goBack(): void;
+  undo(): void;
+  redo(): void;
+  toggleMagnifier(): void;
+  /** Take a tool up, or put it back */
+  tapTool(tool: Tool): void;
+  /** … and open its settings */
+  holdTool(tool: Tool): void;
+  /** The tool in hand was tapped while the tray was away */
+  showTray(): void;
+  setInk<K extends keyof ToolSettings>(tool: Tool, key: K, value: ToolSettings[K]): void;
+  resetInk(tool: Tool): void;
+  /** What a page is called, and which page is called that (null: none) */
+  pageName(page: number): string;
+  pageCalled(name: string, near: number): number | null;
+  /** Close the slider and go there */
+  jumpTo(page: number): void;
+  /** This number is printed on a page; null: forget what was said about it */
+  numberPage(page: number, printed: number | null): void;
+  // words picked up, and a raised flag
+  copyPicked(): void;
+  markPicked(tool: "yellow" | "pink"): void;
+  /** Look for them in the book */
+  findPicked(): void;
+  goToFlag(): void;
+  // the open book's own panel
+  showPart(part: BookPart): void;
+  openIndex(): void;
+  goToPage(page: number): void;
+  /** Look for words; for none: stop looking */
+  lookFor(words: string): void;
+  /** … and go to the next one */
+  goOn(words: string): void;
+  goToFind(at: number): void;
+  moreFinds(where: "before" | "after"): void;
+  stepFinds(by: -1 | 1): void;
+  endSearch(): void;
+  /** The address of a page's small picture; null: it isn't wanted any more */
+  thumb(page: number): Promise<string | null>;
+  /** Only these are in view: the others needn't be drawn */
+  keepThumbs(pages: Set<number>): void;
+  nameBookmark(spread: number, name: string): void;
+  copyNotes(): void;
+  // your shelves
+  renameShelf(id: string, name: string): void;
+  renameSection(shelf: string, from: string, to: string): void;
+  removeShelf(id: string): void;
+  /** Make one, and go on with its panel */
+  startShelf(name: string): void;
+  // one book
+  /** Open it: at a page, or where you were */
+  openAt(id: string, page?: number): void;
+  renameBook(id: string, names: { title?: string; author?: string }): void;
+  /** Put it on one of your shelves; null: on none */
+  putOnShelf(id: string, shelf: string | null): void;
+  putOnNewShelf(id: string, name: string): void;
+  setSection(id: string, name: string): void;
+  setLook(id: string, patch: Partial<Look>): void;
+  /** Every book, and the new ones too */
+  bindAll(kind: BindingKind): void;
+  /** Its own paper; null: the library's. Not `final`: a slider still moves. */
+  setPaper(id: string, paper: PaperChoice | null, final: boolean): void;
+  exportBook(id: string): void;
+  /** Its cover or spine as `look` would have it, `height` px high; null: the book is gone */
+  picture(
+    id: string,
+    what: "cover" | "spine",
+    look: Look,
+    height: number,
+  ): Promise<HTMLCanvasElement | null>;
   // adding books
   pickFiles(): void;
   pickFolder(): void;
@@ -228,6 +431,7 @@ export const engineState = createState<EngineState>({
   bookId: null,
   bookmarked: false,
   menu: null,
+  byShortcut: false,
   panel: null,
   searched: 0,
   light: { on: false, time: "", name: "Light and room" },
@@ -235,12 +439,42 @@ export const engineState = createState<EngineState>({
   shelves: [],
   books: [],
   here: null,
+  room: null,
+  tray: {
+    left: "",
+    right: null,
+    canPrev: false,
+    canNext: false,
+    undo: false,
+    redo: false,
+    tool: null,
+    back: null,
+    magnifier: false,
+  },
+  tools: { all: [], open: null, settings: null, bobs: null },
+  goto: null,
+  picked: null,
+  flag: null,
+  details: null,
+  shelf: null,
+  settings: null,
+  contents: null,
+  finds: null,
+  written: null,
   toast: { on: false, text: "", done: null, action: null },
   dropping: false,
-  finding: false,
+  finder: null,
   uploads: { open: false, running: false, signedOut: false, items: [] },
   notes: { waiting: 0, late: false, signedOut: false, refused: [] },
 });
+
+/** Where on the screen the picked words and the raised flag are. */
+export type Spots = { picked: ScreenBox | null; flag: ScreenBox | null };
+/**
+ * Apart from the rest: it changes with each frame while something moves, and only what stands beside them listens
+ * (hooks/use-spot.ts).
+ */
+export const spots = createState<Spots>({ picked: null, flag: null });
 
 // ------------------------------------------------------------------ the actions
 let actions: EngineActions | null = null;

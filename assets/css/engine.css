@@ -108,7 +108,7 @@ button {
   touch-action: manipulation;
 }
 button:disabled,
-button.move[aria-disabled="true"] {
+:is(button.move, #tray button)[aria-disabled="true"] {
   opacity: 0.3;
   cursor: default;
 }
@@ -246,9 +246,6 @@ body[data-mode="reading"] .cap,
   background: var(--panel);
   box-shadow: var(--lift);
 }
-#finder[hidden] {
-  display: none;
-}
 #find-what {
   display: flex;
   align-items: baseline;
@@ -337,6 +334,7 @@ body[data-mode="shelf"] #bar-name {
   top: 0;
   width: 48px;
   height: 104px;
+  pointer-events: none; /* (it lies over the edge of the tool beside it) */
   transform: translateY(13px);
   transition: transform 0.26s cubic-bezier(0.3, 1.35, 0.5, 1);
   filter: drop-shadow(0 0 1.5px rgb(40 36 28 / 0.42)); /* (the rubber is as white as the tray) */
@@ -659,7 +657,7 @@ input[type="range"]::-moz-range-thumb {
   background: var(--text2);
   pointer-events: none;
 }
-#f-rest > .seg {
+#contents .seg {
   margin-bottom: 10px;
 }
 .seg {
@@ -744,9 +742,6 @@ input[type="range"]::-moz-range-thumb {
   overflow: visible;
   z-index: 13;
   --from: 5px;
-}
-#picked[hidden] {
-  display: none;
 }
 #picked .dot {
   width: 24px;
@@ -976,9 +971,7 @@ input[type="range"]::-moz-range-thumb {
 .panel-body section:first-child {
   margin-top: 4px;
 }
-[data-pane] > section:first-child,
-[data-pane] > section[hidden]:first-child + section:not([hidden]),
-[data-pane] > section[hidden] + section[hidden] + section {
+[data-pane] > section:first-child {
   margin-top: 20px;
 }
 .panel-body h3 {

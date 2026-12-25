@@ -96,7 +96,7 @@ function ArrangeButton() {
 
 /** The open book, or the shelf of the bookcase that you are at. */
 function BarName() {
-  const name = useEngine((s) => (s.finding ? "" : s.name));
+  const name = useEngine((s) => (s.finder ? "" : s.name));
   if (!name) return null;
 
   return (

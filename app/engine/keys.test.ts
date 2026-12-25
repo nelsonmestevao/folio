@@ -7,6 +7,8 @@ const on = (tag: string, more: Partial<Parameters<typeof isForControl>[0]> = {})
   byKeys: true,
   inDialog: false,
   inPopover: false,
+  inMenu: false,
+  typing: false,
   ...more,
 });
 
@@ -32,19 +34,33 @@ test("a button that was only clicked leaves the keys to the book", () => {
 
 test("a field keeps every key but Escape, which has to lead out of it", () => {
   for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) {
+    const field = on(tag, { byKeys: false, typing: true });
     for (const key of ["Enter", "b", "/", "ArrowRight"])
-      expect(isForControl(on(tag, { byKeys: false }), key)).toBe(true);
-    expect(isForControl(on(tag, { byKeys: false }), "Escape")).toBe(false);
+      expect(isForControl(field, key)).toBe(true);
+    expect(isForControl(field, "Escape")).toBe(false);
   }
 });
 
-test("with the focus in an open popover only Escape gets out", () => {
+test("a slider keeps the keys that move it, and no letters", () => {
+  const slider = on("INPUT");
+  for (const key of ["ArrowRight", "Home", "PageUp"]) expect(isForControl(slider, key)).toBe(true);
+  for (const key of ["l", "b", "/"]) expect(isForControl(slider, key)).toBe(false);
+});
+
+test("a menu keeps every key but Escape", () => {
   for (const tag of ["DIV", "BUTTON"]) {
-    const there = on(tag, { byKeys: false, inPopover: true });
+    const there = on(tag, { byKeys: false, inPopover: true, inMenu: true });
     for (const key of ["ArrowRight", "d", "/", "Enter"])
       expect(isForControl(there, key)).toBe(true);
     expect(isForControl(there, "Escape")).toBe(false);
   }
+});
+
+test("beside the light, the tools and the pages the shortcuts still work", () => {
+  const there = on("BUTTON", { byKeys: false, inPopover: true });
+  for (const key of ["l", "b", "f", "+", "0", "/"]) expect(isForControl(there, key)).toBe(false);
+  for (const key of ["ArrowRight", "Enter", " ", "Home", "Tab"])
+    expect(isForControl(there, key)).toBe(true);
 });
 
 test("while a dialog is open the engine hears nothing", () => {

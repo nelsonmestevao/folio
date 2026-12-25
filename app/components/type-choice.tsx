@@ -1,10 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { type CSSProperties, useCallback, useId } from "react";
+import { type CSSProperties, useId } from "react";
 
 import { Icon } from "@/components/icon";
 import { type Option, RadioGroup } from "@/components/radio-group";
+import { Slider } from "@/components/slider";
+import { Switch } from "@/components/switch";
 import { act } from "@/engine/events.ts";
 import type { IconName } from "@/engine/icons.ts";
+import { FACE_TILES, tileOf } from "@/engine/pictures.ts";
 import {
   CURIOS,
   lookFor,
@@ -15,7 +18,7 @@ import {
   TYPES,
 } from "@/engine/type/styles.ts";
 import type { TextAbout, TextChoice } from "@/engine/types.ts";
-import { FACE_TILES, tileOf } from "@/engine/ui-pictures.ts";
+import { useHung } from "@/hooks/use-hung";
 import { useSettled } from "@/hooks/use-settled";
 import { restyled, sampleChoice, tidy } from "@/lib/type-choice";
 
@@ -113,14 +116,17 @@ export function TypeChoice({ sampleId, choice, onChange }: TypeChoiceProps) {
         <Switch name="Easier to read" on={!!choice.easy} onTurn={(easy) => change({ easy })} />
       ) : null}
       {SLIDERS.map(([step, name, from, to]) => (
-        <StepSlider
+        <Slider
           key={step}
-          step={step}
           name={name}
-          from={from}
-          to={to}
+          min={0}
+          max={STEPS[step] - 1}
+          step={1}
           value={choice[step] ?? START[step]}
-          onChange={(value) => change({ [step]: value })}
+          own={START[step]}
+          from={<Icon name={from} />}
+          to={<Icon name={to} />}
+          onSlide={(value) => change({ [step]: value })}
         />
       ))}
       {choice.style && best && !old ? (
@@ -136,12 +142,7 @@ function Sample({ id, choice }: { id: number; choice: TextChoice }) {
     ...sampleQuery(id, JSON.parse(settled) as TextChoice),
     placeholderData: keepPreviousData, // (the last picture stays until the next is there)
   });
-  const canvas = data?.canvas;
-  // (the canvas is drawn by the engine: here it is only hung up)
-  const hang = useCallback(
-    (at: HTMLSpanElement | null) => at?.replaceChildren(...(canvas ? [canvas] : [])),
-    [canvas],
-  );
+  const hang = useHung(data?.canvas);
 
   return (
     <span
@@ -149,41 +150,6 @@ function Sample({ id, choice }: { id: number; choice: TextChoice }) {
       className="pg"
       style={{ "--shape": data?.shape ?? "0.65", ...data?.under } as CSSProperties}
     />
-  );
-}
-
-type StepSliderProps = {
-  step: Step;
-  name: string;
-  from: IconName;
-  to: IconName;
-  value: number;
-  onChange: (value: number) => void;
-};
-
-function StepSlider({ step, name, from, to, value, onChange }: StepSliderProps) {
-  const last = STEPS[step] - 1;
-  const own = `calc(13px + (100% - 26px) * ${(START[step] / last).toFixed(4)})`;
-
-  return (
-    <div className="sl">
-      <Icon name={from} />
-      <span className="tk">
-        <input
-          type="range"
-          min={0}
-          max={last}
-          step={1}
-          value={value}
-          aria-label={name}
-          title={name}
-          style={{ "--v": (value / last).toFixed(4) } as CSSProperties}
-          onChange={(event) => onChange(+event.target.value)}
-        />
-        <i style={{ left: own }} />
-      </span>
-      <Icon name={to} />
-    </div>
   );
 }
 
@@ -251,28 +217,4 @@ function faceStyle(i: number) {
     "--s": backgroundSize,
     "--at": backgroundPosition,
   } as CSSProperties;
-}
-
-function Switch({
-  name,
-  on,
-  onTurn,
-}: {
-  name: string;
-  on: boolean;
-  onTurn: (on: boolean) => void;
-}) {
-  return (
-    <div className="line">
-      <span>{name}</span>
-      <button
-        type="button"
-        className="switch"
-        role="switch"
-        aria-checked={on}
-        aria-label={name}
-        onClick={() => onTurn(!on)}
-      />
-    </div>
-  );
 }

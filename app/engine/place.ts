@@ -26,3 +26,26 @@ export function placeBeside(
     ? { left, top: Math.round(button.bottom + 9) }
     : { left, bottom: Math.round(screen.height - tray + gap) };
 }
+
+/** A place on the screen, in pixels: left, right, top, bottom. */
+export type ScreenBox = { l: number; r: number; t: number; b: number };
+type Size = { width: number; height: number };
+
+/** Over what is picked up, or under it where there is no room. */
+export function placeOver(box: ScreenBox, { width, height }: Size, screen: Size) {
+  const over = box.t - height - 22;
+  const under = box.b + 26;
+  const highest = clamp(over, 8, screen.height - height - 8);
+  const top = over > 8 ? over : under + height < screen.height - 8 ? under : highest;
+  const left = clamp((box.l + box.r) / 2 - width / 2, 8, screen.width - width - 8);
+  return { left: Math.round(left), top: Math.round(top) };
+}
+
+/** Beside a flag: to its right, or to its left near the edge of the screen. */
+export function placeAside(box: ScreenBox, { width }: Size, screen: Size) {
+  const fits = box.r + 10 + width < screen.width - 8;
+  return {
+    left: Math.round(fits ? box.r + 10 : box.l - 10 - width),
+    top: Math.round(clamp(box.t - 4, 8, screen.height - 60)),
+  };
+}

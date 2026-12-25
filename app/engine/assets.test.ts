@@ -17,6 +17,13 @@ for (const path of new Bun.Glob("**/*.{js,ts}").scanSync(engine)) {
   if (!path.includes(".test.")) sources[path] = await Bun.file(join(engine, path)).text();
 }
 
+const components = join(engine, "../components");
+const drawn = await Promise.all(
+  [...new Bun.Glob("*.tsx").scanSync(components)]
+    .filter((path) => !path.includes(".test."))
+    .map((path) => Bun.file(join(components, path)).text()),
+);
+
 /** Every address of ours in the code, as it is written there. */
 const addresses = new Set<string>();
 for (const source of Object.values(sources)) {
@@ -71,9 +78,8 @@ function typeFiles() {
 /** The pictures of the interface, from the calls that name them. */
 function uiPictures() {
   const names = new Set<string>();
-  for (const [path, source] of Object.entries(sources)) {
-    if (!path.startsWith("ui-")) continue;
-    for (const [, name] of source.matchAll(/\b(?:tile|load)\(["']([a-z]+)["']/g)) {
+  for (const source of [sources["pictures.ts"] ?? "", ...drawn]) {
+    for (const [, name] of source.matchAll(/\b(?:tileOf|load)\(\s*["']([a-z]+)["']/g)) {
       if (name) names.add(name);
     }
   }
@@ -92,7 +98,15 @@ test("every address with a name left open is listed here, and the other way roun
 });
 
 test("the pictures of the interface are found", () => {
-  expect(uiPictures().size).toBeGreaterThan(0);
+  expect([...uiPictures()].sort()).toEqual([
+    "bindings",
+    "boards",
+    "faces",
+    "lights",
+    "papers",
+    "skins",
+    "tray",
+  ]);
 });
 
 test("every address in the engine has its file", () => {

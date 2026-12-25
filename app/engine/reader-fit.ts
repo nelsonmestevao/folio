@@ -14,7 +14,7 @@ import { SHELF_Z } from "./shelf.ts";
 // The reading view. The open book is fitted to the whole screen, measured as it
 // projects (its boards, stacks and spine, and room for its bookmark flags above the head), with a small margin; the
 // shelf is hidden while you read (nothing else to draw: the frames come cheaper), and the bars float over the book
-// and fade while you read (ui.ts: chrome).
+// and fade while you read (interface.ts: chrome).
 const FULL = { side: 12, top: 26, bottom: 14 };
 
 // (its data and the other parts' methods: `Reader` joins them all. Only the methods here are, so nothing is a field)
