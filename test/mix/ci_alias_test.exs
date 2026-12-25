@@ -19,6 +19,12 @@ defmodule Mix.CiAliasTest do
     end
   end
 
+  test "the third job is the browser tests" do
+    assert Enum.sort(Map.keys(jobs())) == ["backend", "e2e", "frontend"]
+    assert List.last(job_commands("e2e")) =~ ~r/^mix test\.e2e( |$)/
+    assert Mix.Project.get!().cli()[:preferred_envs][:"test.e2e"] == :test
+  end
+
   test "CI sets up the bun version that `config :bun` pins" do
     versions =
       for {_name, job} <- jobs(),

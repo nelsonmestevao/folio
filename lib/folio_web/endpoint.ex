@@ -29,6 +29,13 @@ defmodule FolioWeb.Endpoint do
     only: FolioWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  # Lets the browser tests share the test process' sandboxed database
+  # connection with this server. PhoenixTest.Playwright puts the owner in the
+  # User-Agent, and this reads it.
+  if Application.compile_env(:folio, :sql_sandbox, false) do
+    plug Phoenix.Ecto.SQL.Sandbox
+  end
+
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
   if code_reloading? do

@@ -117,3 +117,57 @@ jobs:
               NR == 1 { print "|:---|---:|---:|:---|" }
             '
           } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: End-to-End Tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: ☁️ Checkout repository
+        uses: actions/checkout@v6
+
+      - name: 💧 Setup Elixir
+        uses: marmelasoft/elixir-setup@v1
+
+      - name: 🧊 Restore node_modules cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            assets/node_modules
+            app/node_modules
+          key: e2e-node-modules-${{ runner.os }}-${{ hashFiles('assets/bun.lock', 'app/bun.lock') }}
+          restore-keys: |
+            e2e-node-modules-${{ runner.os }}-
+
+      - name: 🧰 Install the asset toolchain
+        run: mix assets.setup
+
+      # Runs on a cache hit too, like the frontend job's install.
+      - name: 📦 Install JS dependencies
+        run: mix bun.deps.get
+
+      # browsers.json pins the browser build, so the key changes only when it does.
+      - name: 🧊 Restore Chromium cache
+        uses: actions/cache@v5
+        id: cache-chromium
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('assets/node_modules/playwright-core/browsers.json') }}
+
+      # Headless runs only need the headless shell, not the full Chrome. And no
+      # --with-deps: the runner image already has Chromium's libraries, so it
+      # would only spend ~25s in apt adding fonts for Chinese, Japanese and Thai.
+      - name: 🎭 Install Chromium
+        if: steps.cache-chromium.outputs.cache-hit != 'true'
+        run: mix bun assets x playwright install --only-shell chromium
+
+      - name: 🔬 Run the E2E tests
+        run: mix test.e2e --trace
+
+      - name: 📤 Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: tmp/playwright/
+          retention-days: 7

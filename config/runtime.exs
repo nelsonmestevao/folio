@@ -74,6 +74,46 @@ if config_env() != :test do
     http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 end
 
+# Browser tests, turned on by `mix test.e2e`.
+#
+# This is here and not in test.exs because config/test.exs is read when Mix
+# loads the project, before Mix.Tasks.Test.E2e can set E2E. That task is the
+# only one to set E2E and the PW_* variables below, to "true" or not at all.
+if config_env() == :test and System.get_env("E2E") == "true" do
+  config :folio, FolioWeb.Endpoint, server: true
+
+  # Oban Web needs these metrics, which the tests' manual mode leaves out.
+  config :oban_met, auto_testing_modes: [:manual]
+
+  # The driver is the `playwright` npm package in assets/, but the browsers it
+  # downloads are dynamically linked and don't run on NixOS. On Linux the dev
+  # shell names one from nixpkgs instead. Elsewhere Playwright uses its own.
+  executable_path =
+    case System.get_env("PLAYWRIGHT_CHROMIUM_PATH") do
+      path when is_binary(path) and path != "" -> [executable_path: path]
+      _ -> []
+    end
+
+  config :phoenix_test,
+    playwright:
+      [
+        browser: :chromium,
+        headless: System.get_env("PW_HEADED") != "true",
+        trace: System.get_env("PW_TRACE") == "true",
+        trace_dir: "tmp/playwright",
+        screenshot: System.get_env("PW_SCREENSHOT") == "true",
+        screenshot_dir: "tmp/playwright",
+        timeout: to_timeout(second: 10),
+        browser_launch_timeout: to_timeout(second: 15),
+        # The shelf needs WebGL. SwiftShader draws it on the CPU, so it works,
+        # and looks the same, on a machine without a graphics chip.
+        browser_launch_opts: [args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]],
+        # Has to be here: the browser is started by a pool, and a pool that is
+        # not named falls back to defaults that win over the options above.
+        browser_pools: [[id: :default_pool]]
+      ] ++ executable_path
+end
+
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
   config :folio, FolioWeb.Endpoint,
