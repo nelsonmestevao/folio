@@ -1,0 +1,5 @@
+@import "tailwindcss" source(none);
+
+@source "../css";
+@source "../../app";
+@source "../../lib/folio_web";

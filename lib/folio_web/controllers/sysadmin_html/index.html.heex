@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sysadmin · Folio</title>
+    <link rel="stylesheet" href={~p"/assets/css/app.css"} />
+  </head>
+  <body>
+    <main class="mx-auto max-w-2xl px-4 py-12">
+      <h1 class="text-2xl font-semibold">Sysadmin</h1>
+      <p class="mt-1 text-sm opacity-70">Tools for running Folio.</p>
+
+      <ul class="mt-8 divide-y divide-black/10 rounded-lg border border-black/10">
+        <.tool name="LiveDashboard" href={~p"/sysadmin/dashboard"}>
+          Requests, memory, processes and database queries.
+        </.tool>
+        <.tool name="Oban Web" href={~p"/sysadmin/oban"}>
+          Background jobs: waiting, running, failed and retried.
+        </.tool>
+        <.tool name="AshAdmin" href={~p"/sysadmin/admin"}>
+          The records in the database, and the actions on them.
+        </.tool>
+      </ul>
+    </main>
+  </body>
+</html>

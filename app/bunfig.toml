@@ -1,0 +1,11 @@
+[fmt]
+printWidth = 100
+ignorePatterns = ["lib/types.ts", "lib/rpc.ts"]
+sortImports = true
+
+[fmt.sortTailwindcss]
+stylesheet = "../assets/css/app.css"
+
+[lint]
+ignorePatterns = ["lib/types.ts", "lib/rpc.ts"]
+maxWarnings = 0

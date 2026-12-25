@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "tailwindcss": "^4.3.5"
+  }
+}
