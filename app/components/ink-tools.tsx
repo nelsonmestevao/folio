@@ -14,12 +14,19 @@ import {
   type Tool,
   type ToolKind,
   type ToolSettings,
+  TYPE_COLORS,
 } from "@/engine/ink.ts";
 import { scribble, scribbleLead } from "@/engine/scribble.ts";
 import { inkOf } from "@/engine/tools.ts";
 import { useEngine } from "@/hooks/use-engine";
 
-const NAMES = { pen: "Pen", pencil: "Pencil", marker: "Highlighter", eraser: "Eraser" };
+const NAMES = {
+  pen: "Pen",
+  pencil: "Pencil",
+  marker: "Highlighter",
+  type: "Typewriter",
+  eraser: "Eraser",
+};
 const css = (rgb: number[], alpha = 1) => `rgba(${rgb.join(",")},${alpha})`;
 
 type Settings = { tool: Tool; kind: ToolKind | "eraser"; settings: ToolSettings };
@@ -36,7 +43,7 @@ export function InkTools() {
       <Preview {...its} />
       {kind === "eraser" ? null : <Colours {...its} />}
       {kind === "pencil" ? <Leads {...its} /> : null}
-      <Sliders {...its} />
+      {kind === "type" ? <Papers {...its} /> : <Sliders {...its} kind={kind} />}
       {kind === "marker" ? <Tip {...its} /> : null}
     </Popover>
   );
@@ -61,14 +68,19 @@ const Reset = ({ tool }: { tool: Tool }) => (
   />
 );
 
+const dot = (id: string, name: string, background: string) => ({
+  value: id,
+  name,
+  className: "dot",
+  style: { background },
+});
+/** The typewriter's inks, and the post-its it types on. */
+export const RIBBON_DOTS = TYPE_COLORS.map((c) => dot(c.id, c.name, css(c.rgb)));
+export const PAPER_DOTS = MARKER_COLORS.map((c) => dot(c.id, c.name, css(c.rgb)));
+
 /** (Graphite takes its grey from the lead.) */
 function coloursOf(kind: ToolKind, grade?: string): Option<string>[] {
-  const dot = (id: string, name: string, background: string) => ({
-    value: id,
-    name,
-    className: "dot",
-    style: { background },
-  });
+  if (kind === "type") return RIBBON_DOTS;
   if (kind === "marker") return MARKER_COLORS.map((c) => dot(c.id, c.name, c.ui));
   if (kind === "pen") return PEN_COLORS.map((c) => dot(c.id, c.name, css(c.rgb)));
   const lead = PENCIL_GRADES.find((g) => g.id === grade) ?? PENCIL_GRADES[1]!;
@@ -87,6 +99,18 @@ function Colours({ tool, kind, settings }: Settings) {
     >
       <Reset tool={tool} />
     </RadioGroup>
+  );
+}
+
+function Papers({ tool, settings }: Settings) {
+  return (
+    <RadioGroup
+      className="inks"
+      label="Post-it"
+      value={settings.paper}
+      options={PAPER_DOTS}
+      onPick={(paper) => act().setInk(tool, "paper", paper)}
+    />
   );
 }
 
@@ -146,7 +170,7 @@ function Knob({ its: { tool, settings }, knob, range = [0, 1], ...props }: KnobP
   );
 }
 
-function Sliders(its: Settings) {
+function Sliders(its: Settings & { kind: keyof typeof RANGES }) {
   const { tool, kind } = its;
   const { size, opacity } = RANGES[kind];
   const rgb = inkOf(tool);

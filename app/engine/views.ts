@@ -98,6 +98,8 @@ export type FindsView = {
 export type NoteRow = PageRow & { key: string } & (
     | { kind: "flag"; spread: number; name: string; hint: string }
     | { kind: "mark"; colour: string | null; words: string; scrap: HTMLCanvasElement | null }
+    /** colour: of its post-it; null: it stands in the margin */
+    | { kind: "typed"; colour: string | null; words: string }
   );
 
 /** One of your shelves, or (without an id) the books that stand on none. */

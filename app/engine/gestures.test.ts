@@ -35,6 +35,9 @@ function reader({ canTurn = true } = {}) {
     },
     armHold() {},
     dropPicked() {},
+    // (no typed note is on the page)
+    finishTyping: () => false,
+    noteUnder: () => null,
     across: () => false,
     startDrag(...given: unknown[]) {
       asked.push(["startDrag", ...given]);

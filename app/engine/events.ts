@@ -197,6 +197,19 @@ export type GotoView = {
   named: number;
 };
 
+/** The typed note that is open. */
+export type TypingView = {
+  /** Another for each note */
+  note: number;
+  text: string;
+  /** Its ink and its post-it's colour (TYPE_COLORS and MARKER_COLORS in ink.ts) */
+  ink: string | null;
+  paper: string | null;
+  onPaper: boolean;
+  /** There was more than it has room for */
+  full: boolean;
+};
+
 /** The label of a raised flag. `name`: of its bookmark, if it has one */
 export type FlagTipView = { key: string; name: string; label: string };
 
@@ -231,6 +244,7 @@ export type EngineState = {
   /** Words are picked up: what they can be highlighted with */
   picked: { tool: "yellow" | "pink"; name: string; colour: string }[] | null;
   flag: FlagTipView | null;
+  typing: TypingView | null;
   /** The book and the shelf whose panel is open */
   details: BookView | null;
   shelf: ShelfView | null;
@@ -329,6 +343,19 @@ export type EngineActions = {
   /** Look for them in the book */
   findPicked(): void;
   goToFlag(): void;
+  // the typed note that is open
+  typeWords(text: string): void;
+  /** Its ink, or its post-it's colour */
+  dyeNote(key: "color" | "paper", id: string): void;
+  /** Move it by so many steps to the right and down */
+  nudgeNote(dx: number, dy: number): void;
+  /** Take hold of it at a place on the screen, carry it along, and lay it down */
+  grabNote(x: number, y: number): void;
+  carryNote(x: number, y: number): void;
+  layNote(): void;
+  foldNote(): void;
+  deleteNote(): void;
+  closeNote(): void;
   // the open book's own panel
   showPart(part: BookPart): void;
   openIndex(): void;
@@ -347,6 +374,8 @@ export type EngineActions = {
   keepThumbs(pages: Set<number>): void;
   nameBookmark(spread: number, name: string): void;
   copyNotes(): void;
+  /** Go to a typed note in the list, and open it */
+  openTyped(key: string): void;
   // your shelves
   renameShelf(id: string, name: string): void;
   renameSection(shelf: string, from: string, to: string): void;
@@ -470,6 +499,7 @@ export const engineState = createState<EngineState>({
   goto: null,
   picked: null,
   flag: null,
+  typing: null,
   details: null,
   shelf: null,
   settings: null,
@@ -484,13 +514,17 @@ export const engineState = createState<EngineState>({
   notes: { waiting: 0, late: false, signedOut: false, refused: [] },
 });
 
-/** Where on the screen the picked words and the raised flag are. */
-export type Spots = { picked: ScreenBox | null; flag: ScreenBox | null };
+/** Where on the screen the picked words, the raised flag and the open note are. */
+export type Spots = {
+  picked: ScreenBox | null;
+  flag: ScreenBox | null;
+  typing: ScreenBox | null;
+};
 /**
  * Apart from the rest: it changes with each frame while something moves, and only what stands beside them listens
  * (hooks/use-spot.ts).
  */
-export const spots = createState<Spots>({ picked: null, flag: null });
+export const spots = createState<Spots>({ picked: null, flag: null, typing: null });
 
 // ------------------------------------------------------------------ the actions
 let actions: EngineActions | null = null;

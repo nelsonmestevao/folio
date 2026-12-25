@@ -4,6 +4,7 @@
 import * as THREE from "three";
 
 import { clamp, lerp } from "./anim.ts";
+import type { Drawer } from "./ink.ts";
 import type { Leaf } from "./leaf.ts";
 import { _m, DEG } from "./reader-common.ts";
 import type { Gesture, ReaderPart, Timer } from "./reader-part.ts";
@@ -118,7 +119,9 @@ export class Gestures {
     if (!this.active) return;
     const ts = e.timeStamp || performance.now();
     // palm rejection: while the Pencil writes (and a moment after), a resting hand is not a gesture
-    const hand = e.pointerType === "touch" && !!this.tool && this.app.penSeen;
+    // (nobody rests a hand to type)
+    const hand =
+      e.pointerType === "touch" && !!this.tool && this.tool !== "type" && this.app.penSeen;
     const just = hand && ts - this.penUpAt < HAND.just;
     if (
       hand &&
@@ -152,6 +155,14 @@ export class Gestures {
     if (this.phase !== "reading") return;
 
     clearTimeout(this.holdT);
+    // (the note that is open can be taken hold of, whatever is in your hand)
+    const open = this.finishTyping();
+    const types = this.tool === "type" || open;
+    if (open && !this.noteUnder(this.hitPage(e.clientX, e.clientY))) {
+      // (a tap beside the note that is open puts it away, and does nothing else)
+      this.gesture = { mode: "none" };
+      return;
+    }
     if (this.pointers.size === 2) {
       // pinch: abandon whatever the first finger started
       if (this.gesture && this.gesture.mode === "pick") this.offerPicked();
@@ -193,11 +204,21 @@ export class Gestures {
       else this.dropPicked();
     }
 
-    const drawing = this.tool && (e.pointerType !== "touch" || !this.app.penSeen);
+    const drawing = types || (this.tool && (e.pointerType !== "touch" || !this.app.penSeen));
     if (drawing) {
       const hit = this.hitPage(e.clientX, e.clientY);
       if (hit) {
         const pen = e.pointerType === "pen";
+        if (types) {
+          const { leaf, front, page, u, v } = hit;
+          this.drawing = {
+            mode: "type",
+            ...{ leaf, front, page, pen, id: e.pointerId, u, v },
+            ...{ x0: e.clientX, y0: e.clientY, moving: false },
+            ...this.takeNote(hit),
+          };
+          return;
+        }
         if (this.tool === "eraser") {
           this.ink.eraseAt(hit.page, hit.u, hit.v);
           this.drawing = { mode: "erase", leaf: hit.leaf, front: hit.front, pen, id: e.pointerId };
@@ -211,7 +232,7 @@ export class Gestures {
             id: e.pointerId,
           };
         } else {
-          this.ink.begin(hit.page, this.tool!, hit.u, hit.v, penPressure(e), penTilt(e));
+          this.ink.begin(hit.page, this.tool as Drawer, hit.u, hit.v, penPressure(e), penTilt(e));
           this.drawing = {
             mode: "ink",
             leaf: hit.leaf,
@@ -256,7 +277,8 @@ export class Gestures {
     }
     const hit = this.hitPage(e.clientX, e.clientY);
     this.armHold(hit, p);
-    if (hit && hit.uvx > 0.78 && !zoomed && !this.fan) {
+    // (a post-it near the edge can be tapped too)
+    if (hit && hit.uvx > 0.78 && !zoomed && !this.fan && !this.noteUnder(hit)?.paper) {
       // grabbed near the fore-edge: lift the leaf right away
       const dir = hit.front ? +1 : -1;
       if (this.startDrag(dir, e.clientX, e.clientY)) {
@@ -328,6 +350,20 @@ export class Gestures {
       const at =
         e.pointerId === this.drawing.id && this.spotOn(this.drawing.page, e.clientX, e.clientY);
       if (at) this.followTo(at[0], at[1]);
+      return;
+    }
+    if (this.drawing?.mode === "type") {
+      const d = this.drawing;
+      if (e.pointerId !== d.id || !d.note) return;
+      const far = e.pointerType === "mouse" ? STILL.mouse : STILL.touch;
+      if (!d.moving && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= far) return;
+      if (!d.moving) {
+        d.moving = true;
+        this.ink.type(d.page, d.note, d.note);
+        this.app.ui.writing();
+      }
+      const at = this.spotOn(d.page, e.clientX, e.clientY);
+      if (at) this.dragNote(at[0] - d.du, at[1] - d.dv);
       return;
     }
     if (this.drawing) {
@@ -456,7 +492,14 @@ export class Gestures {
       if (this.drawing.pen) this.penUpAt = e.timeStamp || performance.now();
       if (this.drawing.mode === "ink") this.ink.end();
       if (this.drawing.mode === "follow") this.followEnd(e.type !== "pointercancel");
+      const d = this.drawing;
       this.drawing = null;
+      if (d.mode === "type") {
+        if (e.type === "pointercancel") this.ink.cancel();
+        else if (d.moving) this.dropNote();
+        else if (d.note) this.editNote(d.page, d.note);
+        else if (Math.hypot(p.x - p.x0, p.y - p.y0) <= STILL.touch) this.newNote(d.page, d.u, d.v);
+      }
       this.updateBar();
       this.app.invalidate();
       if (!this.pointers.size) this.gesture = null;
@@ -517,6 +560,14 @@ export class Gestures {
       return;
     }
     this.app.clearPeek();
+    // a post-it: folded, it opens; open, its words can be changed
+    const hit = this.hitPage(x, y);
+    const note = this.noteUnder(hit);
+    if (hit && note?.paper) {
+      if (note.fold) this.unfold(hit.page, note);
+      else this.editNote(hit.page, note);
+      return;
+    }
     const now = at || performance.now();
     // Twice on the text: closer, or back. The first tap has been answered already (nobody waits for a page to turn), so
     // the second takes that back. In the outer margins every tap turns, however fast they come; and so it does while
@@ -538,7 +589,6 @@ export class Gestures {
     let dir = 0;
     if (type === "mouse" && !this.zoomed && !this.solo) {
       // click a page, or beside the book: on the right → forward, on the left → back
-      const hit = this.hitPage(x, y);
       const bp = !hit && this.bookPoint(x, y);
       if (hit) dir = hit.front ? 1 : -1;
       else if (bp && Math.abs(bp.x) > this.d.Wp) dir = Math.sign(bp.x);
@@ -570,6 +620,14 @@ export class Gestures {
       this.app.canvas.style.cursor = "pointer";
       return;
     }
+    if (this.tool === "type" || !this.tool) {
+      const note = this.noteUnder(this.hitPage(x, y));
+      if (note && (this.tool || note.paper)) {
+        h.target = 0;
+        this.app.canvas.style.cursor = "pointer";
+        return;
+      }
+    }
     if (this.tool || this.flights.length || this.fan || this.zoomed) {
       h.target = 0;
     } else {
@@ -598,7 +656,9 @@ export class Gestures {
     }
     // (zoomed in, it says what a click does: on the text it takes hold of the page, beside it it turns)
     this.app.canvas.style.cursor = this.tool
-      ? "crosshair"
+      ? this.tool === "type"
+        ? "text"
+        : "crosshair"
       : this.zoomed
         ? this.turnAt(x, y)
           ? "pointer"

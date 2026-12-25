@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 
-import { InkLayer, makeStroke, strokePolygons } from "./ink.ts";
+import { type Drawer, InkLayer, makeStroke, strokePolygons } from "./ink.ts";
+import type { TypedNote } from "./typed.ts";
 import type { Stroke } from "./types.ts";
 
 const PAGE = 3;
@@ -15,7 +16,7 @@ function ink() {
 }
 
 /** Writes a line across the page at height v. */
-function write(layer: InkLayer, tool: Stroke["tool"], v: number, page = PAGE) {
+function write(layer: InkLayer, tool: Drawer, v: number, page = PAGE) {
   layer.begin(page, tool, 0.2, v);
   for (const u of [0.3, 0.4, 0.5]) layer.extend(u, v);
   layer.end();
@@ -168,4 +169,101 @@ test("a stroke that is still being written when the app is put away is kept", ()
   layer.extend(0.5, 0.5); // (the pen is still down)
   layer.end();
   expect(layer.marks.get(PAGE)).toHaveLength(1);
+});
+
+const typed = (t: string, more: Partial<TypedNote> = {}): TypedNote => ({
+  tool: "type",
+  t,
+  w: 0.02,
+  pts: [0.1, 0.1, 0.5, 0.2],
+  ...more,
+});
+
+test("a note is among the marks once it is typed, and not letter by letter", () => {
+  const { layer } = ink();
+  layer.type(PAGE, null, typed(""));
+  layer.retype(typed("H"));
+  layer.retype(typed("Hm"));
+  expect(layer.count()).toBe(0);
+  expect(layer.shown(PAGE)).toEqual([typed("Hm")]);
+
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([typed("Hm")]);
+  expect(layer.undo()).toBe(PAGE);
+  expect(layer.count()).toBe(0);
+  layer.redo();
+  expect(layer.marks.get(PAGE)).toEqual([typed("Hm")]);
+});
+
+test("a note with nothing on it leaves nothing", () => {
+  const { layer } = ink();
+  layer.type(PAGE, null, typed(" \n"));
+  layer.endTyping();
+  expect(layer.count()).toBe(0);
+  expect(layer.undo()).toBeNull();
+});
+
+test("a note that is changed keeps its place among the strokes, and undo brings its old words back", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [typed("one"), typed("two")]);
+  const [one, two] = layer.marks.get(PAGE) as TypedNote[];
+  layer.type(PAGE, one, one);
+  layer.retype(typed("ONE"));
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([typed("ONE"), two]);
+  layer.undo();
+  expect(layer.marks.get(PAGE)).toEqual([one, two]);
+  layer.redo();
+  expect(layer.marks.get(PAGE)).toEqual([typed("ONE"), two]);
+});
+
+test("a note that was only looked at is no change", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [typed("one")]);
+  const list = layer.marks.get(PAGE)!;
+  layer.type(PAGE, list[0] as TypedNote, list[0] as TypedNote);
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toBe(list);
+});
+
+test("a note whose words are taken away goes, and undo brings it back", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [typed("one")]);
+  const [one] = layer.marks.get(PAGE) as TypedNote[];
+  layer.type(PAGE, one, one);
+  layer.retype(typed(""));
+  layer.endTyping();
+  expect(layer.count()).toBe(0);
+  layer.undo();
+  expect(layer.marks.get(PAGE)).toEqual([one]);
+});
+
+test("a note that is being typed when the app is put away is kept once, and typing goes on", () => {
+  const { layer } = ink();
+  layer.type(PAGE, null, typed("Hm"));
+  layer.saveNow();
+  expect(layer.marks.get(PAGE)).toEqual([typed("Hm")]);
+  layer.retype(typed("Hmm"));
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([typed("Hmm")]);
+});
+
+test("a note that another device erased while it was open here is kept with what was typed", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [typed("one")]);
+  const [one] = layer.marks.get(PAGE) as TypedNote[];
+  layer.type(PAGE, one, one);
+  layer.adopt(PAGE, [one], []);
+  layer.retype(typed("ONE"));
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([typed("ONE")]);
+});
+
+test("the eraser takes a typed note anywhere on it, and a folded one only at its tab", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [typed("one"), typed("two", { paper: [1, 2, 3], fold: true })]);
+  expect(layer.noteAt(PAGE, 0.45, 0.18)?.t).toBe("one");
+  expect(layer.noteAt(PAGE, 0.11, 0.11)?.t).toBe("two"); // (it lies on top)
+  expect(layer.eraseAt(PAGE, 0.45, 0.18)).toBe(1);
+  expect(layer.marks.get(PAGE)!.map((s) => s.t)).toEqual(["two"]);
 });

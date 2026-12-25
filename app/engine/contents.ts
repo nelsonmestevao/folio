@@ -8,6 +8,7 @@ import { scrapOf } from "./scribble.ts";
 import * as store from "./store.ts";
 import type { PageWords } from "./text.ts";
 import { notesOn } from "./textmarks.ts";
+import type { TypedNote } from "./typed.ts";
 import { type BookPart, firstLines, lineAt, type NoteRow, outlineRows } from "./views.ts";
 import { wordsUnder } from "./words.ts";
 
@@ -23,6 +24,8 @@ export class Contents {
   private laid: { from: number; to: number } | null = null;
   /** The notes as they are shown now: words that come for others are too late */
   private notes: NoteRow[] = [];
+  /** The typed ones among them, by the key of their row */
+  private typed = new Map<string, { page: number; note: TypedNote }>();
   private ui: UI;
 
   constructor(ui: UI) {
@@ -195,6 +198,7 @@ export class Contents {
     const chapter = (page: number) => chapters[lineAt(chapters, page, { rtl: !!meta.rtl })]?.title;
     const found: { y: number; row: NoteRow }[] = [];
     const marks: Mark[] = [];
+    this.typed.clear();
     for (const s of meta.bookmarks || []) {
       const page = pageOf(r.d.from, meta.pages, s);
       const name = meta.flagNames?.[s] || "";
@@ -212,6 +216,22 @@ export class Contents {
     }
     for (const page of ink.pagesWithMarks())
       notesOn(ink.marks.get(page)!, ink.aspect).forEach((note, i) => {
+        if (note.typed) {
+          const { t, paper } = note.typed;
+          const key = `${page}-${i}`;
+          const colour = paper ? `rgb(${paper.join(",")})` : null;
+          this.typed.set(key, { page, note: note.typed });
+          const row: NoteRow = {
+            kind: "typed",
+            key,
+            page,
+            label: r.pageName(page),
+            colour,
+            words: t,
+          };
+          found.push({ y: note.y, row });
+          return;
+        }
         const row: Mark["row"] = {
           kind: "mark",
           key: `${page}-${i}`,
@@ -258,10 +278,16 @@ export class Contents {
     this.reader.syncFlags();
   }
 
+  openTyped(key: string) {
+    const its = this.typed.get(key);
+    this.ui.closePanel();
+    if (its) this.reader.goToNote(its.page, its.note);
+  }
+
   copyNotes() {
     const { meta } = this.reader;
     const lines = this.notes.flatMap((x) =>
-      x.kind === "mark" && x.words ? `${x.words} (${x.label})` : [],
+      x.kind !== "flag" && x.words ? `${x.words} (${x.label})` : [],
     );
     const title = [meta.author, meta.title].filter(Boolean).join(", ");
     void this.ui.copy(`${title}\n\n${lines.join("\n\n")}`);

@@ -313,10 +313,10 @@ defmodule FolioWeb.E2E.TouchTest do
         |> evaluate("void (folio.ui.closePanel(), document.querySelector('#rb-pages').click())")
         |> assert_has("#goto")
         |> assert_small("go to a page", "#goto", %{})
-        # Five tools side by side, and what they leave.
+        # Six tools side by side, and what they leave.
         |> assert_small("tray", "#tray", %{"tray" => {41, 44}})
 
-      for tool <- ~w(pen pencil yellow eraser), reduce: conn do
+      for tool <- ~w(pen pencil yellow type eraser), reduce: conn do
         conn ->
           conn
           |> evaluate("void folio.ui.tools.hold('#{tool}')")
@@ -324,6 +324,9 @@ defmodule FolioWeb.E2E.TouchTest do
           # (a marker has six colours in a row)
           |> assert_small(tool, "#ink-pop", %{"inks" => {43, 44}})
       end
+      |> evaluate("void folio.reader.newNoteHere()")
+      |> assert_has("#typed-note")
+      |> assert_small("typed note", "#typed-note", %{"inks" => {43, 44}})
     end
   end
 

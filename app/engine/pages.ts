@@ -44,6 +44,8 @@ export class Pages {
     const pic = (n: number | null) => (n ? this.pageTexture(n) : this.blankPaper);
     const ink = (n: number | null) => (n ? this.ink.texture(n) : null);
     leaf.setPages(pic(front), pic(back), ink(front), ink(back));
+    const notes = (n: number | null) => (n ? this.ink.papers(n) : []);
+    leaf.setNotes(notes(front), notes(back));
     this.ageLeaf(leaf);
   }
 

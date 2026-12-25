@@ -5,6 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { mapFrom } from "../lib/upload.ts";
 import { readPage } from "./text.ts";
 import { followsWords, moveMarks, notesOn, type SetBook } from "./textmarks.ts";
+import { isTyped } from "./typed.ts";
 import type { Marks, Stroke } from "./types.ts";
 
 // A book of one block of text, on pages of 300 × 400 points: each line from x = 50, six points a letter.
@@ -155,4 +156,45 @@ test("with the maps of an old backup, whose lists are objects, marks go along to
   const { marks: moved } = await moveMarks(marks, old(before), old(after));
   expect([...moved.keys()]).toEqual([1, 2]);
   expect(await under(after, 2, moved.get(2)![0])).toBe("dry and the");
+});
+
+const typed = (x0: number, y0: number, x1: number, y1: number, more: Partial<Stroke> = {}) => ({
+  tool: "type" as const,
+  t: "Hm",
+  w: 7 / W,
+  pts: [x0 / W, y0 / H, x1 / W, y1 / H],
+  ...more,
+});
+
+test("a typed note goes along with the line it stood beside", async () => {
+  // on the right of “and the day hot”, which begins on the second page now
+  const note = typed(200, 115, 260, 125);
+  const { marks: moved } = await moveMarks(new Map([[1, [note]]]), before, after);
+  expect([...moved.keys()]).toEqual([2]);
+  const [s] = moved.get(2)!;
+  expect(s).toMatchObject({ tool: "type", t: "Hm", w: note.w });
+  expect(s.paper).toBeUndefined();
+  expect((s.pts[1] + s.pts[3]) / 2).toBeCloseTo(80 / H, 2);
+  expect(s.pts[2] - s.pts[0]).toBeCloseTo(60 / W, 4);
+});
+
+test("a typed note that comes to lie on the print gets a post-it", async () => {
+  const wide = book([[{ text: "the road was dry and the day hot, so", y: 80 }]]);
+  const { marks: moved } = await moveMarks(
+    new Map([[1, [typed(150, 95, 290, 105)]]]),
+    before,
+    wide,
+  );
+  const [s] = moved.get(1)!;
+  expect(isTyped(s)).toBe(true);
+  expect(s.paper).toBeDefined();
+  expect(s.t).toBe("Hm");
+});
+
+test("each typed note is a note of its own, even close to what is written by hand", () => {
+  const notes = notesOn(
+    [typed(20, 100, 80, 110), pen(82, 105, 90, 106), typed(20, 112, 80, 122)],
+    W / H,
+  );
+  expect(notes.map((n) => n.typed?.t)).toEqual(["Hm", undefined, "Hm"]);
 });

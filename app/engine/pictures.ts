@@ -77,13 +77,46 @@ function toolSheet() {
   return sheet;
 }
 
-/** Draw a tool ('pen', 'pencil', 'marker', 'eraser') into a canvas, in an ink's colour [r, g, b]. */
+/** A key of a typewriter on its lever, its letter in the ink's colour. (It is no part of the rendered sheet.) */
+function drawKey(canvas: HTMLCanvasElement, W: number, H: number, rgb: number[]) {
+  canvas.width = W;
+  canvas.height = H;
+  const x = canvas.getContext("2d")!;
+  const [cx, cy, r] = [W / 2, 0.37 * W, 0.33 * W];
+  const across = (from: number, to: number, ...stops: string[]) => {
+    const g = x.createLinearGradient(from, 0, to, 0);
+    stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+    return g;
+  };
+  const disc = (radius: number, fill: CanvasGradient | string) => {
+    x.fillStyle = fill;
+    x.beginPath();
+    x.arc(cx, cy, radius, 0, 2 * Math.PI);
+    x.fill();
+  };
+  x.fillStyle = across(cx - 0.07 * W, cx + 0.07 * W, "#55534f", "#c9c6bf", "#6d6a65", "#3b3937");
+  x.fillRect(cx - 0.07 * W, cy, 0.14 * W, H);
+  disc(r, across(cx - r, cx + r, "#8d8a84", "#f3f1ec", "#a9a69f", "#5e5b56"));
+  disc(0.84 * r, "#4a4844");
+  const face = x.createRadialGradient(cx - 0.3 * r, cy - 0.4 * r, 0, cx, cy, 0.9 * r);
+  face.addColorStop(0, "#fffdf6");
+  face.addColorStop(1, "#e4dfd2");
+  disc(0.78 * r, face);
+  x.fillStyle = `rgb(${rgb.join(",")})`;
+  x.font = `600 ${1.05 * r}px "Folio Serif", Georgia, serif`;
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  x.fillText("T", cx, cy + 0.36 * r);
+}
+
+/** Draw a tool ('pen', 'pencil', 'marker', 'type', 'eraser') into a canvas, in an ink's colour [r, g, b]. */
 export async function drawTool(canvas: HTMLCanvasElement, kind: string, rgb: number[] = [0, 0, 0]) {
   const key = kind + String(rgb);
   if (canvas.dataset.key === key) return;
   canvas.dataset.key = key;
   const S = await toolSheet().catch(() => null);
   if (!S || canvas.dataset.key !== key) return;
+  if (kind === "type") return drawKey(canvas, S.w, S.h, rgb);
   canvas.width = S.w;
   canvas.height = S.h;
   const x = canvas.getContext("2d")!;

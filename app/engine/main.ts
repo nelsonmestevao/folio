@@ -27,7 +27,7 @@ import { edgesPicture } from "./bookmats.ts";
 import { COVER_V, coverCut, judgeCover } from "./cover.ts";
 import { engineState, giveActions } from "./events.ts";
 import type { RefusedNote, RestoreAnswer, RestoreAsk } from "./events.ts";
-import { loadFonts } from "./fonts.ts";
+import { loadFonts, loadTypewriter } from "./fonts.ts";
 import { UI } from "./interface.ts";
 import { isField, isForControl, isPressed, MENUS, TYPED } from "./keys.ts";
 import { LampShow } from "./lampshow.ts";
@@ -319,6 +319,8 @@ export class App {
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
     this.reader = new Reader(this);
+    // (few books have typed notes: nothing waits for their letters)
+    void loadTypewriter().then((ok) => ok && this.reader.isOpen && this.reader.redrawTyped());
     this.lighting = new Lighting(this);
     this.magnifier = new Loupe();
     this.shelf.onSelect = (e) => this.onSelect(e);

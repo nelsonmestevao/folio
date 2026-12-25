@@ -10,7 +10,7 @@ import { clamp } from "./anim.ts";
 import { NARC, STATIONS } from "./block.ts";
 import type { PageHit } from "./gestures.ts";
 import { inkSettings, makeStroke, TOOL_KIND } from "./ink.ts";
-import type { Find, NewStroke, Tool } from "./ink.ts";
+import type { Drawer, Find, NewStroke, Tool } from "./ink.ts";
 import { firstInside } from "./leaves.ts";
 import type { Follow, Picked, Picking, Pointer, ReaderPart } from "./reader-part.ts";
 import * as store from "./store.ts";
@@ -40,7 +40,7 @@ const _b = new THREE.Vector3();
 export const markHigh = (line: TextLine) => Math.min(1.24 * line.h, 0.985 * line.pitch);
 
 /** A highlighter's stroke along part of a line, drawn as a careful hand draws it: nearly straight, not quite. */
-export function alongLine(t: PageWords, box: WordBox, tool: Stroke["tool"]): Stroke {
+export function alongLine(t: PageWords, box: WordBox, tool: Drawer): Stroke {
   const s = makeStroke(tool);
   const { line } = box;
   if (line.down) return downLine(t, box, s);
@@ -284,8 +284,9 @@ export class Words {
   /** A highlighter in hand follows the lines: the words of the open pages are got ready. */
   readyWords() {
     // (with no tool in hand, TOOL_KIND[null] is undefined: no marker; the same in followFrom)
-    if (!this.text || (!this.search && !this.zoomed && TOOL_KIND[this.tool as Tool] !== "marker"))
-      return;
+    // (the typewriter looks for the margins)
+    const reads = this.tool === "type" || TOOL_KIND[this.tool as Tool] === "marker";
+    if (!this.text || (!this.search && !this.zoomed && !reads)) return;
     const l = 2 * this.s + this.d.from - 1;
     for (let n = l - 1; n <= l + 2; n++) this.text.words(n);
   }
@@ -452,7 +453,7 @@ export class Words {
   }
 
   /** Highlight what is picked up. */
-  markPicked(tool: Stroke["tool"]) {
+  markPicked(tool: Drawer) {
     const P = this.picked;
     if (!P || !this.mayWrite("Sign in to write in books")) return;
     this.ink.addStrokes(
@@ -515,7 +516,7 @@ export class Words {
         (to - from) / (b - a) < 0.6;
       if (part) [a, b] = [from, to];
     }
-    F.strokes = boxes(F.t, a, b).map((x) => alongLine(F.t, x, this.tool as Stroke["tool"])); // (a marker: followFrom)
+    F.strokes = boxes(F.t, a, b).map((x) => alongLine(F.t, x, this.tool as Drawer)); // (a marker: followFrom)
     this.ink.setOver({ page: F.page, strokes: F.strokes });
     this.app.invalidate();
   }

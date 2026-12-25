@@ -794,6 +794,54 @@ input[type="range"]::-moz-range-thumb {
   outline-offset: 2px;
 }
 
+/* ------------------------------------------------------------------ a typed note */
+#typed-note {
+  width: 332px;
+  padding: 12px;
+  z-index: 13;
+  --from: 5px;
+}
+#typed-note textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--fg);
+  font:
+    16px/1.4 "Folio Typewriter",
+    "Courier New",
+    monospace;
+  resize: none;
+}
+#typed-note p {
+  margin: 0 0 4px;
+  padding: 0 4px;
+  color: var(--text2);
+  font-size: 14px;
+}
+#typed-note p:not(:empty) {
+  padding-top: 6px;
+}
+#typed-note .line {
+  min-height: 50px;
+  gap: 0;
+  justify-content: space-between;
+}
+#typed-note .inks {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#typed-note .ib {
+  min-width: 44px;
+}
+#typed-note [data-act="move"] {
+  touch-action: none; /* (it is dragged) */
+  cursor: grab;
+}
+
 /* ------------------------------------------------------------------ to a page */
 #goto {
   width: min(560px, calc(100vw - 24px));
@@ -1216,6 +1264,22 @@ input[type="range"]::-moz-range-thumb {
   padding: 1px 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+.notes .typed {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font:
+    15px/1.4 "Folio Typewriter",
+    "Courier New",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notes .typed.paper {
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--c) 46%, transparent);
+  border-radius: 2px;
 }
 .notes canvas {
   border-radius: 6px;
@@ -1695,20 +1759,23 @@ body[data-mode="reading"] #empty {
   .tray-tools {
     margin: 0;
   }
+  /* (six of them share what the rest leaves) */
+  .tray-tools {
+    flex: 0 1 252px;
+    min-width: 0;
+  }
   .tray-tools button {
-    width: 42px;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
   }
   .tray-tools canvas {
-    left: -3px;
+    left: calc(50% - 24px);
   }
   /* (with a way back or a redo beside them, everything moves up a little) */
-  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden]))
-    :is(.tray-tools button, #rb-undo, #rb-redo) {
+  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) :is(#rb-undo, #rb-redo) {
     width: 35px;
     min-width: 35px;
-  }
-  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) .tray-tools canvas {
-    left: -6px;
   }
   #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) #rb-pages {
     min-width: 48px;

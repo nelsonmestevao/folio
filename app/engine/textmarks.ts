@@ -3,8 +3,9 @@
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { MARKER_COLORS, TOOL_KIND } from "./ink.ts";
+import { type Drawer, inkSettings, MARKER_COLORS, TOOL_KIND } from "./ink.ts";
 import { boxes, type PageWords, readPage, type TextLine } from "./text.ts";
+import { isTyped, onPaper, type TypedNote } from "./typed.ts";
 import type { Marks, PlaceMap, Rgb, Stroke } from "./types.ts";
 import { alongLine, markHigh } from "./words.ts";
 
@@ -27,6 +28,8 @@ export type Note = {
   y0: number;
   y1: number;
   last: StrokeBox;
+  /** A typed note is always on its own */
+  typed?: TypedNote;
 };
 
 const LETTER = /[\p{L}\p{N}]/u;
@@ -170,6 +173,13 @@ function wordsDown(p: PageLook, s: Stroke, x0: number, x1: number): Covered | nu
   };
 }
 
+/** A typed note from a margin that is narrower now would lie over the print: it gets a post-it. */
+function clear(note: TypedNote, { t, W, H }: PageLook) {
+  const [x0, y0, x1, y1] = note.pts as [number, number, number, number];
+  const over = t.lines.some((l) => l.x0 < x1 && l.x1 > x0 && l.y0 < y1 && l.y1 > y0);
+  return note.paper || !over ? note : onPaper(note, inkSettings.paperColor().rgb, W / H);
+}
+
 /**
  * marks: Map(page → strokes); before, after: { doc, map }. → { marks: Map }
  */
@@ -271,7 +281,7 @@ export async function moveMarks(
         // (points and quotation marks that belong to it, but not the hyphen)
         while (b < L.b && /[.,;:!?”’»)\]·]/.test(q.t.str[b])) b++;
         for (const box of boxes(q.t, a, b)) {
-          const s = alongLine(q.t, box, w.s.tool);
+          const s = alongLine(q.t, box, w.s.tool as Drawer);
           const tip = w.s.tip === "round" ? "round" : L.down ? "across" : "chisel";
           put(l.n, [
             { ...s, c: w.s.c, a: w.s.a, tip, w: (w.high * markHigh(box.line)) / q.t.place },
@@ -317,16 +327,14 @@ export async function moveMarks(
       const hh = ((g.y1 - g.y0) / 2) * p.H;
       x = Math.max(hw + 3, Math.min(q.W - hw - 3, x));
       y = Math.max(hh + 3, Math.min(q.H - hh - 3, y));
-      put(
-        m,
-        g.strokes.map((s) => ({
-          ...s,
-          w: (s.w * p.W) / q.W,
-          pts: s.pts.map(
-            (v, i) => +(i % 2 ? (y + v * p.H - mid) / q.H : (x + v * p.W - cx) / q.W).toFixed(5),
-          ),
-        })),
-      );
+      const moved = g.strokes.map((s) => ({
+        ...s,
+        w: (s.w * p.W) / q.W,
+        pts: s.pts.map(
+          (v, i) => +(i % 2 ? (y + v * p.H - mid) / q.H : (x + v * p.W - cx) / q.W).toFixed(5),
+        ),
+      }));
+      put(m, g.typed ? [clear(moved[0] as TypedNote, q)] : moved);
     }
   }
   return { marks: out };
@@ -369,23 +377,30 @@ export function notesOn(strokes: Stroke[], aspect: number): Note[] {
   const like = (a: Rgb | null, b: Rgb | null) => a && b && a.join() === b.join();
   for (const b of all) {
     const color = b.lit ? b.s.c || YELLOW : null;
+    const box = { color, y: b.y0, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, last: b };
+    if (isTyped(b.s)) {
+      out.push({ strokes: [b.s], ...box, typed: b.s });
+      continue;
+    }
     const near = out.find((g) =>
-      b.s.tip === "across" // (down a column of Chinese, and on in the next one)
-        ? like(g.color, color) &&
-          g.last.s.tip === "across" &&
-          b.x1 < g.last.x1 &&
-          g.last.x0 - b.x1 < 0.06 &&
-          b.y0 < g.last.y0 + 0.02 &&
-          g.last.y1 > b.y1
-        : b.lit
+      g.typed
+        ? false
+        : b.s.tip === "across" // (down a column of Chinese, and on in the next one)
           ? like(g.color, color) &&
-            b.y0 - g.y1 < 0.45 * (b.y1 - b.y0) &&
-            b.s.pts.length > 0 &&
-            !(b.s.t != null && g.last.s.t != null && b.x0 > 0.45 && g.last.x1 < 0.6)
-          : !g.color && b.y0 - g.y1 < 0.03 && b.x0 - g.x1 < 0.12 && g.x0 - b.x1 < 0.12,
+            g.last.s.tip === "across" &&
+            b.x1 < g.last.x1 &&
+            g.last.x0 - b.x1 < 0.06 &&
+            b.y0 < g.last.y0 + 0.02 &&
+            g.last.y1 > b.y1
+          : b.lit
+            ? like(g.color, color) &&
+              b.y0 - g.y1 < 0.45 * (b.y1 - b.y0) &&
+              b.s.pts.length > 0 &&
+              !(b.s.t != null && g.last.s.t != null && b.x0 > 0.45 && g.last.x1 < 0.6)
+            : !g.color && b.y0 - g.y1 < 0.03 && b.x0 - g.x1 < 0.12 && g.x0 - b.x1 < 0.12,
     );
     if (!near) {
-      out.push({ strokes: [b.s], color, y: b.y0, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, last: b });
+      out.push({ strokes: [b.s], ...box });
       continue;
     }
     near.strokes.push(b.s);

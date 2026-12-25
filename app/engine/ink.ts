@@ -7,6 +7,8 @@
 // A pencil stroke also has gf: [how much of the paper's tooth the graphite covers, per point, 0…1] and g (its
 // lead grade). Strokes saved before pressure existed have only { tool, w, pts } and draw as they always did.
 //
+// What is typed is kept among the strokes, and drawn by typed.ts.
+//
 // Every stroke is drawn as the union of simple polygons with one winding (capsules for a round tip, swept
 // nib rectangles for a chisel) filled once with the nonzero rule — so a stroke never darkens where it
 // overlaps itself, and the very same outlines go into the exported PDF.
@@ -16,10 +18,11 @@ import * as THREE from "three";
 import { join } from "../lib/marks.ts";
 import * as store from "./store.ts";
 import type { WordBox } from "./text.ts";
+import { drawTyped, isOn, isTyped, papersOf, type TypedNote } from "./typed.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
 
 export type Tool = Stroke["tool"] | "eraser";
-export type ToolKind = "pen" | "pencil" | "marker";
+export type ToolKind = "pen" | "pencil" | "marker" | "type";
 type PenColor = { id: string; rgb: Rgb; name: string };
 type MarkerColor = PenColor & { a: number; ui: string };
 type Grade = {
@@ -45,6 +48,8 @@ export type ToolSettings = {
   tip?: "chisel" | "round";
   /** Runs along the lines of text */
   lines?: boolean;
+  /** The colour of a post-it */
+  paper?: string;
 };
 type Setting = keyof ToolSettings;
 
@@ -101,8 +106,12 @@ type Live = {
   pred?: number[] | null;
   predRect?: Rect | null;
 };
-/** Something that can be undone. */
-type Done = { type: "add" | "remove"; page: number; strokes: Stroke[] };
+/** A note that is being typed or moved: as it was before (null: it is new), and as it is now. */
+type Typing = { page: number; was: TypedNote | null; now: TypedNote };
+/** Something that can be undone. swap: `was` became `strokes`. */
+type Done =
+  | { type: "add" | "remove"; page: number; strokes: Stroke[] }
+  | { type: "swap"; page: number; strokes: [Stroke]; was: Stroke };
 /** Puts a piece of a layer on the graphics chip; false: it couldn't. */
 export type Upload = (tex: THREE.Texture, canvas: HTMLCanvasElement, r: Clip) => boolean;
 type Ctx = CanvasRenderingContext2D;
@@ -116,6 +125,10 @@ export const PEN_COLORS: PenColor[] = [
   { id: "blue", rgb: [28, 68, 168], name: "Blue" },
   { id: "green", rgb: [26, 104, 70], name: "Green" },
 ];
+/** The ribbons of the typewriter. */
+export const TYPE_COLORS = ["black", "ink", "red"].map((id) =>
+  PEN_COLORS.find((c) => c.id === id)!,
+);
 // alpha is per colour: under multiply a pale yellow needs more ink than a pink to read the same
 export const MARKER_COLORS: MarkerColor[] = [
   { id: "yellow", rgb: [255, 240, 130], a: 0.8, ui: "#f4e400", name: "Yellow" },
@@ -160,11 +173,15 @@ export const TOOL_KIND: Record<Stroke["tool"], ToolKind> & { eraser?: undefined 
   pencil: "pencil",
   pink: "marker",
   yellow: "marker",
+  type: "type",
 };
 const BASE_W = { pen: 2.4 / 1024, marker: 21 / 1024 };
 // ranges for the settings sliders (size is a multiple of the base width)
 type Range = [min: number, max: number];
-export const RANGES: Record<ToolKind | "eraser", { size: Range; opacity?: Range }> = {
+export const RANGES: Record<
+  Exclude<ToolKind, "type"> | "eraser",
+  { size: Range; opacity?: Range }
+> = {
   pen: { size: [0.4, 3.5] },
   pencil: { size: [0.5, 3] },
   marker: { size: [0.5, 1.8], opacity: [0.4, 1.25] },
@@ -192,6 +209,7 @@ const DEFAULTS: Record<Tool, ToolSettings> = {
     smooth: 0.35,
     lines: true,
   },
+  type: { color: "black", paper: "yellow", size: 1 },
   eraser: { size: 1 },
 };
 const LS_KEY = "folio.ink.v1";
@@ -236,6 +254,14 @@ class InkSettings {
   penColor() {
     const id = this.v.pen.color;
     return PEN_COLORS.find((c) => c.id === id) || PEN_COLORS[0];
+  }
+  typeColor() {
+    const id = this.v.type.color;
+    return TYPE_COLORS.find((c) => c.id === id) || TYPE_COLORS[0];
+  }
+  paperColor() {
+    const id = this.v.type.paper;
+    return MARKER_COLORS.find((c) => c.id === id) || MARKER_COLORS[0];
   }
   pencilGrade() {
     const id = this.v.pencil.grade;
@@ -300,8 +326,11 @@ export function pointFactors(
   };
 }
 
+/** What draws lines: all but the typewriter. */
+export type Drawer = Exclude<Stroke["tool"], "type">;
+
 /** A new stroke for `tool` with the current settings. */
-export function makeStroke(tool: Stroke["tool"], settings = inkSettings): NewStroke {
+export function makeStroke(tool: Drawer, settings = inkSettings): NewStroke {
   const kind = TOOL_KIND[tool] || "marker";
   const st = settings.get(tool);
   if (kind === "pen") {
@@ -361,6 +390,7 @@ export class InkLayer {
   undoStack: Done[];
   redoStack: Done[];
   live: Live | null;
+  typing: Typing | null = null;
   saveTimers: Map<number, ReturnType<typeof setTimeout>>;
   onTexture: ((page: number) => void) | null;
   onDirty: ((page: number) => void) | null;
@@ -417,16 +447,28 @@ export class InkLayer {
     return [...this.marks.keys()].filter((p) => this.marks.get(p)!.length).sort((a, b) => a - b);
   }
 
+  /** Something is on the page that is not among its marks yet, or lies over them for now. */
+  busy(page: number) {
+    return [this.live, this.typing, this.over].some((x) => x?.page === page);
+  }
+
+  /** The page's marks as you see them: with the note that is being typed. */
+  shown(page: number): Stroke[] {
+    const all = this.marks.get(page) || [];
+    const { typing } = this;
+    if (typing?.page !== page) return all;
+    return [...all.filter((s) => s !== typing.was), typing.now];
+  }
+
+  /** Where post-its lie on the page. */
+  papers(page: number) {
+    return papersOf(this.shown(page), this.aspect);
+  }
+
   /** Overlay texture for a page, or null when the page has no ink. */
   texture(page: number) {
     const strokes = this.marks.get(page);
-    const live = this.live && this.live.page === page;
-    if (
-      (!strokes || !strokes.length) &&
-      !live &&
-      !this.finds.has(page) &&
-      !(this.over && this.over.page === page)
-    ) {
+    if ((!strokes || !strokes.length) && !this.busy(page) && !this.finds.has(page)) {
       const l = this.layers.get(page);
       if (l) {
         l.tex.dispose();
@@ -465,12 +507,7 @@ export class InkLayer {
     this.fine = new Set(pages);
     for (const [page, l] of this.layers) {
       const w = this.fine.has(page) ? FINE : WIDE;
-      if (
-        l.canvas.width === w ||
-        (this.live && this.live.page === page) ||
-        (this.over && this.over.page === page)
-      )
-        continue;
+      if (l.canvas.width === w || this.busy(page)) continue;
       l.canvas.width = w;
       l.canvas.height = Math.round(w / this.aspect);
       this.dropBase(l);
@@ -502,8 +539,7 @@ export class InkLayer {
    */
   evict(keep: Set<number>) {
     for (const [page, l] of this.layers) {
-      if ((this.live && this.live.page === page) || (this.over && this.over.page === page))
-        continue;
+      if (this.busy(page)) continue;
       if (keep.has(page)) {
         if (l.base && !this.writing(page)) this.dropBase(l);
         continue;
@@ -626,11 +662,12 @@ export class InkLayer {
     const W = canvas.width;
     const H = canvas.height;
     const live = this.live && this.live.page === page;
-    if (live || (this.over && this.over.page === page)) this.keepBase(l);
+    const typing = this.typing?.page === page ? this.typing : null;
+    if (this.busy(page)) this.keepBase(l);
     const all = (x: Ctx) => {
       x.clearRect(0, 0, W, H);
       drawFinds(x, this.finds.get(page), W, H);
-      for (const s of this.marks.get(page) || []) drawStroke(x, s, W, H);
+      for (const s of this.marks.get(page) || []) if (s !== typing?.was) drawStroke(x, s, W, H);
     };
     if (l.base) {
       if (l.baseDirty) all(l.bctx!);
@@ -639,6 +676,7 @@ export class InkLayer {
     } else all(ctx);
     l.baseDirty = false;
     if (live) drawStroke(ctx, this.liveForDrawing(), W, H);
+    if (typing) drawStroke(ctx, typing.now, W, H);
     this.drawOver(page, ctx, W, H);
     l.dirty = false;
     l.tex.needsUpdate = true;
@@ -728,7 +766,7 @@ export class InkLayer {
   /** p: pen pressure 0…1, or null for fingers and mice (even weight); tilt: the Pencil's altitude (radians) or null. */
   begin(
     page: number,
-    tool: Stroke["tool"],
+    tool: Drawer,
     u: number,
     v: number,
     p: number | null = null,
@@ -836,7 +874,66 @@ export class InkLayer {
     this.save(page);
   }
 
+  // -------------------------------------------------------------- typing
+  /** The topmost typed note at (u, v), or closer to it than `near`. */
+  noteAt(page: number, u: number, v: number, near = 0): TypedNote | null {
+    const all = (this.marks.get(page) || []).filter(isTyped);
+    return all.findLast((s) => isOn(s, u, v, this.aspect, near)) ?? null;
+  }
+
+  /** Take up a note (`was`), or begin one. Until `endTyping` it is only shown, and not saved at each letter. */
+  type(page: number, was: TypedNote | null, now: TypedNote) {
+    this.endTyping();
+    this.typing = { page, was, now };
+    this.last = { page, at: performance.now() };
+    this.invalidate(page);
+  }
+
+  retype(now: TypedNote) {
+    const { typing } = this;
+    if (!typing) return;
+    typing.now = now;
+    this.last = { page: typing.page, at: performance.now() };
+    this.invalidate(typing.page, false);
+    this.onTexture && this.onTexture(typing.page); // (its paper may have moved)
+  }
+
+  /** Put the note among the marks as it is now. One without words goes. The page may be about to close. */
+  keepTyping() {
+    const { typing } = this;
+    if (!typing) return;
+    const { page, was } = typing;
+    const now = typing.now.t.trim() ? typing.now : null;
+    if (now === was) return;
+    this.swap(page, was, now);
+    if (now) typing.was = now;
+  }
+
+  /** Done with it. `keep` false: it stays as it was before. */
+  endTyping(keep = true) {
+    const { typing } = this;
+    if (!typing) return;
+    if (keep) this.keepTyping();
+    this.typing = null;
+    this.invalidate(typing.page);
+  }
+
+  /** One stroke becomes another, in its place among the others. null: there was none, or there is none now. */
+  swap(page: number, was: Stroke | null, now: Stroke | null) {
+    const list = this.marks.get(page) || [];
+    // (it may have been erased on another device meanwhile)
+    const there = was && list.includes(was) ? was : null;
+    if (!there && !now) return;
+    this.marks.set(page, exchanged(list, there, now));
+    if (there && now) this.did({ type: "swap", page, strokes: [now], was: there });
+    else if (now) this.did({ type: "add", page, strokes: [now] });
+    else this.did({ type: "remove", page, strokes: [there!] });
+    this.invalidate(page);
+    this.save(page);
+  }
+
   cancel() {
+    this.endTyping(false);
     if (!this.live) return;
     const p = this.live.page;
     this.live = null;
@@ -851,7 +948,10 @@ export class InkLayer {
     const keep: Stroke[] = [];
     const gone: Stroke[] = [];
     for (const s of list) {
-      if (hitStroke(s, u, v / a, radius + (s.w * maxOf(s.wf)) / 2, a)) {
+      const hit = isTyped(s)
+        ? isOn(s, u, v, a, radius)
+        : hitStroke(s, u, v / a, radius + (s.w * maxOf(s.wf)) / 2, a);
+      if (hit) {
         gone.push(s);
       } else keep.push(s);
     }
@@ -879,15 +979,22 @@ export class InkLayer {
   }
 
   /** Take back the last of `from` (`take`: which kind loses its strokes by it). The page it was on, or null. */
-  redoOrUndo(from: Done[], to: Done[], take: Done["type"]) {
+  redoOrUndo(from: Done[], to: Done[], take: "add" | "remove") {
     const op = from.pop();
     if (!op) return null;
     to.push(op);
     const list = this.marks.get(op.page) || [];
     const own = new Set(op.strokes);
+    const [now] = op.strokes;
     this.marks.set(
       op.page,
-      op.type === take ? list.filter((s) => !own.has(s)) : list.concat(op.strokes),
+      op.type === "swap"
+        ? take === "add"
+          ? exchanged(list, now, op.was)
+          : exchanged(list, op.was, now)
+        : op.type === take
+          ? list.filter((s) => !own.has(s))
+          : list.concat(op.strokes),
     );
     this.invalidate(op.page);
     this.save(op.page);
@@ -912,6 +1019,7 @@ export class InkLayer {
   /** Whatever is waiting to be saved, now. A stroke that is still being written ends here. */
   saveNow() {
     this.end();
+    this.keepTyping();
     for (const [page, t] of [...this.saveTimers]) {
       clearTimeout(t);
       this.put(page);
@@ -923,6 +1031,12 @@ export class InkLayer {
     this.layers.clear();
     this.saveNow();
   }
+}
+
+/** `list` with `now` in the place of `was`, or at its end. */
+function exchanged(list: Stroke[], was: Stroke | null, now: Stroke | null) {
+  if (was && list.includes(was)) return list.flatMap((s) => (s === was ? (now ? [now] : []) : [s]));
+  return now ? [...list, now] : list;
 }
 
 // ------------------------------------------------------------------ washes: finds, and what is picked up
@@ -1244,8 +1358,9 @@ export function drawStroke(
   H: number,
   clip: Clip | null = null,
 ): void {
-  const look = strokeLook(s);
   if (!s.pts || s.pts.length < 2) return;
+  if (isTyped(s)) return drawTyped(ctx, s, W, H);
+  const look = strokeLook(s);
   if (look.kind === "pencil") return drawGraphite(ctx, s, look, W, H, clip);
   const polys = strokePolygons(s, W, H);
   ctx.save();

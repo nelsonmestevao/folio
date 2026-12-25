@@ -8,6 +8,7 @@ import type { Rest } from "./airleaf.ts";
 import { blankWhite, clearInk, leafUniforms, makePageMaterial } from "./bookmats.ts";
 import type { LeafUniforms } from "./bookmats.ts";
 import type { PaperMaps } from "./papermaps.ts";
+import type { Box } from "./typed.ts";
 import { BEND_FULL, CLEAN } from "./years.ts";
 import type { LeafPast } from "./years.ts";
 
@@ -65,6 +66,20 @@ export class Leaf extends LeafMesh {
     u.mapBack.value = back || blankWhite;
     u.inkFront.value = inkFront || clearInk;
     u.inkBack.value = inkBack || clearInk;
+  }
+
+  /** Where post-its lie on its two sides (typed.ts). */
+  setNotes(front: Box[], back: Box[]) {
+    const { notesFront, notesBack } = this.u;
+    for (const [to, boxes] of [
+      [notesFront.value, front],
+      [notesBack.value, back],
+    ] as const)
+      to.forEach((at, i) => {
+        const b = boxes[i];
+        if (b) at.set(b.x0, 1 - b.y1, b.x1, 1 - b.y0);
+        else at.set(0, 0, 0, 0);
+      });
   }
 
   /** What years and hands left on it; null: nothing, and it only waves a little (`cockle`: how much). */
