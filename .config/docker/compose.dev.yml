@@ -1,0 +1,19 @@
+name: folio
+
+services:
+  db:
+    image: postgres:19.0-alpine3.24
+    container_name: folio_db
+    env_file:
+      - path: ../../.env.dev
+        required: false
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - db:/var/lib/postgresql
+    ports:
+      - 127.0.0.1:${DB_PORT:-5435}:5432
+
+volumes:
+  db:

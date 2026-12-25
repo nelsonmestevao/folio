@@ -1,0 +1,4 @@
+# Check out text files with LF on every OS. Generated files (Ash codegen,
+# routes.gen.ts) are compared byte for byte, and scripts run inside Linux
+# containers, so CRLF from core.autocrlf on Windows breaks both.
+* text=auto eol=lf
