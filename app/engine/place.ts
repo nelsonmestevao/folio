@@ -41,6 +41,17 @@ export function placeOver(box: ScreenBox, { width, height }: Size, screen: Size)
   return { left: Math.round(left), top: Math.round(top) };
 }
 
+/** Beside a note, on the side that has more room; over or under it where neither has enough. */
+export function placeNear(box: ScreenBox, size: Size, screen: Size) {
+  const { width, height } = size;
+  const [left, right] = [box.l - 14 - width, box.r + 14];
+  const beside =
+    right + width < screen.width - 8 && (left < 8 || screen.width - box.r >= box.l) ? right : left;
+  if (beside < 8) return placeOver(box, size, screen);
+  const top = clamp((box.t + box.b) / 2 - height / 2, 8, Math.max(8, screen.height - height - 8));
+  return { left: Math.round(beside), top: Math.round(top) };
+}
+
 /** Beside a flag: to its right, or to its left near the edge of the screen. */
 export function placeAside(box: ScreenBox, { width }: Size, screen: Size) {
   const fits = box.r + 10 + width < screen.width - 8;

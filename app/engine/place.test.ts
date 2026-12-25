@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { placeAside, placeBeside, placeOver } from "./place.ts";
+import { placeAside, placeBeside, placeNear, placeOver } from "./place.ts";
 
 const screen = { width: 1280, height: 800 };
 const box = (left: number, top: number, width = 46, height = 46) => ({
@@ -45,5 +45,20 @@ test("a flag's label stands to its right, and to its left at the edge", () => {
   expect(placeAside({ l: 1200, r: 1210, t: 0, b: 20 }, tip, screen)).toEqual({
     left: 1070,
     top: 8,
+  });
+});
+
+test("beside a note it leaves the note free, and stays on the screen", () => {
+  const size = { width: 330, height: 220 };
+  // (a note in the left margin, one in the right margin)
+  expect(placeNear({ l: 200, r: 300, t: 300, b: 340 }, size, screen).left).toBe(314);
+  expect(placeNear({ l: 900, r: 1000, t: 300, b: 340 }, size, screen).left).toBe(556);
+  // one at the foot of the page
+  expect(placeNear({ l: 200, r: 300, t: 760, b: 790 }, size, screen).top).toBe(572);
+  // on a phone there is room only over or under it
+  const phone = { width: 390, height: 844 };
+  expect(placeNear({ l: 100, r: 250, t: 400, b: 460 }, size, phone)).toEqual({
+    left: 10,
+    top: 158,
   });
 });

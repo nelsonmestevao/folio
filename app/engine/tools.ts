@@ -8,8 +8,14 @@ import type { Tool } from "./ink.ts";
 import type { UI } from "./interface.ts";
 import type { Rgb } from "./types.ts";
 
-const NAMES = { pen: "Pen", pencil: "Pencil", marker: "Highlighter", eraser: "Eraser" };
-const TOOLS: Tool[] = ["pen", "pencil", "yellow", "pink", "eraser"];
+const NAMES = {
+  pen: "Pen",
+  pencil: "Pencil",
+  marker: "Highlighter",
+  type: "Typewriter",
+  eraser: "Eraser",
+};
+const TOOLS: Tool[] = ["pen", "pencil", "yellow", "pink", "type", "eraser"];
 const BOBS = 2300; // ms: how long a tool says that there is more to it
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
 
@@ -17,6 +23,7 @@ const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 1
 export function inkOf(tool: Tool): Rgb {
   if (tool === "eraser") return [0, 0, 0];
   if (tool === "pen") return inkSettings.penColor().rgb;
+  if (tool === "type") return inkSettings.typeColor().rgb;
   if (tool === "pencil") return inkSettings.pencilColor().rgb || inkSettings.pencilGrade().rgb;
   return hexRgb(inkSettings.markerColor(tool).ui);
 }
@@ -24,6 +31,7 @@ export function inkOf(tool: Tool): Rgb {
 function colourName(tool: Tool) {
   if (tool === "eraser") return "";
   if (tool === "pen") return inkSettings.penColor().name;
+  if (tool === "type") return inkSettings.typeColor().name;
   if (tool === "pencil") return inkSettings.pencilColor().name;
   return inkSettings.markerColor(tool).name;
 }

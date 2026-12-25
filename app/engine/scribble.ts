@@ -1,10 +1,17 @@
 // Drawings of ink outside a page: a look at what was written on one, and a line of a tool on a scrap of paper.
 
 import { clamp } from "./anim.ts";
-import { drawStroke, inkSettings, makeStroke, pointFactors, TOOL_KIND } from "./ink.ts";
+import {
+  type Drawer,
+  drawStroke,
+  inkSettings,
+  makeStroke,
+  pointFactors,
+  TOOL_KIND,
+} from "./ink.ts";
 import type { NewStroke, Tool } from "./ink.ts";
 import type { Note } from "./textmarks.ts";
-import type { Stroke } from "./types.ts";
+import { drawTyped } from "./typed.ts";
 
 /** What was written, cut out of its page, on its own. */
 export function scrapOf(note: Note, aspect: number) {
@@ -52,7 +59,17 @@ export function scribble(cv: HTMLCanvasElement, tool: Tool, share: number, print
       "οὐλομένην, ἣ μυρί’ Ἀχαιοῖς ἄλγε’ ἔθηκε,",
       "πολλὰς δ’ ἰφθίμους ψυχὰς Ἄϊδι προΐαψεν",
     ];
-    LINES.forEach((t, i) => x.fillText(t, W * 0.045, H / 2 + (i - 1) * lh * 1.7));
+    const from = kind === "type" ? 0.4 : 0.045; // (typed words need a margin)
+    LINES.forEach((t, i) => x.fillText(t, W * from, H / 2 + (i - 1) * lh * 1.7));
+  }
+  if (kind === "type") {
+    // a note on the paper, and one on a post-it
+    const [c, w] = [inkSettings.typeColor().rgb, (15 * dpr) / W];
+    const note = { tool: "type", c, w } as const;
+    drawTyped(x, { ...note, t: "See p. 12", pts: [0.05, 0.36, 0.48, 0.7] }, W, H);
+    const paper = inkSettings.paperColor().rgb;
+    drawTyped(x, { ...note, t: "Why?", pts: [0.62, 0.12, 0.92, 0.88], paper }, W, H);
+    return;
   }
   if (kind === "eraser") {
     x.strokeStyle = "rgba(25,23,21,0.7)";
@@ -70,7 +87,7 @@ export function scribble(cv: HTMLCanvasElement, tool: Tool, share: number, print
     x.stroke();
     return;
   }
-  const s: NewStroke = makeStroke(tool as Stroke["tool"]); // (the eraser is done with above)
+  const s: NewStroke = makeStroke(tool as Drawer); // (the eraser and the typewriter are done with above)
   const sens = inkSettings.get(tool).pressure!;
   const turns = print ? 3.2 : 5;
   for (let i = 0; i <= 110; i++) {

@@ -96,6 +96,7 @@ export class UI {
       if (this.popped?.id === id) this.closePopovers();
       return false;
     }
+    this.app.reader?.finishTyping();
     this.popped = { id };
     engineState.set({ menu: id, byShortcut });
     return true;
@@ -120,6 +121,7 @@ export class UI {
   // ------------------------------------------------------------------ the panels
   /** Open one. What it shows is put into the state by `syncPanel`. */
   private showPanel(panel: PanelMode) {
+    this.app.reader?.finishTyping();
     this.closePopovers();
     this.closePanel();
     this.panelMode = panel;
@@ -234,6 +236,7 @@ export class UI {
   openBook(part: BookPart | null = null, finding = false) {
     this.closePopovers();
     this.closePanel();
+    this.app.reader.finishTyping();
     this.panelMode = "book";
     this.contents.start(part, finding);
     this.syncFinder();

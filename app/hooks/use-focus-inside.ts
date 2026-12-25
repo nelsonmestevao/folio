@@ -3,7 +3,7 @@ import { type KeyboardEvent, type RefObject, useLayoutEffect } from "react";
 import { TYPED } from "@/engine/keys.ts";
 
 const CAN_FOCUS =
-  "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']";
+  "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']";
 
 /** What the Tab key can reach in there, in its order. (A set of radio buttons counts once: the chosen one.) */
 export const reachable = (box: HTMLElement) =>

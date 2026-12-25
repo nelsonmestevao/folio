@@ -12,6 +12,7 @@ import { FAR_CM, NEAR_CM } from "./papermaps.ts";
 import type { PaperMaps } from "./papermaps.ts";
 import { ROOM_GLSL, roomUniforms } from "./room.ts";
 import { LAMP_GLSL, PAST_RIMS_GLSL, roomLight } from "./roomlight.ts";
+import { MOST } from "./typed.ts";
 import type { Shader } from "./types.ts";
 import {
   CLEAN,
@@ -253,6 +254,8 @@ export function paperUniforms(paper: PaperMaps): PaperUniforms {
   return paper.u;
 }
 
+const noNotes = () => Array.from({ length: MOST }, () => new THREE.Vector4());
+
 /** One leaf's own uniforms: its two printed sides, the ink on them, its place on the paper roll. */
 export function leafUniforms() {
   return {
@@ -260,6 +263,8 @@ export function leafUniforms() {
     mapBack: { value: blankWhite },
     inkFront: { value: clearInk },
     inkBack: { value: clearInk },
+    notesFront: { value: noNotes() }, // the post-its on either side (typed.ts): left, foot, right, head
+    notesBack: { value: noNotes() },
     paperSeed: { value: new THREE.Vector2() }, // every sheet is cut from a different part of the roll
     laid2: { value: new THREE.Vector3() }, // … and was laid on a little off for its second side: right, up, turned (−1 … 1)
     tStain: { value: CLEAN }, // what years and hands left on it (years.ts) …
@@ -322,6 +327,8 @@ uniform sampler2D mapFront;
 uniform sampler2D mapBack;
 uniform sampler2D inkFront;
 uniform sampler2D inkBack;
+uniform vec4 notesFront[${MOST}];
+uniform vec4 notesBack[${MOST}];
 uniform sampler2D paperNear;
 uniform sampler2D paperFar;
 ${LEAF_YEARS_GLSL}
@@ -530,6 +537,25 @@ vec3 ground(sampler2D map, vec2 uv, float gutter, out float solid) {
   solid = smoothstep(0.5, 0.25, solid) * smoothstep(0.045, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
   return max(g / pagePaper, vec3(mix(0.06, 0.34, smoothstep(0.03, 0.16, gutter))));
 }
+// A post-it on this side: how much of this spot it covers, and how much of its shadow falls here.
+vec2 postIt(bool front, vec2 uv) {
+  vec2 cm = uv * pageSize;
+  float px = 0.7 * fwidth(cm.x) + 1e-4;
+  float over = 0.0;
+  float shade = 0.0;
+  for (int i = 0; i < ${MOST}; i++) {
+    vec4 b = (front ? notesFront[i] : notesBack[i]) * pageSize.xyxy;
+    if (b.z <= b.x) break;
+    vec2 half2 = 0.5 * (b.zw - b.xy);
+    vec2 off = abs(cm - 0.5 * (b.xy + b.zw)) - half2;
+    over = max(over, smoothstep(px, -px, max(off.x, off.y)));
+    // (it is stuck at its head: the foot stands off the page a little)
+    float loose = clamp((b.w - cm.y) / (b.w - b.y), 0.0, 1.0);
+    vec2 low = abs(cm - 0.5 * (b.xy + b.zw) + vec2(0.0, 0.07 * loose)) - half2;
+    shade = max(shade, (0.12 + 0.2 * loose) * exp(-length(max(low, 0.0)) / (0.04 + 0.1 * loose)));
+  }
+  return vec2(over, shade);
+}
 void main() {
 #ifdef AIR
   bool front = gl_FrontFacing;
@@ -686,6 +712,15 @@ void main() {
     col = mix(sheet, vec3(0.40, 0.235, 0.06), gold);
     col = mix(col, max(turned(min(ink.rgb, vec3(1.0))), 0.6 * ink.rgb), ink.a);
     gold *= 1.0 - ink.a;
+  }
+  // a post-it lies over all that: a paper of its own, with what is written on it
+  vec2 note = postIt(front, puv);
+  col *= 1.0 - note.y * (1.0 - note.x);
+  if (note.x > 0.0) {
+    col = mix(col, ink.rgb * (1.0 + 0.04 * (fibres.b - 0.5)) * mix(0.94, 0.4, dusk), note.x);
+    g *= 1.0 - 0.8 * note.x;
+    gold *= 1.0 - note.x;
+    inked *= 1.0 - note.x;
   }
 
   vec3 N = normalize(vN);

@@ -22,7 +22,9 @@ import type { Reader } from "./reader.ts";
 import type { Entry } from "./shelf.ts";
 import type { BookText, Hit, Numbers, PageWords, TextLine, WordBox } from "./text.ts";
 import type { Fan, Flight, Turning } from "./turning.ts";
+import type { TypedNote } from "./typed.ts";
 import type { BookMeta, Outline, Rgb, Stroke } from "./types.ts";
+import type { Typing } from "./typing.ts";
 import type { Words } from "./words.ts";
 import type { Past } from "./years.ts";
 
@@ -61,9 +63,24 @@ export type Pointer = {
 };
 
 type Drawn = { leaf: Leaf; front: boolean; pen: boolean; id: number };
-/** What a tool is doing: rubbing out, running along the lines of text, or writing. */
+/** What a tool is doing: rubbing out, running along the lines of text, writing, or typing. */
 export type Drawing =
-  (Drawn & { mode: "erase" }) | (Drawn & { mode: "follow" | "ink"; page: number });
+  | (Drawn & { mode: "erase" })
+  | (Drawn & { mode: "follow" | "ink"; page: number })
+  | (Drawn & {
+      /** The typewriter. A tap opens the note under it, or begins one; a drag moves it. */
+      mode: "type";
+      page: number;
+      note: TypedNote | null;
+      /** Where it came down: on the page, on the screen, and how far from the note's corner */
+      u: number;
+      v: number;
+      x0: number;
+      y0: number;
+      du: number;
+      dv: number;
+      moving: boolean;
+    });
 
 /** What a gesture does. It changes from one to another in place. */
 export type Picking = {
@@ -277,6 +294,7 @@ export interface ReaderPart {
   readonly zoomed: boolean;
   readonly nearing: boolean;
   across: View["across"];
+  column: View["column"];
   endSlide: View["endSlide"];
   holdView: View["holdView"];
   lookAt: View["lookAt"];
@@ -323,6 +341,16 @@ export interface ReaderPart {
   ndc: Gestures["ndc"];
   worldPerPx: Gestures["worldPerPx"];
   zoomAround: Gestures["zoomAround"];
+
+  // typed notes (typing.ts)
+  dragNote: Typing["dragNote"];
+  dropNote: Typing["dropNote"];
+  editNote: Typing["editNote"];
+  finishTyping: Typing["finishTyping"];
+  newNote: Typing["newNote"];
+  noteUnder: Typing["noteUnder"];
+  takeNote: Typing["takeNote"];
+  unfold: Typing["unfold"];
 
   // the words (words.ts)
   armHold: Words["armHold"];

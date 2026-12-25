@@ -77,6 +77,14 @@ const HOW: [drawing: ReactNode, words: string][] = [
   ],
   [
     <>
+      <path d="M12 20h6M12 24h6M12 28h4" />
+      <path d="M43 17h16v15H43z" fill="currentColor" fillOpacity=".3" />
+      <path d="M46.5 22h9M46.5 26h6" />
+    </>,
+    "Type in a margin, or on the text for a post-it. Drag a note to move it",
+  ],
+  [
+    <>
       <path d="M30 16h9v26h-9z" fill="var(--panel)" />
       <Tip x={34.5} y={29} />
       <path d="M21 29h-7M17 25l-4 4 4 4M48 29h8M53 25l4 4-4 4" />
@@ -90,6 +98,7 @@ const KEYS = [
   ["Enter", "Open"],
   ["Esc", "Close"],
   ["H P G E", "Highlighter, pen, pencil, eraser"],
+  ["T", "Typewriter; then Enter for a new note"],
   ["⌘ F", "Search"],
   ["⌘ Z", "Undo; with ⇧, redo"],
   ["B", "Bookmark"],

@@ -281,7 +281,7 @@ function Pages({ contents: { pages, loaded, shape } }: { contents: ContentsView 
 // ------------------------------------------------------------------ what you marked and wrote
 function Notes() {
   const rows = useEngine((s) => s.written) ?? [];
-  const lit = rows.some((row) => row.kind === "mark" && row.words);
+  const lit = rows.some((row) => row.kind !== "flag" && row.words);
 
   if (!rows.length)
     return (
@@ -299,7 +299,7 @@ function Notes() {
         <div className="line" style={{ justifyContent: "flex-end" }}>
           <IconButton
             icon="copy"
-            name="Copy the highlighted words"
+            name="Copy the words"
             data-act="copy-notes"
             onClick={() => act().copyNotes()}
           />
@@ -309,6 +309,8 @@ function Notes() {
         {rows.map((row) =>
           row.kind === "flag" ? (
             <Bookmark key={row.key} row={row} />
+          ) : row.kind === "typed" ? (
+            <Typed key={row.key} row={row} />
           ) : (
             <Marked key={row.key} row={row} />
           ),
@@ -363,6 +365,25 @@ function Marked({ row }: { row: Extract<NoteRow, { kind: "mark" }> }) {
         ) : (
           <span className="w lit">{words ? <mark>{words}</mark> : null}</span>
         )}
+        <span className="n">{label}</span>
+      </button>
+    </li>
+  );
+}
+
+/** A typed note, on a paper of its colour if it is a post-it. */
+function Typed({ row }: { row: Extract<NoteRow, { kind: "typed" }> }) {
+  const { key, page, label, colour, words } = row;
+
+  return (
+    <li>
+      <button
+        type="button"
+        data-page={page}
+        style={colour ? ({ "--c": colour } as CSSProperties) : undefined}
+        onClick={() => act().openTyped(key)}
+      >
+        <span className={colour ? "typed paper" : "typed"}>{words}</span>
         <span className="n">{label}</span>
       </button>
     </li>

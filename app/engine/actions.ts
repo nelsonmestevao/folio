@@ -163,6 +163,16 @@ export function actionsOf(app: App): EngineActions {
     },
     goToFlag: () => app.goToFlag(),
 
+    typeWords: (text) => reader.typeWords(text),
+    dyeNote: (key, id) => reader.dyeNote(key, id),
+    nudgeNote: (dx, dy) => reader.nudgeNote(dx, dy),
+    grabNote: (x, y) => reader.grabNote(x, y),
+    carryNote: (x, y) => reader.carryNote(x, y),
+    layNote: () => reader.layNote(),
+    foldNote: () => reader.foldNote(),
+    deleteNote: () => reader.deleteNote(),
+    closeNote: () => void reader.finishTyping(),
+
     showPart: (part) => ui.contents.showPart(part),
     openIndex: () => ui.openIndex(),
     goToPage(page) {
@@ -182,6 +192,7 @@ export function actionsOf(app: App): EngineActions {
     keepThumbs: (pages) => reader.forgetThumbs((n) => pages.has(n)),
     nameBookmark: (spread, name) => ui.contents.nameBookmark(spread, name),
     copyNotes: () => ui.contents.copyNotes(),
+    openTyped: (key) => ui.contents.openTyped(key),
 
     renameShelf(id, name) {
       app.renameShelf(id, name);

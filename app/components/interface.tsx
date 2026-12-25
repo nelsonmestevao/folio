@@ -15,6 +15,7 @@ import { AddMenu, ArrangeMenu } from "@/components/shelf-menu";
 import { ShelfPanel } from "@/components/shelf-panel";
 import { Toast } from "@/components/toast";
 import { Tray } from "@/components/tray";
+import { TypedNote } from "@/components/typed-note";
 import { DropHint, UploadDialog } from "@/components/upload-dialog";
 import { useEngine } from "@/hooks/use-engine";
 
@@ -45,6 +46,7 @@ export function Interface() {
       {panel === "shelf" ? <ShelfPanel /> : null}
       <Finder />
       <PickedWords />
+      <TypedNote />
       <FlagTip />
       {empty ? <EmptyShelf /> : null}
       {uploading ? <UploadDialog /> : null}

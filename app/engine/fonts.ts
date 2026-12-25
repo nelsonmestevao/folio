@@ -1,4 +1,7 @@
-// The fonts the canvas draws with (their @font-face rules are in assets/css/engine.css).
+// The fonts the canvas draws with (their @font-face rules are in assets/css/engine.css; the typewriter's letters are the
+// typesetter's own, in /media/type).
+
+import { openFace } from "./type/faces.ts";
 
 const FACES = [
   '400 40px "Folio Serif"',
@@ -73,4 +76,26 @@ export async function retryFailedFonts() {
     }
   }
   await Promise.all(jobs);
+}
+
+let typewriter: Promise<boolean> | null = null;
+
+/** The letters of typed notes, for the canvas and the editor. True once they are there. */
+export function loadTypewriter() {
+  typewriter ??= fetchTypewriter().catch((err) => {
+    console.warn("typewriter", err); // (until they come, the notes are drawn in another font)
+    typewriter = null;
+    return false;
+  });
+  return typewriter;
+}
+
+async function fetchTypewriter() {
+  const { ttf } = await openFace("courier-r", async () => {
+    const r = await fetch("/media/type/courier-r.bin");
+    if (!r.ok) throw new Error("courier-r is missing");
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  document.fonts.add(await new FontFace("Folio Typewriter", ttf).load());
+  return true;
 }

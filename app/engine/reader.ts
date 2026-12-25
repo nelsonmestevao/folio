@@ -51,6 +51,7 @@ import * as store from "./store.ts";
 import { canvasTexture, standInPage } from "./textures.ts";
 import { Thumbs } from "./thumbs.ts";
 import { Turning } from "./turning.ts";
+import { Typing } from "./typing.ts";
 import { Words } from "./words.ts";
 import { seedOf } from "./years.ts";
 
@@ -96,7 +97,7 @@ function blendPose(out: Pose, a: Pose, b: Pose, t: number) {
 /** All its parts in one: their methods are joined on at the end of this file, and `ReaderPart` has the data they share. */
 /* oxlint-disable typescript/no-unsafe-declaration-merging */
 export interface Reader
-  extends ReaderPart, ReaderFit, View, Pages, Turning, Gestures, Words, Thumbs {}
+  extends ReaderPart, ReaderFit, View, Pages, Turning, Gestures, Typing, Words, Thumbs {}
 export class Reader {
   poses: Record<"a" | "b" | "c" | "out" | "from", Pose>;
   // (`declare`: these come with a book, or with something you do)
@@ -401,6 +402,8 @@ export class Reader {
     clearTimeout(this._saveT);
     this.saveSpread(); // (as long as it is known where you were)
     if (this.follow) this.followEnd();
+    this.finishTyping();
+    this.toOpen = null;
     this.ink && this.ink.cancel();
     this.closeText();
     this.tool = null;
@@ -563,6 +566,7 @@ export class Reader {
     this.syncLeaves();
     if (this.updateMarkers(dt, this.leftCount())) busy = true;
     this.updateLight();
+    this.followTyping();
     // ink drawn since the last frame: just the changed pixels, onto the GPU in place
     if (this.ink) this.ink.flush(this.uploadRect);
     return busy;
@@ -1078,18 +1082,24 @@ export class Reader {
 
   // =============================================================== tools & bar
   setTool(tool: Tool) {
+    this.finishTyping();
     if (this.tool !== tool && !this.mayWrite("Sign in to write in books")) return;
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;
     this.dropPicked();
     this.readyWords();
-    this.app.canvas.style.cursor = this.tool ? "crosshair" : "default";
+    this.app.canvas.style.cursor = !this.tool
+      ? "default"
+      : this.tool === "type"
+        ? "text"
+        : "crosshair";
     this.updateBar();
   }
 
   undo(again = false) {
     if (!this.ink) return;
+    this.finishTyping();
     const page = again ? this.ink.redo() : this.ink.undo();
     this.updateBar();
     if (page) {
@@ -1233,6 +1243,10 @@ export class Reader {
         return true;
       case "Enter":
       case "F3":
+        if (k === "Enter" && this.tool === "type") {
+          this.newNoteHere();
+          return true;
+        }
         if (!this.search) return false;
         this.nextFind(e.shiftKey ? -1 : 1);
         return true;
@@ -1268,6 +1282,9 @@ export class Reader {
       case "g":
         this.setTool("pencil");
         return true;
+      case "t":
+        this.setTool("type");
+        return true;
       case "e":
         this.setTool("eraser");
         return true;
@@ -1288,8 +1305,8 @@ export class Reader {
 
 // The reader's parts, each in its own module, joined into one class: the fit (reader-fit.ts), one page or both
 // (reader-view.ts), the pages' images (pages.ts) and small pictures (thumbs.ts), turning leaves (turning.ts), gestures
-// (gestures.ts) and the words (words.ts).
-for (const part of [ReaderFit, View, Pages, Turning, Gestures, Words, Thumbs]) {
+// (gestures.ts), typed notes (typing.ts) and the words (words.ts).
+for (const part of [ReaderFit, View, Pages, Turning, Gestures, Typing, Words, Thumbs]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);
   delete (props as { constructor?: PropertyDescriptor }).constructor; // (each class keeps its own)
   Object.defineProperties(Reader.prototype, props);
