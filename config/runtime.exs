@@ -39,6 +39,30 @@ if config_env() == :dev do
     password: System.get_env("AUTH_PASSWORD", "sysadmin")
 end
 
+# The folder that books' files are kept in. Each test run has its own instead, from
+# config/test.exs.
+storage_path =
+  case {config_env(), System.get_env("STORAGE_PATH", "")} do
+    {:test, _} ->
+      nil
+
+    {:dev, ""} ->
+      "priv/storage"
+
+    {:prod, ""} ->
+      raise """
+      environment variable STORAGE_PATH is missing.
+      It is the folder for the books' files. It has to outlive a deploy, and be backed up.
+      """
+
+    {_, path} ->
+      path
+  end
+
+if storage_path do
+  config :folio, Folio.Storage.Service, root: Path.expand(storage_path)
+end
+
 # Sign-in with Google. README.md says how to get these. An empty variable counts
 # as a missing one.
 google_env = fn name ->

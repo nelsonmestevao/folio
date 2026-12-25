@@ -6,6 +6,7 @@
     :ash_cloak,
     :ash_money,
     :ash_paper_trail,
+    :ash_storage,
     :ash_oban,
     :oban,
     :ash_admin,

@@ -1,0 +1,42 @@
+{
+  "title": "The Tell-Tale Heart",
+  "author": "Edgar Allan Poe",
+  "pages": 12,
+  "aspect": 0.6515162313366355,
+  "page_w": 365.67,
+  "page_h": 561.26,
+  "file_name": "tell-tale-heart.txt",
+  "outline": [],
+  "look": {
+    "cloth": "#1d2f52",
+    "ink": "#efebe2",
+    "accent": "#e2c48a",
+    "spine_style": "serif",
+    "type": 2,
+    "motif": "stack",
+    "cover_mode": "cloth",
+    "material": "cloth"
+  },
+  "cover_v": 2,
+  "cut": 1,
+  "text": {
+    "kind": "txt",
+    "title": "The Tell-Tale Heart",
+    "subtitle": "",
+    "author": "Edgar Allan Poe",
+    "year": 0,
+    "lang": "en",
+    "suits": [
+      "eadui",
+      "gutenberg",
+      "oxford",
+      "neue",
+      "typescript"
+    ],
+    "best": "novel",
+    "notes": 0,
+    "style": "novel",
+    "choice": {},
+    "front": 4
+  }
+}

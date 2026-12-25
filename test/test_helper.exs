@@ -13,3 +13,6 @@ end
 # os_mon's helper programs print "Erlang has closed" when the VM stops under
 # them. Stopping os_mon first keeps that out of the test output.
 ExUnit.after_suite(fn _ -> Application.stop(:os_mon) end)
+
+# The files of the books that the tests uploaded (see config/test.exs).
+ExUnit.after_suite(fn _ -> File.rm_rf!(Folio.Storage.Service.root()) end)

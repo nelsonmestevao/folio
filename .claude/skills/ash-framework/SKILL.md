@@ -82,7 +82,7 @@ metadata:
 ## Searching Documentation
 
 ```sh
-mix usage_rules.search_docs "search term" -p ash -p ash_admin -p ash_ai -p ash_archival -p ash_authentication -p ash_authentication_phoenix -p ash_cloak -p ash_money -p ash_oban -p ash_paper_trail -p ash_phoenix -p ash_postgres -p ash_typescript
+mix usage_rules.search_docs "search term" -p ash -p ash_admin -p ash_ai -p ash_archival -p ash_authentication -p ash_authentication_phoenix -p ash_cloak -p ash_money -p ash_oban -p ash_paper_trail -p ash_phoenix -p ash_postgres -p ash_storage -p ash_typescript
 ```
 
 ## Available Mix Tasks

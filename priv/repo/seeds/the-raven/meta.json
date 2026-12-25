@@ -1,0 +1,42 @@
+{
+  "title": "The Raven",
+  "author": "Edgar Allan Poe",
+  "pages": 10,
+  "aspect": 0.6515162313366355,
+  "page_w": 365.67,
+  "page_h": 561.26,
+  "file_name": "the-raven.txt",
+  "outline": [],
+  "look": {
+    "cloth": "#d8cfbc",
+    "ink": "#1f1d1a",
+    "accent": "#1f3b7a",
+    "spine_style": "serif",
+    "type": 2,
+    "motif": "grid",
+    "cover_mode": "cloth",
+    "material": "cloth"
+  },
+  "cover_v": 2,
+  "cut": 1,
+  "text": {
+    "kind": "txt",
+    "title": "The Raven",
+    "subtitle": "",
+    "author": "Edgar Allan Poe",
+    "year": 0,
+    "lang": "en",
+    "suits": [
+      "eadui",
+      "gutenberg",
+      "oxford",
+      "neue",
+      "typescript"
+    ],
+    "best": "novel",
+    "notes": 0,
+    "style": "novel",
+    "choice": {},
+    "front": 4
+  }
+}

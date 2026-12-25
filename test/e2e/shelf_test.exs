@@ -48,7 +48,10 @@ defmodule FolioWeb.E2E.ShelfTest do
     |> visit(~p"/")
     |> add_file("lamps.pdf")
     |> open_book()
-    |> click("button[aria-label='Contents and notes']")
+    |> stop_drawing()
+    # Not a click: the bars over an open book fade after three seconds, and then the
+    # mouse goes through them. On a slow computer that is before the click.
+    |> press("button[aria-label='Contents and notes']", "Enter")
     |> click("#panel button[aria-label=Pages]")
     |> assert_has("#panel button[aria-label='Page 2'] i[style*='blob:']")
   end
@@ -64,8 +67,13 @@ defmodule FolioWeb.E2E.ShelfTest do
   end
 
   defp add_file(conn, name) do
+    conn
+    # The buttons are on until the engine has counted its books, and then off until
+    # there is one. Without this wait, open_book/1 can take that first moment for a
+    # book that has arrived, and press Enter at an empty shelf.
+    |> assert_has("#details-btn[disabled]")
     # The button opens the system's file window, which a test can't use.
-    unwrap(conn, fn %{frame_id: frame_id} ->
+    |> unwrap(fn %{frame_id: frame_id} ->
       {:ok, _} =
         PlaywrightEx.Frame.set_input_files(frame_id,
           selector: "#file-input",
@@ -100,6 +108,10 @@ defmodule FolioWeb.E2E.ShelfTest do
       &assert(&1 == [])
     )
   end
+
+  # From here on the canvas stays as it is. Without a graphics chip, drawing it takes
+  # most of the time that the page has for anything else.
+  defp stop_drawing(conn), do: evaluate(conn, "void (window.folio.draw = () => {})")
 
   # Without a graphics chip a frame takes long to draw, and an animation moves a
   # little each frame. This takes the steps without drawing them.

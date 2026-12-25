@@ -27,6 +27,15 @@ config :folio, Folio.Vault,
        tag: "AES.GCM.V1", key: "test-only-not-a-secret-32-bytes-", iv_length: 12}
   ]
 
+# Each run keeps its books' files in a folder of its own. test/test_helper.exs
+# deletes it.
+config :folio, Folio.Storage.Service,
+  root:
+    Path.expand(
+      "../tmp/storage/test-#{Base.url_encode64(:crypto.strong_rand_bytes(9))}",
+      __DIR__
+    )
+
 config :ash,
   policies: [show_policy_breakdowns?: true],
   keyset_signing_secret: "test-only-not-a-secret-test-only-not-a-secret",
