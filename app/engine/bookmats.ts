@@ -804,7 +804,7 @@ void main() {
   if (years.x + years.y + years.z > 0.0) {
     past = folioEdges(vEdge.x, vEdge.y, mod(vEdge.z, 4.0), pageSize, years, bookSeed, l);
   }
-  // (a block of leaves in the air doesn't stand in its own shadow: jump.js)
+  // (a block of leaves in the air doesn't stand in its own shadow: jump.ts)
   vec3 s = vEdge.z > 3.5 ? vec3(1.0) : leafShade(vP);
   vec3 e = litBy(s);
   // (light goes in between the leaves and less comes out again: even turned full to the window an edge is darker than a page)

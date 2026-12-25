@@ -87,7 +87,11 @@ describe("resolvePaper", () => {
         const all = [r.caliper, r.opacity, r.flex, r.showThrough, r.transmit, r.relief, r.swell]
           .concat(Object.values(r.phys), r.tint.toArray(), r.edgeColor.toArray(), r.print, r.ink)
           .concat(r.through, r.roughness, r.cockleK, r.ageTone, r.foxK);
-        expect(all.every(Number.isFinite)).toBe(true);
+        expect({ type, v, not: all.filter((n) => !Number.isFinite(n)) }).toEqual({
+          type,
+          v,
+          not: [],
+        });
       }
   });
 });

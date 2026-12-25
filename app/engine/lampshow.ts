@@ -592,7 +592,7 @@ export class LampShow {
     }
   }
 
-  /** What stands on the shelf's ground, for its shade and its mirror image (shelf.js → stage.ts). */
+  /** What stands on the shelf's ground, for its shade and its mirror image (shelf.ts → stage.ts). */
   boxes() {
     const out: Box[] = [];
     const { lighting } = this.app;

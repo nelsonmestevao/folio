@@ -3,10 +3,10 @@
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { MARKER_COLORS, TOOL_KIND } from "./ink.js";
+import { MARKER_COLORS, TOOL_KIND } from "./ink.ts";
 import { boxes, type PageWords, readPage, type TextLine } from "./text.ts";
 import type { Marks, PlaceMap, Rgb, Stroke } from "./types.ts";
-import { alongLine, markHigh } from "./words.js";
+import { alongLine, markHigh } from "./words.ts";
 
 /** A line as the typesetter noted it (type/worker.ts, `mapOf`), in points: block, letter, left, right, base line. */
 type MapLine = { b: number; l: number; x0: number; x1: number; y: number };

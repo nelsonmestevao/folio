@@ -1,5 +1,5 @@
 /**
- * A stroke, as app/engine/ink.js makes it and the server takes it. The generated
+ * A stroke, as app/engine/ink.ts makes it and the server takes it. The generated
  * client only knows that `strokes` is some JSON: `mark.strokes as Stroke[]`.
  */
 export type Stroke = {

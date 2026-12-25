@@ -258,7 +258,7 @@ export class LeafMesh {
       }
   }
 
-  /** It has been given a shape of its own (a jump's block, jump.js); `R` is set there too. */
+  /** It has been given a shape of its own (a jump's block, jump.ts); `R` is set there too. */
   shaped() {
     this.mesh.material = this.airMat;
     this.normals();

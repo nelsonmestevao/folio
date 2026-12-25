@@ -1,8 +1,15 @@
 // Puts Folio on the page: the elements its interface is made of, and the app that draws the room behind them.
 
-import { App } from './main.js';
+import { App } from "./main.ts";
 
-// .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js
+declare global {
+  interface Window {
+    /** The app, for the console and for the tests */
+    folio: App;
+  }
+}
+
+// .s: only on the shelf; .r: only while a book is open. Icons and names: ui.ts
 const PAGE = `
 <canvas id="stage" aria-label="Bookshelf"></canvas>
 
@@ -109,18 +116,18 @@ const PAGE = `
 <input type="file" id="backup-input" accept=".zip,application/zip" hidden>
 `;
 
-let app = null;
+let app: App | null = null;
 
 /** Start Folio inside `root`. There is one a page: React may ask twice in development, and gets the same one. */
-export function mount(root) {
+export function mount(root: HTMLElement) {
   if (app) return app;
   root.innerHTML = PAGE;
   app = new App();
   window.folio = app;
   app.init().catch((err) => {
     console.error(err);
-    const p = document.createElement('p');
-    p.style.cssText = 'position:fixed;left:16px;bottom:60px;font:12px monospace';
+    const p = document.createElement("p");
+    p.style.cssText = "position:fixed;left:16px;bottom:60px;font:12px monospace";
     p.textContent = `Could not start: ${err.message || err}`;
     document.body.append(p);
   });

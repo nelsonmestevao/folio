@@ -1,7 +1,7 @@
 // The words of a book: read once, page by page, from the PDF (a scan has them if it was put through text recognition),
 // kept, and searched the way a reader of old books looks for a word: Greek without its accents and breathings, ς as σ, v
 // as u and j as i, a word broken at the line's end as the whole word. For the pages you can see, also where every letter
-// stands, so that words can be marked, picked up and highlighted (words.js). And from the numbers printed at the heads
+// stands, so that words can be marked, picked up and highlighted (words.ts). And from the numbers printed at the heads
 // and feet of the pages, which page is called what.
 
 import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";

@@ -689,8 +689,8 @@ function labelOf(look: Look, seed: string) {
 const GOLD = "#d9ab5f";
 const foilOf = (look: Look) => (luminance(look.cloth) < 0.3 ? look.accent : look.ink);
 
-/** What stamps a spine: how its styles are called by the ones who look after a book's details (ui.js). */
-export const SPINES = [
+/** What stamps a spine: how its styles are called by the ones who look after a book's details (ui.ts). */
+export const SPINES: { key: NonNullable<Look["spineStyle"]>; label: string }[] = [
   { key: "serif", label: "Lettering" },
   { key: "mono", label: "Label" },
   { key: "sans", label: "Compartments" },
