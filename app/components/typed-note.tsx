@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 
+import { Ask } from "@/components/confirm";
 import { IconButton } from "@/components/icon";
 import { PAPER_DOTS, RIBBON_DOTS } from "@/components/ink-tools";
 import { RadioGroup } from "@/components/radio-group";
@@ -11,6 +12,7 @@ import { LONGEST } from "@/engine/typed.ts";
 import { useEngine } from "@/hooks/use-engine";
 import { reachable, useFocusInside } from "@/hooks/use-focus-inside";
 import { useSpot } from "@/hooks/use-spot";
+import { shorten } from "@/lib/messages";
 
 /** On a phone the keyboard takes a part of the window: this is what it leaves. */
 function seen() {
@@ -76,6 +78,9 @@ function Editor({ typing }: { typing: TypingView }) {
   const controls = useRef<HTMLDivElement>(null);
   const { width, pad, lead } = typing.field;
   const [range, setRange] = useState<[number, number]>([0, 0]);
+  const [asking, setAsking] = useState(false);
+  const asked = useRef(false);
+  const bin = useRef<HTMLButtonElement>(null);
 
   function select(input: HTMLTextAreaElement) {
     const { selectionStart, selectionEnd } = input;
@@ -107,8 +112,14 @@ function Editor({ typing }: { typing: TypingView }) {
     };
     view?.addEventListener("resize", resize);
     return () => view?.removeEventListener("resize", resize);
-  }, [hand, onPaper, full]);
+  }, [hand, onPaper, full, asking]);
   useFocusInside(box, "rb-type", { toBefore: true });
+  // The note is kept: the focus goes back to the bin, unless someone went on typing.
+  useLayoutEffect(() => {
+    if (!asking && asked.current && document.activeElement !== field.current)
+      bin.current?.focus({ preventScroll: true });
+    asked.current = asking;
+  }, [asking]);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Tab") {
@@ -120,6 +131,7 @@ function Editor({ typing }: { typing: TypingView }) {
       }
     }
     const command =
+      !asking &&
       (event.ctrlKey || event.metaKey) &&
       !event.altKey &&
       !event.shiftKey &&
@@ -132,7 +144,9 @@ function Editor({ typing }: { typing: TypingView }) {
     }
     // (they would turn the page, or take up another tool)
     if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
-    if (event.key === "Escape" && !event.nativeEvent.isComposing) act().closeNote();
+    if (event.key !== "Escape" || event.repeat || event.nativeEvent.isComposing) return;
+    if (asking) setAsking(false);
+    else act().closeNote();
   }
 
   return (
@@ -151,7 +165,12 @@ function Editor({ typing }: { typing: TypingView }) {
           lineHeight: lead,
           padding: `${pad}em`,
         }}
-        onFocus={({ currentTarget }) => select(currentTarget)}
+        // (Tab stays with the question. A tap on the words keeps the note.)
+        tabIndex={asking ? -1 : undefined}
+        onFocus={({ currentTarget }) => {
+          setAsking(false);
+          select(currentTarget);
+        }}
         onSelect={({ currentTarget }) => select(currentTarget)}
         dir="auto"
         aria-label="What the note says"
@@ -166,78 +185,104 @@ function Editor({ typing }: { typing: TypingView }) {
       />
       <div ref={controls} className="pop">
         <p id="typed-full" role="status">
-          {full ? "There is no room for more here." : null}
+          {full && !asking ? "There is no room for more here." : null}
         </p>
-        <div className="line">
-          <Handle />
-          {onPaper ? <Handle resize /> : null}
-          <IconButton icon="trash" name="Delete this note" onClick={() => act().deleteNote()} />
-          <IconButton icon="check" name="Done" data-act="done" onClick={() => act().closeNote()} />
-        </div>
-        <div className="line">
-          <select
-            aria-label="Note typeface"
-            value={hand ? "hand" : "type"}
-            onChange={(event) => act().styleNote(event.target.value === "hand", points)}
+        {asking ? (
+          <Ask
+            question="Delete this note?"
+            keep="Keep note"
+            sure="Delete note"
+            onNo={() => setAsking(false)}
+            onYes={() => act().deleteNote()}
           >
-            <option value="type">Typewriter</option>
-            <option value="hand">Handwriting</option>
-          </select>
-          <button
-            className="ib"
-            aria-label="Smaller letters"
-            title="Smaller letters"
-            disabled={points <= 5}
-            onClick={() => act().styleNote(hand, points - 1)}
-          >
-            −
-          </button>
-          <output aria-label="Size in points">{points}</output>
-          <button
-            className="ib"
-            aria-label="Larger letters"
-            title="Larger letters"
-            disabled={points >= 18}
-            onClick={() => act().styleNote(hand, points + 1)}
-          >
-            +
-          </button>
-        </div>
-        <div className="line">
-          <RadioGroup
-            className="inks"
-            label="Ink"
-            value={ink ?? undefined}
-            options={RIBBON_DOTS}
-            onPick={(id) => act().dyeNote("color", id)}
-          />
-          {styles.map(({ style, name, icon, key }) => (
-            <button
-              type="button"
-              className="ib"
-              key={style}
-              aria-label={name}
-              aria-keyshortcuts={`Control+${key} Meta+${key}`}
-              title={name + " · Selected words or the whole note"}
-              aria-pressed={hasStyle(typing[style], ...range)}
-              onClick={() => format(style)}
-            >
-              {icon}
-            </button>
-          ))}
-        </div>
-        {onPaper ? (
-          <div className="line">
-            <RadioGroup
-              className="inks"
-              label="Post-it"
-              value={paper ?? undefined}
-              options={PAPER_DOTS}
-              onPick={(id) => act().dyeNote("paper", id)}
-            />
-            <IconButton icon="fold" name="Fold it away" onClick={() => act().foldNote()} />
-          </div>
-        ) : null}
+            <span id="note-words" dir="auto">
+              “{shorten(text.trim().replace(/\s+/g, " "))}”
+            </span>
+          </Ask>
+        ) : (
+          <>
+            <div className="line">
+              <Handle />
+              {onPaper ? <Handle resize /> : null}
+              <IconButton
+                ref={bin}
+                icon="trash"
+                name="Delete this note"
+                onClick={() => (text.trim() ? setAsking(true) : act().deleteNote())}
+              />
+              <IconButton
+                icon="check"
+                name="Done"
+                data-act="done"
+                onClick={() => act().closeNote()}
+              />
+            </div>
+            <div className="line">
+              <select
+                aria-label="Note typeface"
+                value={hand ? "hand" : "type"}
+                onChange={(event) => act().styleNote(event.target.value === "hand", points)}
+              >
+                <option value="type">Typewriter</option>
+                <option value="hand">Handwriting</option>
+              </select>
+              <button
+                className="ib"
+                aria-label="Smaller letters"
+                title="Smaller letters"
+                disabled={points <= 5}
+                onClick={() => act().styleNote(hand, points - 1)}
+              >
+                −
+              </button>
+              <output aria-label="Size in points">{points}</output>
+              <button
+                className="ib"
+                aria-label="Larger letters"
+                title="Larger letters"
+                disabled={points >= 18}
+                onClick={() => act().styleNote(hand, points + 1)}
+              >
+                +
+              </button>
+            </div>
+            <div className="line">
+              <RadioGroup
+                className="inks"
+                label="Ink"
+                value={ink ?? undefined}
+                options={RIBBON_DOTS}
+                onPick={(id) => act().dyeNote("color", id)}
+              />
+              {styles.map(({ style, name, icon, key }) => (
+                <button
+                  type="button"
+                  className="ib"
+                  key={style}
+                  aria-label={name}
+                  aria-keyshortcuts={`Control+${key} Meta+${key}`}
+                  title={name + " · Selected words or the whole note"}
+                  aria-pressed={hasStyle(typing[style], ...range)}
+                  onClick={() => format(style)}
+                >
+                  {icon}
+                </button>
+              ))}
+            </div>
+            {onPaper ? (
+              <div className="line">
+                <RadioGroup
+                  className="inks"
+                  label="Post-it"
+                  value={paper ?? undefined}
+                  options={PAPER_DOTS}
+                  onPick={(id) => act().dyeNote("paper", id)}
+                />
+                <IconButton icon="fold" name="Fold it away" onClick={() => act().foldNote()} />
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

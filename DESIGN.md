@@ -79,6 +79,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.
+- The bin asks in the place of the controls. The question shows the note's first words, and the focus starts on Keep note. After that, a toast offers Undo until something else is done.
 
 ## Touch and small screens
 

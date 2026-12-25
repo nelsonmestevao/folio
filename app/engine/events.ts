@@ -62,7 +62,7 @@ export type Toast = {
   text: string;
   /** 0 … 1: how far along something is */
   done: number | null;
-  action: "sign-in" | "save" | "uploads" | null;
+  action: "sign-in" | "save" | "uploads" | "undo-note" | null;
 };
 
 /**
@@ -382,6 +382,8 @@ export type EngineActions = {
   layNote(cancel?: boolean): void;
   foldNote(): void;
   deleteNote(): void;
+  /** Bring back the note that was just deleted */
+  restoreNote(): void;
   closeNote(): void;
   // the open book's own panel
   showPart(part: BookPart): void;

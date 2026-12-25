@@ -4,7 +4,7 @@
 import { clamp } from "./anim.ts";
 import { engineState, spots } from "./events.ts";
 import type { PageHit } from "./gestures.ts";
-import { inkSettings, MARKER_COLORS, TYPE_COLORS } from "./ink.ts";
+import { type InkLayer, inkSettings, MARKER_COLORS, TYPE_COLORS } from "./ink.ts";
 import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
 import { type NoteStyle, toggleStyle } from "./note-text.ts";
 import type { ReaderPart } from "./reader-part.ts";
@@ -51,6 +51,8 @@ export class Typing {
   declare aim: { page: number; u: number; v: number; waiting?: "point" | "tap" } | null;
   declare beforeNote: { zoom: number; x: number; y: number } | null;
   declare lastNote: TypedNote | null;
+  /** The deletion that the toast offers to undo, as it lies on the undo stack */
+  declare deleted: InkLayer["undoStack"][number] | null;
 
   /** Lines, illustrations and other notes all take up space. */
   printOf(page: number) {
@@ -206,6 +208,7 @@ export class Typing {
 
   openNote(page: number, was: TypedNote | null, now = was!) {
     this.clearAim();
+    this.withdrawUndo();
     this.dropPicked();
     if (!this.zoomed) {
       this.beforeNote = { zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y };
@@ -336,11 +339,31 @@ export class Typing {
     this.finishTyping();
   }
 
+  /** It goes with the words it has now, so that Undo brings back what was just typed too. */
   deleteNote() {
-    const { typing } = this.ink;
+    const { ink } = this;
+    const { typing } = ink;
     if (!typing) return;
-    this.ink.retype({ ...typing.now, t: "" });
+    const before = ink.undoStack.length;
     this.finishTyping();
+    if (typing.now.t.trim()) ink.swap(typing.page, typing.now, null);
+    if (ink.undoStack.length === before) return; // (it was new, and nothing was on it)
+    this.deleted = ink.undoStack.at(-1)!;
+    this.updateBar();
+    this.app.invalidate();
+    this.app.ui.toast("Note deleted", 9000, null, "undo-note");
+  }
+
+  /** Undo in the toast. It takes back that deletion, and never what was done since. */
+  restoreNote() {
+    const { deleted } = this;
+    this.withdrawUndo();
+    if (deleted && this.ink.undoStack.at(-1) === deleted) this.undo();
+  }
+
+  withdrawUndo() {
+    this.deleted = null;
+    if (engineState.get().toast.action === "undo-note") this.app.ui.hideToast();
   }
 
   unfold(page: number, s: TypedNote) {
@@ -446,6 +469,8 @@ export class Typing {
 
   /** Each frame: the editor goes along with its page, and shuts when that is turned. */
   followTyping() {
+    // (something else was done or undone since)
+    if (this.deleted && this.ink.undoStack.at(-1) !== this.deleted) this.withdrawUndo();
     if (
       this.aim &&
       (this.flights.length ||

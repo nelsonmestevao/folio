@@ -30,6 +30,11 @@ export function Toast() {
           See why
         </button>
       ) : null}
+      {action === "undo-note" ? (
+        <button type="button" className="btn" onClick={() => act().restoreNote()}>
+          Undo
+        </button>
+      ) : null}
     </div>
   );
 }

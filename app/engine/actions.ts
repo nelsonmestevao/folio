@@ -179,6 +179,7 @@ export function actionsOf(app: App): EngineActions {
     layNote: (cancel) => reader.layNote(cancel),
     foldNote: () => reader.foldNote(),
     deleteNote: () => reader.deleteNote(),
+    restoreNote: () => reader.restoreNote(),
     closeNote: () => void reader.finishTyping(),
 
     showPart: (part) => ui.contents.showPart(part),

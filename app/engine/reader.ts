@@ -405,6 +405,7 @@ export class Reader {
     this.saveSpread(); // (as long as it is known where you were)
     if (this.follow) this.followEnd();
     this.finishTyping();
+    this.withdrawUndo();
     this.toOpen = null;
     this.ink && this.ink.cancel();
     this.closeText();
