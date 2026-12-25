@@ -116,6 +116,20 @@ type PageOf = { page: number; strokes: Stroke[] };
 /** The server takes about 6 MB and 400 of each at once. */
 const MOST = 400;
 
+/** The reader may need to move these marks to a new layout before we send them. */
+export function marksFromBackup(entries: unknown, pages: number) {
+  const marks = new Map<number, Stroke[]>();
+  if (!Array.isArray(entries)) return marks;
+  for (const entry of entries) {
+    if (!Array.isArray(entry)) continue;
+    const [page, strokes] = entry;
+    if (!Number.isInteger(page) || page < 1 || page > pages || !Array.isArray(strokes)) continue;
+    const kept = clean(strokes);
+    if (kept.length) marks.set(page, kept);
+  }
+  return marks;
+}
+
 /** A page that the server would never take: it is too large on its own. */
 export const tooFull = ({ strokes }: PageOf) => bytesOf(clean(strokes)) > MAX_PAGE_BYTES;
 

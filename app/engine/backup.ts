@@ -3,7 +3,7 @@
 // you were, bookmarks, all you marked and wrote, and the settings. Bringing one back never takes anything away.
 import { bookmarksOf, isColour, safeLook } from "../lib/local-books.ts";
 import { shorten } from "../lib/messages.ts";
-import { tooFull } from "../lib/notes.ts";
+import { marksFromBackup, tooFull } from "../lib/notes.ts";
 import { fingerprintOf, mapFrom, mapToJson, outlineFor } from "../lib/upload.ts";
 import { loadShelves, saveShelves, type Shelf } from "./arrange.ts";
 import { fromOf, relay } from "./leaves.ts";
@@ -241,7 +241,7 @@ export async function restoreBackup(
       bookmarks: Array.isArray(kept.bookmarks) ? kept.bookmarks.filter(Number.isInteger) : [],
       pageTone: isColour(kept.pageTone) ? kept.pageTone : null,
     };
-    const marks: Marks = new Map((lib.marks || {})[was.id] || []);
+    const marks = marksFromBackup(lib.marks?.[was.id], was.pages);
     const text = made && parts.get(made.src);
     const map = await mapIn(parts, made);
     try {
