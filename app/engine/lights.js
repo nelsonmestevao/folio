@@ -7,7 +7,7 @@
 // a page facing it from one centimetre away, so it falls off as real light does.
 
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep } from './anim.js';
+import { clamp, lerp, smoothstep } from './anim.ts';
 
 // ------------------------------------------------------------------ colour of light
 // Colours for paper (black-body hues, held back the way your eye settles into a warm light).

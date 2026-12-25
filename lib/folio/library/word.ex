@@ -1,7 +1,7 @@
 defmodule Folio.Library.Word do
   @moduledoc """
   The name of something in the engine, like a style, a typeface or a paper in
-  `app/engine/type/styles.js`: up to 40 letters, digits and dashes.
+  `app/engine/type/styles.ts`: up to 40 letters, digits and dashes.
   """
 
   use Ash.Type.NewType,

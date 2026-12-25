@@ -1,12 +1,12 @@
-// How a book made from a text is set (textbook.js, type/): what it looks like in each style, on small pictures of its own
+// How a book made from a text is set (textbook.ts, type/): what it looks like in each style, on small pictures of its own
 // first page, and the few things there are to change about one. A book lying open is set anew where it lies.
-import { ICON, nameIt } from './icons.js';
+import { ICON, nameIt } from './icons.ts';
 import { PAPER_TYPES } from './paper.js';
-import { openPdf, renderPageToCanvas } from './pdfdoc.js';
-import * as store from './store.js';
-import { abandon, keepChoice, newChoice, typeset, writtenIn } from './textbook.js';
-import { CURIOS, START, STEPS, STYLES, TYPES, lookFor } from './type/styles.js';
-import { $, choose, esc, fill, slider } from './ui-common.js';
+import { openPdf, renderPageToCanvas } from './pdfdoc.ts';
+import * as store from './store.ts';
+import { abandon, keepChoice, newChoice, typeset, writtenIn } from './textbook.ts';
+import { CURIOS, START, STEPS, STYLES, TYPES, lookFor } from './type/styles.ts';
+import { $, choose, esc, fill, slider } from './ui-common.ts';
 import { FACE_TILES, SKIN_TILES, tile } from './ui-pictures.js';
 
 const NAMES = {
@@ -98,7 +98,7 @@ export class TypeUI {
     this.syncType();
   }
 
-  /** What the book is, told as styles.js wants to know it. */
+  /** What the book is, told as styles.ts wants to know it. */
   typeStory(text) {
     const suits = text.suits || [];
     return { lang: text.lang, greek: suits.includes('roll') ? 1 : 0, han: suits.includes('song') };

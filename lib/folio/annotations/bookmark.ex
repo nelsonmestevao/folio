@@ -3,7 +3,7 @@ defmodule Folio.Annotations.Bookmark do
   A page that one person marked in a book, with a name if they gave it one.
 
   It has the number of the page and not of the spread, which depends on how the
-  leaves are laid (`app/engine/leaves.js`).
+  leaves are laid (`app/engine/leaves.ts`).
   """
 
   use Ash.Resource,

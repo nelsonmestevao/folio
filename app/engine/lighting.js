@@ -10,7 +10,7 @@
 // drawn (roomlight.js; booklight.js for the open book), and keeps the settings.
 
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep } from './anim.js';
+import { clamp, lerp, smoothstep } from './anim.ts';
 import { makeLight } from './lights.js';
 import { DAY, roomLight } from './roomlight.js';
 import { roomUniforms } from './room.js';

@@ -3,8 +3,8 @@
 import { FLAG } from './markers.js';
 import { SHELF_Z } from './shelf.js';
 import * as THREE from 'three';
-import { lerp, smoothstep } from './anim.js';
-import { DEG, READ_PITCH, _P, _T, _e, _q, _v } from './reader-common.js';
+import { lerp, smoothstep } from './anim.ts';
+import { DEG, READ_PITCH, _P, _T, _e, _q, _v } from './reader-common.ts';
 
 // The reading view. The open book is fitted to the whole screen, measured as it
 // projects (its boards, stacks and spine, and room for its bookmark flags above the head), with a small margin; the

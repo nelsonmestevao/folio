@@ -186,13 +186,13 @@ defmodule Folio.Library.Book do
     end
 
     attribute :cut, :integer do
-      description "The page the leaves begin with when page 1 is the cover (app/engine/leaves.js)"
+      description "The page the leaves begin with when page 1 is the cover (app/engine/leaves.ts)"
       public? true
       constraints min: 1, max: 100_000
     end
 
     attribute :from, :integer do
-      description "The page on the front of the first leaf (app/engine/leaves.js)"
+      description "The page on the front of the first leaf (app/engine/leaves.ts)"
       public? true
       constraints min: 1, max: 100_000
     end

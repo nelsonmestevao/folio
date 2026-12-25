@@ -9,4 +9,7 @@
 
 @source "../css";
 @source "../../app";
+/* The engine has its own CSS. Tailwind would take words in its code, like "ring",
+   for classes, and change the look of the ones with that name. */
+@source not "../../app/engine";
 @source "../../lib/folio_web";

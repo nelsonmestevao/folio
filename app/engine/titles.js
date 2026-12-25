@@ -3,7 +3,7 @@
 // one after the other as a title comes to the front, and the books pass before them.
 
 import * as THREE from 'three';
-import { clamp, lerp, smoothDamp, smoothstep } from './anim.js';
+import { clamp, lerp, smoothDamp, smoothstep } from './anim.ts';
 import { SHELF_Z } from './shelf.js';
 import { roomLight } from './roomlight.js';
 

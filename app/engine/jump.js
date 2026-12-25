@@ -10,7 +10,7 @@ import { NARC, STATIONS, layer, layerOf } from './block.js';
 import { LV, NN, NR } from './airleaf.js';
 import { clearLight } from './lightfield.js';
 import { Piece } from './openbook.js';
-import { clamp, easeInOutSine, lerp, smoothstep } from './anim.js';
+import { clamp, easeInOutSine, lerp, smoothstep } from './anim.ts';
 
 const NC = NARC + 1;
 const Q = 6; // layers drawn through its thickness

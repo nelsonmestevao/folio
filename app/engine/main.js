@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
 import { Lighting } from './lighting.js';
-import { Palette, WALLS } from './palette.js';
+import { Palette, WALLS } from './palette.ts';
 import { Stage } from './stage.js';
 import { LampShow } from './lampshow.js';
 import { Titles } from './titles.js';
@@ -13,18 +13,18 @@ import { loadBindings, setDefaultBinding } from './binding.js';
 import { restyleBookMaterials } from './book3d.js';
 import { UI } from './ui.js';
 import { Loupe } from './loupe.js';
-import * as store from './store.js';
-import { makeBackup, openBackup, restoreBackup } from './backup.js';
-import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './library.js';
-import { fromFor, fromOf, relay } from './leaves.js';
-import { openPdf, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
-import { COVER_V, coverCut, judgeCover } from './cover.js';
-import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.js';
+import * as store from './store.ts';
+import { makeBackup, openBackup, restoreBackup } from './backup.ts';
+import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './library.ts';
+import { fromFor, fromOf, relay } from './leaves.ts';
+import { openPdf, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.ts';
+import { COVER_V, coverCut, judgeCover } from './cover.ts';
+import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.ts';
 import { chooseLook, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
-import { resetBook } from './textbook.js';
+import { resetBook } from './textbook.ts';
 import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
-import { clamp, lerp } from './anim.js';
+import { clamp, lerp } from './anim.ts';
 
 const DEG = Math.PI / 180;
 const FOV = 18;
@@ -268,7 +268,7 @@ export class App {
   }
 
   /**
-   * A cover printed on the outside is not a page inside as well (leaves.js): when that has changed for a book, or more is
+   * A cover printed on the outside is not a page inside as well (leaves.ts): when that has changed for a book, or more is
    * known about it, its pages are laid on the leaves anew. Whether anything changed (then it wants saving).
    */
   async lay(meta) {
@@ -355,7 +355,7 @@ export class App {
   }
 
   /**
-   * Page 1 is on the outside of this book: is that right (cover.js)? If it only got there by its colour, as it did before
+   * Page 1 is on the outside of this book: is that right (cover.ts)? If it only got there by its colour, as it did before
    * COVER_V 2, it comes back inside and the book gets a cloth like any other; what you chose yourself stays. A page of print
    * is inside either way. `doc` is null for a very large file: its cover's picture and its paper's colour have to do.
    */
@@ -550,7 +550,7 @@ export class App {
   }
 
   /**
-   * A book made from a text is set in another way (textbook.js); lying open, it stays open at your place. step(0 … 1).
+   * A book made from a text is set in another way (textbook.ts); lying open, it stays open at your place. step(0 … 1).
    */
   resetText(id, choice, step = null) {
     const go = () => this.resetNow(id, choice, step);
@@ -963,7 +963,7 @@ export class App {
     return true;
   }
 
-  /** Everything in one file (backup.js). */
+  /** Everything in one file (backup.ts). */
   async backUp() {
     if (this.backing) return;
     this.backing = true;

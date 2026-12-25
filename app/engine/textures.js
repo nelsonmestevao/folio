@@ -2,7 +2,7 @@
 // while the real one is drawn. (Lettering and ornament: stamping.js. Paper: papermaps.js. Cloth and leather: binding.js.)
 
 import * as THREE from 'three';
-import { hash01, rng, clamp } from './anim.js';
+import { hash01, rng, clamp } from './anim.ts';
 import { defaultBinding } from './binding.js';
 
 export const FONTS = {
@@ -79,7 +79,10 @@ export function clothify(hex) {
   return hslToHex(h, clamp(s * 0.85, 0.04, 0.62), clamp(l, 0.16, 0.74));
 }
 
-/** Choose the binding look for a book. */
+/**
+ * Choose the binding look for a book.
+ * @returns {import('./types.ts').Look}
+ */
 export function chooseLook(id, title, analysis) {
   const r = rng(hash01(id + title));
   let cloth;

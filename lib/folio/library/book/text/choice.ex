@@ -1,7 +1,7 @@
 defmodule Folio.Library.Book.Text.Choice do
   @moduledoc """
   What a person picked for the typesetting. Nothing means that the style decides.
-  `lookFor` in `app/engine/type/styles.js` reads it.
+  `lookFor` in `app/engine/type/styles.ts` reads it.
   """
 
   use Ash.Resource, data_layer: :embedded, extensions: [AshTypescript.Resource]

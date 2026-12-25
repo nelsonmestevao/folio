@@ -1,10 +1,10 @@
 // The room: what light you read by, the wall, the board the books stand on.
-import { ICON, nameIt } from './icons.js';
+import { ICON, nameIt } from './icons.ts';
 import { DIM, LIGHTS } from './lighting.js';
 import { PLANK_STYLES } from './shelfdeco.js';
-import { WALLS } from './palette.js';
+import { WALLS } from './palette.ts';
 import { themePalette } from './textures.js';
-import { $, choose, fill, slider } from './ui-common.js';
+import { $, choose, fill, slider } from './ui-common.ts';
 import { BOARD_TILES, LIGHT_TILES, tile } from './ui-pictures.js';
 
 const CANDLE_KEY = 'folio.candle.min';
