@@ -150,8 +150,11 @@ const good = (n: unknown): n is number =>
  * The strokes without what the server would refuse. One bad number would keep the whole page from being saved, for good:
  * so a bad point goes, and a stroke only when nothing of it is left.
  */
-export function clean(strokes: Stroke[]): Stroke[] {
-  return strokes.flatMap((s) => (fine(s) ? [s] : mend(s)));
+export function clean(strokes: (Stroke | null)[]): Stroke[] {
+  return strokes.flatMap((s) => {
+    if (!s) return [];
+    return fine(s) ? [s] : mend(s);
+  });
 }
 
 const between0 = (n: unknown, high: number) => good(n) && n >= 0 && n <= high;
@@ -226,8 +229,7 @@ function fine(s: Stroke) {
 }
 
 function mend(s: Stroke): Stroke[] {
-  if (!s || !TOOLS.includes(s.tool) || !between0(s.w, MAX_NUMBER) || !Array.isArray(s.pts))
-    return [];
+  if (!TOOLS.includes(s.tool) || !between0(s.w, MAX_NUMBER) || !Array.isArray(s.pts)) return [];
   const kept = [];
   for (let i = 0; 2 * i + 1 < s.pts.length; i++)
     if (good(s.pts[2 * i]) && good(s.pts[2 * i + 1])) kept.push(i);

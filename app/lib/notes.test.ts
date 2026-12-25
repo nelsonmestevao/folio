@@ -1,6 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { bookmarksServer, failureOf, importParts, notesServer, openStores } from "./notes";
+import {
+  bookmarksServer,
+  failureOf,
+  importParts,
+  marksFromBackup,
+  notesServer,
+  openStores,
+} from "./notes";
 import type { AshRpcError } from "./rpc";
 import type { Stroke } from "./strokes";
 
@@ -117,4 +124,30 @@ test("strokes of a backup with numbers that are none are left out", () => {
     [],
   );
   expect(parts).toEqual([{ marks: [{ page: 1, strokes: [x] }], bookmarks: [] }]);
+});
+
+test("a broken stroke leaves the other strokes and bookmarks in the import", () => {
+  const marks = marksFromBackup([[1, [x, null, x]]], 1);
+  const bookmarks = [{ page: 1, name: "Here" }];
+  const pages = [...marks].map(([page, strokes]) => ({ page, strokes }));
+  expect(importParts(pages, bookmarks)).toEqual([
+    { marks: [{ page: 1, strokes: [x, x] }], bookmarks },
+  ]);
+});
+
+test("only readable marks go along when a backup's text has been set again", () => {
+  const pages = [
+    null,
+    [1, [null, x]],
+    [2, null],
+    [3, [null]],
+    ["four", [x]],
+    [5, [{ ...x, pts: [0.1, 0.2, null, 0.4] }]],
+    [6, [x]],
+  ];
+  expect([...marksFromBackup(pages, 5)]).toEqual([
+    [1, [x]],
+    [5, [x]],
+  ]);
+  expect(marksFromBackup({}, 5).size).toBe(0);
 });
