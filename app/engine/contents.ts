@@ -83,6 +83,11 @@ export class Contents {
     return outline || meta.outline || [];
   }
 
+  chapterAt(page: number) {
+    const lines = this.outline();
+    return lines[lineAt(lines, page, { rtl: !!this.reader.meta.rtl, solo: true })]?.title;
+  }
+
   private view(part: BookPart) {
     const r = this.reader;
     const { meta, solo } = r;

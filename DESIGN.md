@@ -62,6 +62,8 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 ## While reading
 
+- Turn to a page only when the whole entry matches. Say how to correct it beside the field. A PDF page number in brackets works even when the printed number is different.
+- While sliding or typing, show the page, its chapter and any bookmark. Let go of the slider or press Enter to turn there.
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
 - They make room at once when a stroke begins.
 - While a note is typed they stay away. The page comes closer and the controls stand beside the note.

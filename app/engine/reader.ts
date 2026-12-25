@@ -333,6 +333,7 @@ export class Reader {
         this.requestPage(d.from, 1);
         this.requestPage(d.from - 1, 1);
         readOutline(doc).then((o) => {
+          if (this.visit !== visit || this.phase === "closing") return;
           this.outline = o;
           app.ui.syncPanel();
         });

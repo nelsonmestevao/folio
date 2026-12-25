@@ -19,26 +19,30 @@ export function GoToPage() {
 
   return (
     <Popover id="goto" by="rb-pages" label="Go to a page" over="tray">
-      {view ? <Slide view={view} /> : null}
+      {view ? <Slide key={view.at} view={view} /> : null}
     </Popover>
   );
 }
 
 function Slide({ view }: { view: GotoView }) {
   const { at, first, pages, last, flags } = view;
-  // (a choice is over when the pages turn meanwhile: then the slider is where you are)
-  const [choice, setChoice] = useState({ from: at, page: at });
-  const page = choice.from === at ? choice.page : at;
-  const pick = (next: number) => setChoice({ from: at, page: next });
-  // What is typed as a number; null while the field is not in use
+  const [picked, pick] = useState(at);
   const [typed, setTyped] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const target = typed === null ? picked : act().pageCalled(typed, picked, first);
+  const page = target ?? picked;
+  const invalid = target === null;
   const range = useRef<HTMLInputElement>(null);
   const byKeys = useRef(false);
   const name = act().pageName(page);
 
+  function go() {
+    if (target !== null) act().jumpTo(target);
+  }
+
   // (the browser says so once it was let go. A key only moves it: Enter goes there.)
   const letGo = useEffectEvent(() => {
-    if (!byKeys.current) act().jumpTo(page);
+    if (!byKeys.current) go();
   });
   useEffect(() => {
     const el = range.current;
@@ -50,18 +54,22 @@ function Slide({ view }: { view: GotoView }) {
   function onEnter(event: KeyboardEvent) {
     if (!enterPressed(event)) return;
     event.preventDefault(); // (the focus goes back to a button, and must not press it)
-    act().jumpTo(page);
-  }
-  function type(text: string) {
-    setTyped(text);
-    const found = act().pageCalled(text, page);
-    if (found) pick(found);
+    go();
   }
 
-  const share = (page - first) / Math.max(1, pages - first);
+  const share = (n: number) => (n - first) / Math.max(1, pages - first);
 
   return (
     <>
+      {invalid ? (
+        <div id="goto-error" role="alert">
+          {view.plain
+            ? `Enter a page number from ${first} to ${pages}.`
+            : `Enter a printed page label or a PDF page from (${first}) to (${pages}).`}
+        </div>
+      ) : (
+        <Preview view={view} page={page} name={name} />
+      )}
       <div className="goto-track">
         <input
           ref={range}
@@ -72,17 +80,20 @@ function Slide({ view }: { view: GotoView }) {
           min={first}
           max={pages}
           value={page}
-          style={{ "--v": share.toFixed(4) } as CSSProperties}
+          style={{ "--v": share(page).toFixed(4) } as CSSProperties}
           onPointerDown={() => (byKeys.current = false)}
-          onChange={(event) => pick(+event.target.value)}
+          onChange={(event) => {
+            setTyped(null);
+            pick(+event.target.value);
+          }}
           onKeyDown={(event) => {
             byKeys.current = true;
             onEnter(event);
           }}
         />
         <div id="goto-flags" aria-hidden="true">
-          {flags.map((along) => (
-            <i key={along} style={{ left: `${along.toFixed(2)}%` }} />
+          {flags.map((flag) => (
+            <i key={flag} style={{ left: `${(100 * share(flag)).toFixed(2)}%` }} />
           ))}
         </div>
       </div>
@@ -91,17 +102,29 @@ function Slide({ view }: { view: GotoView }) {
           type="text"
           id="goto-num"
           aria-label="Page"
-          inputMode="numeric"
+          inputMode={view.plain ? "numeric" : "text"}
           enterKeyHint="go"
           autoComplete="off"
+          value={typed ?? (editing ? "" : name)}
+          aria-invalid={invalid}
           placeholder={name}
-          value={typed ?? name}
-          onFocus={() => setTyped("")}
-          onBlur={() => setTyped(null)}
-          onChange={(event) => type(event.target.value)}
+          aria-describedby={invalid ? "goto-error" : undefined}
+          onFocus={() => setEditing(true)}
+          onBlur={() => {
+            setEditing(false);
+            // Keep the physical page when its printed number is changed.
+            if (target !== null) {
+              pick(target);
+              setTyped(null);
+            }
+          }}
+          onChange={(event) => setTyped(event.target.value)}
           onKeyDown={onEnter}
         />
         <span id="goto-of">/ {last}</span>
+        <button type="button" className="btn main" disabled={invalid} onClick={go}>
+          Go
+        </button>
       </div>
       {/* what is printed on this page, where Folio couldn't tell: from here on the pages are called by that */}
       <label className="goto-own">
@@ -109,14 +132,60 @@ function Slide({ view }: { view: GotoView }) {
         <TextField
           type="text"
           id="goto-own"
+          disabled={invalid}
           inputMode="numeric"
           value={name.startsWith("(") ? "" : name}
           onSave={(value) => {
-            const printed = parseInt(value, 10);
-            act().numberPage(page, Number.isFinite(printed) ? printed : null);
+            const label = value.trim();
+            if (!label) act().numberPage(page, null);
+            else if (/^\d+$/.test(label) && Number.isSafeInteger(+label) && +label > 0) {
+              act().numberPage(page, +label);
+            }
           }}
         />
       </label>
     </>
+  );
+}
+
+function Preview({ view, page, name }: { view: GotoView; page: number; name: string }) {
+  const chapter = act().chapterAt(page);
+  const flagged = view.flags.includes(page);
+
+  return (
+    <div className="goto-preview" role="status">
+      <Picture key={page} view={view} page={page} flagged={flagged} />
+      <div>
+        <strong>
+          Page {name}
+          {flagged ? " · Bookmarked" : ""}
+        </strong>
+        {chapter ? <span>{chapter}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+function Picture({ view, page, flagged }: { view: GotoView; page: number; flagged: boolean }) {
+  const [picture, setPicture] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!view.loaded) return;
+    // Wait for a pause in sliding. A late picture belongs to the old page.
+    const timer = setTimeout(() => {
+      void act().thumb(page).then(setPicture);
+    }, 90);
+    return () => clearTimeout(timer);
+  }, [page, view.loaded]);
+
+  return (
+    <i
+      aria-hidden="true"
+      className={flagged ? "flagged" : undefined}
+      style={{
+        aspectRatio: String(view.shape),
+        backgroundImage: picture ? `url(${picture})` : undefined,
+      }}
+    />
   );
 }

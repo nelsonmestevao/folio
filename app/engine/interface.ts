@@ -144,6 +144,7 @@ export class UI {
 
   /** Something that a panel shows may have changed. */
   syncPanel() {
+    if (this.popped?.id === "goto") this.syncGoto();
     const { app, details, shelfRow } = this;
     switch (this.panelMode) {
       case "index":
@@ -410,14 +411,16 @@ export class UI {
     if (!s) return;
     const { first, pages } = s;
     const { meta, d } = this.app.reader;
-    const along = (page: number) => (100 * (page - first)) / Math.max(1, pages - first);
     engineState.set({
       goto: {
         at: s.right || s.left || 1,
         first,
         pages,
+        plain: this.app.reader.nums?.plain ?? true,
         last: this.app.reader.pageName(meta.rtl ? first : pages),
-        flags: (meta.bookmarks || []).map((k) => along(pageOf(d.from, pages, k))),
+        loaded: !!this.app.reader.doc,
+        shape: d.Wp / d.Hp,
+        flags: (meta.bookmarks || []).map((k) => pageOf(d.from, pages, k)),
         named: this.named,
       },
     });
