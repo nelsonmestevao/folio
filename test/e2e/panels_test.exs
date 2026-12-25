@@ -82,6 +82,11 @@ defmodule FolioWeb.E2E.PanelsTest do
         "[...folio.reader.flagMeshes.values()].map((m) => m.userData.flag.tone)",
         &assert(&1 == ["#2f5d8a"])
       )
+      # The boards of the open book follow, too.
+      |> evaluate(
+        "folio.reader.model.mats.cloth.uniforms.color.value.getHexString()",
+        &assert(&1 == "2f5d8a")
+      )
     end
 
     test "Escape in the field saves the name, and leaves the panel open", context do
