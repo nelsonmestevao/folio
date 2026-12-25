@@ -32,8 +32,8 @@ export type FlagBox = { l: number; r: number; t: number; b: number; z: number };
 
 // a strip of paper: how wide, how far it sticks out and is stuck down, how far a tap raises it (cm)
 export const FLAG = { W: 0.95, H: 1.5, STUCK: 0.5, LIFT: 0.55 };
-// all in the colour of the book, but no two strips beside each other catch the light alike: how much lighter each is
-const SHADES = [0, -0.04, 0.04];
+// all in the colour of the book, but no two strips beside each other catch the light alike: how bright each is
+const SHADES = [1, 0.75, 1.25];
 const PHI = 0.6180339887;
 
 // ------------------------------------------------------------------ which flags a book has
@@ -42,7 +42,7 @@ const slot = (k: number, off: number) => 0.3 + 0.58 * (((((k + 1) * PHI + off) %
 
 /** The colour of the i-th flag along the edge of a book bound in `cloth`. */
 const toneOf = (cloth: string, i: number) =>
-  "#" + new THREE.Color(cloth).offsetHSL(0, 0, SHADES[i % SHADES.length]).getHexString();
+  "#" + new THREE.Color(cloth).multiplyScalar(SHADES[i % SHADES.length]).getHexString();
 
 /** The flags of a book, one per bookmarked spread: [{ key, kind, k (leaf), page, label (the number printed
  *  there), name (if you gave it one), spread (to open), tone, front, u }]. */

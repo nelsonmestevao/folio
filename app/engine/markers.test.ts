@@ -23,3 +23,12 @@ test("flags beside each other differ a little", () => {
   expect(three).toContain("#335544");
   expect(new Set(three).size).toBe(3);
 });
+
+test("flags on a dark book keep its hue, and don't turn black", () => {
+  for (const tone of tones("#1d2f52", [3, 6, 9])) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(tone.slice(i, i + 2), 16));
+    expect(b).toBeGreaterThan(0x40);
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+  }
+});
