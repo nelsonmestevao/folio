@@ -7,6 +7,7 @@ import { fingerprintOf, tooLarge, UploadError } from "../lib/upload.ts";
 import { bookDims } from "./book3d.ts";
 import { analyseCover, COVER_V, coverCut, judgeCover } from "./cover.ts";
 import { isPdf, isText } from "./filekind.ts";
+import { loadTypewriter } from "./fonts.ts";
 import { strokeLook, strokePolygons } from "./ink.ts";
 import { fromFor, fromOf, startOf } from "./leaves.ts";
 import {
@@ -21,6 +22,7 @@ import {
 import * as store from "./store.ts";
 import { coverOf, saidOf, typeset } from "./textbook.ts";
 import { chooseLook } from "./textures.ts";
+import { isTyped, pictureOf } from "./typed.ts";
 import type { BookMeta, MadeFrom, TextChoice } from "./types.ts";
 
 function newId() {
@@ -246,6 +248,12 @@ export async function filesFromDrop(items: Iterable<DataTransferItem>) {
   return { pairs: out, hasFolder: entries.some((e) => e.isDirectory) };
 }
 
+async function pngOf(canvas: HTMLCanvasElement) {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  if (!blob) throw new Error("A typed note could not be drawn.");
+  return blob.arrayBuffer();
+}
+
 /** Map a point in the book's page box (u across, v down) to PDF user space for this page. */
 function boxToPdf(u: number, v: number, page: PDFPage, boxAspect: number) {
   const crop = page.getCropBox();
@@ -284,7 +292,8 @@ function boxToPdf(u: number, v: number, page: PDFPage, boxAspect: number) {
 }
 
 export async function exportAnnotated(meta: BookMeta) {
-  const { PDFDocument, PDFName, ReadingDirection, rgb, BlendMode } = await import("pdf-lib");
+  const { PDFDocument, PDFName, radians, ReadingDirection, rgb, BlendMode } =
+    await import("pdf-lib");
   const blob = await store.getFile(meta.id);
   if (!blob) throw new Error("The PDF file is missing.");
   const bytes = await blob.arrayBuffer();
@@ -304,6 +313,22 @@ export async function exportAnnotated(meta: BookMeta) {
     const H = W / boxAspect;
     for (const s of strokes) {
       if (!s.pts || s.pts.length < 2) continue;
+      if (isTyped(s)) {
+        // as a picture: the PDF's own fonts lack most letters. A folded one lies open: nobody can open it there
+        await loadTypewriter();
+        const [x0, y0, x1, y1] = s.pts as [number, number, number, number];
+        const at = boxToPdf(x0, y1, page, boxAspect);
+        const picture = pictureOf(s, 5 * W, boxAspect);
+        page.drawImage(await pdf.embedPng(await pngOf(picture)), {
+          x: at.X,
+          y: at.Y,
+          width: Math.hypot(ex.X - o.X, ex.Y - o.Y) * (x1 - x0),
+          height: Math.hypot(ey.X - o.X, ey.Y - o.Y) * (y1 - y0),
+          rotate: radians(Math.atan2(ex.Y - o.Y, ex.X - o.X)),
+        });
+        count++;
+        continue;
+      }
       const look = strokeLook(s);
       let path = "";
       for (const poly of strokePolygons(s, W, H)) {
