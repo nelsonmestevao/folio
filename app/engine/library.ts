@@ -2,12 +2,11 @@
 // annotations flattened in.
 
 import type { PDFPage } from "pdf-lib";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { signedOut } from "../lib/queries.ts";
 import { fingerprintOf, tooLarge, UploadError } from "../lib/upload.ts";
 import { bookDims } from "./book3d.ts";
 import { analyseCover, COVER_V, coverCut, judgeCover } from "./cover.ts";
+import { isPdf, isText } from "./filekind.ts";
 import { strokeLook, strokePolygons } from "./ink.ts";
 import { fromFor, fromOf, startOf } from "./leaves.ts";
 import {
@@ -20,168 +19,113 @@ import {
   TONE_V,
 } from "./pdfdoc.ts";
 import * as store from "./store.ts";
-import { coverOf, isText, newChoice, saidOf, typeset } from "./textbook.ts";
+import { coverOf, saidOf, typeset } from "./textbook.ts";
 import { chooseLook } from "./textures.ts";
-import type { BookMeta, MadeFrom } from "./types.ts";
+import type { BookMeta, MadeFrom, TextChoice } from "./types.ts";
 
 function newId() {
   return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-type ImportOptions = {
-  shelf?: string | null;
-  shelfName?: string | null;
-  order?: number | null;
-  sectionFor?: ((file: File) => string | null | undefined) | null;
-  onAdded?: ((meta: BookMeta) => void) | null;
+/** The shelf and the section that a new book goes to in this browser, and its place in an order of your own. */
+export type Placed = {
+  shelf: string | null;
+  shelfName: string | null;
+  section: string | null;
+  order: number | null;
 };
 
 /**
- * Import files one at a time (keeps memory low on iPad): each becomes a book here, and goes to the server.
- *   shelf, shelfName  put the new books on one of your shelves
- *   sectionFor(file)  their section on it (a folder's subfolder), or null
- *   onAdded(meta)     after each book is on the server
- * @returns {Promise<{added: object[], skipped: string[], failed: string[], problems: string[], known: {meta, file}[]}>}
- *   failed: files that are no books; problems: why others did not get to the server
- *   known: files that were already in the library, with the book they are
+ * A file becomes a book here, and goes to the server. known: the same file is on the shelf already, as this book.
+ *   choice    how a text is set
+ *   existing  the books that are known here: one of them is not made and sent again
+ *   step      how much of it is done, 0 … 1
+ * Throws an UploadError when it does not get to the server, and something else when the file can't be read.
  */
-export async function importFiles(
-  files: Iterable<File>,
+export async function importFile(
+  file: File,
   existing: BookMeta[],
-  onProgress: ((i: number, n: number, name: string) => void) | null | undefined,
-  {
-    shelf = null,
-    shelfName = null,
-    order = null,
-    sectionFor = null,
-    onAdded = null,
-  }: ImportOptions = {},
-) {
-  const added: BookMeta[] = [];
-  const skipped: string[] = [];
-  const failed: string[] = [];
-  const problems: string[] = [];
-  const already: { meta: BookMeta; file: File }[] = [];
-  const byPrint = new Map(
-    existing.flatMap((m): [string, BookMeta][] => (m.fingerprint ? [[m.fingerprint, m]] : [])),
-  );
-  const list = [...files];
-  const has = (meta: BookMeta, file: File) => {
-    skipped.push(file.name);
-    already.push({ meta, file });
+  choice: TextChoice,
+  { shelf, shelfName, section, order }: Placed,
+  step: (share: number) => void,
+): Promise<{ meta: BookMeta; known: boolean }> {
+  const text = isText(file);
+  const problem = tooLarge(text ? { pdf: new Blob(), source: file } : { pdf: file });
+  if (problem) throw new UploadError(problem, 413);
+  const buf = await file.arrayBuffer();
+  const fingerprint = (await fingerprintOf(buf)) ?? undefined;
+  const here = fingerprint && existing.find((m) => m.fingerprint === fingerprint);
+  if (here) return { meta: here, known: true };
+  const placed = {
+    addedAt: Date.now(),
+    shelf,
+    shelfName,
+    section: (shelf && section) || null,
+    ...(order != null ? { order } : {}),
   };
-  for (let i = 0; i < list.length; i++) {
-    const file = list[i];
-    const text = isText(file);
-    if (!text && !isPdf(file)) {
-      failed.push(file.name);
-      continue;
-    }
-    onProgress && onProgress(i, list.length, file.name);
-    // (half of the way it is made, the other half it is sent)
-    const step = (x: number) => onProgress && onProgress(i + x - 0.5, list.length, file.name);
-    const send = async (meta: BookMeta, pdf: Blob, cover: Blob | null, made?: MadeFrom) => {
-      const sent = await store.addBook(meta, pdf, cover, made, (x) => step(0.5 + x / 2));
-      if (meta.fingerprint) byPrint.set(meta.fingerprint, sent.meta);
-      if (sent.known) return has(sent.meta, file); // (someone was faster)
-      added.push(sent.meta);
-      onAdded && onAdded(sent.meta);
-    };
-    let doc: PDFDocumentProxy | null = null;
-    try {
-      const problem = tooLarge(text ? { pdf: new Blob(), source: file } : { pdf: file });
-      if (problem) throw new UploadError(problem, 413);
-      const buf = await file.arrayBuffer();
-      const fp = (await fingerprintOf(buf)) ?? undefined;
-      const here = fp && byPrint.get(fp);
-      if (here) {
-        has(here, file);
-        continue;
-      }
-      if (text) {
-        const { meta: own, pdf, cover, made } = await makeBook(file, buf, fp, (x) => step(x / 2));
-        const meta: BookMeta = Object.assign(own, {
-          addedAt: Date.now() + i,
-          shelf,
-          shelfName,
-          section: (shelf && sectionFor && sectionFor(file)) || null,
-          ...(order != null ? { order: order + i } : {}),
-        });
-        await send(meta, pdf, cover, made);
-        continue;
-      }
-      doc = await openPdf(buf);
-      const m = await readMeta(doc, file.name);
-      const outline = await readOutline(doc);
-      const coverW = 1024;
-      const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
-      const analysis = await judgeCover(cover, doc);
-      const coverBlob = await canvasToBlob(cover, "image/jpeg", 0.86);
-      cover.width = cover.height = 1;
-      const id = newId();
-      const look = chooseLook(id, m.title, analysis);
-      const meta: BookMeta = {
-        id,
-        title: m.title,
-        author: m.author,
-        pages: m.pages,
-        aspect: m.aspect,
-        pageW: m.pageW,
-        pageH: m.pageH,
-        size: file.size,
-        fileName: file.name,
-        addedAt: Date.now() + i,
-        openedAt: 0,
-        spread: 0,
-        bookmarks: [],
-        outline: outline.slice(0, 400),
-        fingerprint: fp,
-        look,
-        coverV: COVER_V,
-        shelf,
-        shelfName,
-        section: (shelf && sectionFor && sectionFor(file)) || null,
-        ...(order != null ? { order: order + i } : {}),
-      };
-      if (analysis.text)
-        meta.cut = 1; // (should you want it on the outside, it is still there to read)
-      else if (look.coverMode === "image") meta.cut = await coverCut(doc).catch(() => undefined);
-      if (fromFor(meta) > 1) meta.from = fromFor(meta);
-      // (now, while the file is here: later it would have to be fetched)
-      const measured = await samplePages(doc, fromOf(meta)).catch(() => null);
-      if (measured) {
-        const { tone, inner } = measured;
-        Object.assign(meta, { inner, toneV: TONE_V, ...(tone ? { pageTone: tone } : {}) });
-      }
-      await send(meta, new Blob([buf], { type: "application/pdf" }), coverBlob);
-    } catch (err) {
-      if (signedOut(err)) throw err;
-      console.error("import failed", file.name, err);
-      if (err instanceof UploadError) problems.push(`${file.name}: ${err.message}`);
-      else failed.push(file.name);
-      if (err instanceof UploadError && err.status === 0) {
-        // (the others would not get there either)
-        const left = list.length - i - 1;
-        if (left) problems.push(`${left} more ${left === 1 ? "was" : "were"} not sent`);
-        break;
-      }
-    } finally {
-      if (doc) doc.destroy();
-    }
+  // (half of the way it is made, the other half it is sent)
+  const sending = (x: number) => step(0.5 + x / 2);
+  if (text) {
+    const { meta, pdf, cover, made } = await makeBook(file, buf, fingerprint, choice, (x) =>
+      step(x / 2),
+    );
+    return store.addBook(Object.assign(meta, placed), pdf, cover, made, sending);
   }
-  return { added, skipped, failed, problems, known: already };
+  const doc = await openPdf(buf);
+  try {
+    const m = await readMeta(doc, file.name);
+    const outline = await readOutline(doc);
+    const coverW = 1024;
+    const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
+    const analysis = await judgeCover(cover, doc);
+    const coverBlob = await canvasToBlob(cover, "image/jpeg", 0.86);
+    cover.width = cover.height = 1;
+    const id = newId();
+    const look = chooseLook(id, m.title, analysis);
+    const meta: BookMeta = {
+      id,
+      title: m.title,
+      author: m.author,
+      pages: m.pages,
+      aspect: m.aspect,
+      pageW: m.pageW,
+      pageH: m.pageH,
+      size: file.size,
+      fileName: file.name,
+      openedAt: 0,
+      spread: 0,
+      bookmarks: [],
+      outline: outline.slice(0, 400),
+      fingerprint,
+      look,
+      coverV: COVER_V,
+      ...placed,
+    };
+    if (analysis.text)
+      meta.cut = 1; // (should you want it on the outside, it is still there to read)
+    else if (look.coverMode === "image") meta.cut = await coverCut(doc).catch(() => undefined);
+    if (fromFor(meta) > 1) meta.from = fromFor(meta);
+    // (now, while the file is here: later it would have to be fetched)
+    const measured = await samplePages(doc, fromOf(meta)).catch(() => null);
+    if (measured) {
+      const { tone, inner } = measured;
+      Object.assign(meta, { inner, toneV: TONE_V, ...(tone ? { pageTone: tone } : {}) });
+    }
+    const pdf = new Blob([buf], { type: "application/pdf" });
+    return await store.addBook(meta, pdf, coverBlob, null, sending);
+  } finally {
+    doc.destroy();
+  }
 }
-
-const isPdf = (f: File) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
 
 /** A text or an EPUB becomes a book: → { meta, pdf, cover (Blobs), made (what it is kept with) }. */
 async function makeBook(
   file: File,
   buf: ArrayBuffer,
   fingerprint: string | undefined,
+  choice: TextChoice,
   step: (share: number) => void,
 ): Promise<{ meta: Omit<BookMeta, "addedAt">; pdf: Blob; cover: Blob | null; made: MadeFrom }> {
-  const choice = newChoice();
   const src = new Blob([buf], {
     type: /\.epub$/i.test(file.name) ? "application/epub+zip" : "text/plain",
   });

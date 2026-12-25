@@ -1,33 +1,35 @@
-// The interface over the room: the bar, the tray under an open book, what opens from them, and messages. Its parts: light and room (ui-room.ts), arranging and adding (ui-shelf.ts), the tools (ui-ink.ts), the
-// panel with every book, one book, a shelf or the settings (ui-panel.ts), an open book's search, contents and notes
-// (ui-book.ts). Its pictures: ui-pictures.ts.
+// The engine's side of the interface. It decides what is open, how long the bars stay and what is said, and tells the rest
+// through the state in events.ts: the bar, its menus, the list of books, uploads and messages are React (app/components/).
+// Still its own, in HTML: the tray under an open book, and in modules of their own the light and the room (ui-room.ts), the
+// tools (ui-ink.ts), a book's, a shelf's and the settings' panels (ui-panel.ts), and an open book's search, contents and
+// notes (ui-book.ts). Pictures: ui-pictures.ts.
 
 import { clamp } from "./anim.ts";
+import { act, engineState } from "./events.ts";
+import type { Menu, PanelMode, Toast } from "./events.ts";
 import { ICON, nameIt, setIcon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
 import { pageOf } from "./leaves.ts";
 import type { App } from "./main.ts";
 import type { Flag, FlagBox } from "./markers.ts";
+import { placeBeside } from "./place.ts";
 import { BookUI } from "./ui-book.ts";
 import { $, esc, fill, typing } from "./ui-common.ts";
 import { InkUI } from "./ui-ink.ts";
 import { PanelUI } from "./ui-panel.ts";
 import type { BarState, Timer, UIPart } from "./ui-part.ts";
 import { RoomUI } from "./ui-room.ts";
-import { ShelfUI } from "./ui-shelf.ts";
 
-// what opens from a button, and that button
-const POPS: Record<string, string | null> = {
-  "add-menu": "add-btn",
-  "arrange-pop": "sort-btn",
+// what opens from a button and is an element of the engine's own, and that button. (React draws and places the others.)
+const POPS: Partial<Record<Menu, string>> = {
   "light-pop": "light-btn",
   goto: "rb-pages",
-  "ink-pop": null,
+  "ink-pop": "",
 };
 
 /** All its parts in one: their methods are joined on at the end of this file, and `UIPart` has the data they share. */
 /* oxlint-disable typescript/no-unsafe-declaration-merging */
-export interface UI extends UIPart, ShelfUI, RoomUI, InkUI, PanelUI, BookUI {}
+export interface UI extends UIPart, RoomUI, InkUI, PanelUI, BookUI {}
 export class UI {
   // (`declare`: these come later)
   declare barState?: BarState;
@@ -45,12 +47,10 @@ export class UI {
     this.body = document.body;
     this.panel = $("panel");
     this.panelBody = $("panel-body");
-    this.panelMode = null;
     this.popped = null; // the popover that is open: { id, by }
     for (const el of document.querySelectorAll<HTMLElement>("[data-i]"))
       setIcon(el, el.dataset.i as IconName, el.dataset.n); // (named in mount.ts)
     this.bind();
-    this.initShelf();
     this.initRoom();
     this.initInk();
     this.initPanel();
@@ -60,19 +60,13 @@ export class UI {
   bind() {
     const r = () => this.app.reader;
     const on = (id: string, fn: () => void) => $(id).addEventListener("click", fn);
-    on("rb-close", () => r().close());
     on("rb-prev", () => r().prev());
     on("rb-next", () => r().next());
-    on("rb-bookmark", () => r().toggleBookmark());
     on("rb-back", () => r().returnToFinger());
     on("rb-undo", () => r().undo());
     on("rb-redo", () => r().undo(true));
     on("rb-mag", () => this.app.toggleMagnifier());
     on("rb-pages", () => this.toggleGoto());
-    on("bar-name", () => {
-      if (this.app.reader.isOpen) this.openBook();
-      else this.openShelfPanel(this.app.shelf.rows[this.app.shelf.r]);
-    });
     on("flag-tip", () => this.flagTipGo && this.flagTipGo());
 
     // to a page: slide, or type its number
@@ -110,17 +104,24 @@ export class UI {
     typing(num, go);
     range.addEventListener("keydown", (e) => e.key !== "Escape" && e.stopPropagation());
 
-    // the bars stay while the mouse is on them, or a finger holds a button
-    for (const el of [$("bar"), $("tray")]) {
-      el.addEventListener("pointerdown", () => this.reading && this.pokeChrome());
-      el.addEventListener("pointerover", (e) => {
-        if (e.pointerType === "mouse") this.chromeHover = true;
-      });
-      el.addEventListener("pointerleave", () => {
-        this.chromeHover = false;
-        if (this.reading) this.pokeChrome(1800);
-      });
-    }
+    // the bars stay while the mouse is on them, or a finger holds a button (top-bar.tsx does the same for the bar)
+    const tray = $("tray");
+    tray.addEventListener("pointerdown", () => act().touchBar());
+    tray.addEventListener("pointerover", (e) => e.pointerType === "mouse" && act().holdBar(true));
+    tray.addEventListener("pointerleave", () => act().holdBar(false));
+  }
+
+  /** The mouse is on the bars, or gone. */
+  holdChrome(held: boolean) {
+    this.chromeHover = held;
+    if (!held && this.reading) this.pokeChrome(1800);
+  }
+
+  get panelMode() {
+    return engineState.get().panel;
+  }
+  set panelMode(panel: PanelMode | null) {
+    engineState.set({ panel });
   }
 
   get reading() {
@@ -129,49 +130,51 @@ export class UI {
 
   // ------------------------------------------------------------------ what opens from a button
   /** Open or close a popover beside the button it belongs to; opening one closes the others. */
-  pop(id: string, force?: boolean, by = POPS[id]) {
-    const el = $(id);
-    const show = force ?? el.hidden;
-    for (const k in POPS) if (!show ? k === id : k !== id) this.shut(k);
-    if (!show) return false;
-    el.hidden = false;
-    this.popped = { id, by };
-    if ($(by!)) $(by!).setAttribute("aria-expanded", "true"); // (without a button there is no such id)
+  pop(id: Menu, force?: boolean, by = POPS[id]) {
+    const show = force ?? this.popped?.id !== id;
+    if (!show) {
+      if (this.popped?.id === id) this.closePopovers();
+      return false;
+    }
+    this.closePopovers();
+    this.popped = { id, by: by || null };
+    if (id in POPS) $(id).hidden = false;
+    this.expanded(by, true);
+    engineState.set({ menu: id });
     return true;
   }
 
-  shut(id: string) {
-    const el = $(id);
-    if (el.hidden) return;
-    el.hidden = true;
-    const by = this.popped && this.popped.id === id ? this.popped.by : POPS[id];
-    if ($(by!)) $(by!).setAttribute("aria-expanded", "false");
-    if (this.popped && this.popped.id === id) this.popped = null;
+  /** (The buttons in the bar are React's, and know it from the state.) */
+  private expanded(by: string | null | undefined, open: boolean) {
+    if (by?.startsWith("rb-")) $(by)?.setAttribute("aria-expanded", String(open));
   }
 
   /** Stand it by its button: under one in the bar, over one in the tray. (Once its content is there.) */
   placePop() {
-    if (!this.popped) return;
+    if (!this.popped?.by || !(this.popped.id in POPS)) return;
     const el = $(this.popped.id);
-    const b = $(this.popped.by!).getBoundingClientRect();
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    const w = el.offsetWidth;
-    const top = b.top < H / 2;
-    const x = !top ? b.left + b.width / 2 - w / 2 : b.left < W / 2 ? b.left - 4 : b.right - w + 4;
-    el.style.left = `${Math.round(clamp(x, 10, Math.max(10, W - w - 10)))}px`;
-    el.style.top = top ? `${Math.round(b.bottom + 9)}px` : "auto";
-    el.style.bottom = top
-      ? "auto"
-      : `${Math.round(H - $("tray").getBoundingClientRect().top + (this.popped.id === "ink-pop" ? 26 : 10))}px`;
-    el.style.setProperty("--from", top ? "-8px" : "8px");
+    const { left, top, bottom } = placeBeside(
+      $(this.popped.by).getBoundingClientRect(),
+      el.offsetWidth,
+      { width: window.innerWidth, height: window.innerHeight },
+      $("tray").getBoundingClientRect().top,
+      this.popped.id === "ink-pop" ? 26 : 10,
+    );
+    el.style.left = `${left}px`;
+    el.style.top = top == null ? "auto" : `${top}px`;
+    el.style.bottom = bottom == null ? "auto" : `${bottom}px`;
+    el.style.setProperty("--from", bottom == null ? "-8px" : "8px");
   }
 
   /** Close whatever popover is open. True if one was. */
   closePopovers() {
-    const was = !!this.popped;
-    for (const k in POPS) this.shut(k);
-    return was;
+    if (!this.popped) return false;
+    const { id, by } = this.popped;
+    this.popped = null;
+    if (id in POPS) $(id).hidden = true;
+    this.expanded(by, false);
+    engineState.set({ menu: null });
+    return true;
   }
 
   /** Esc: close the last thing opened. True if there was one. */
@@ -190,19 +193,15 @@ export class UI {
   }
 
   syncName() {
-    const m = this.reading && this.app.reader.meta;
-    const name = m ? m.title : this.reading ? "" : this.shelfName;
-    $("bar-name").textContent = name || "";
-    $("bar-name").hidden = !name;
+    const { reading } = this;
+    const m = reading ? this.app.reader.meta : null;
+    engineState.set({ name: (reading ? m?.title : this.shelfName) || "", bookId: m?.id ?? null });
     this.syncFinder();
-    nameIt($("now-btn"), this.reading ? "Contents and notes" : "All books");
-    nameIt($("find-btn"), this.reading ? "Search in this book" : "Search your books");
   }
 
-  setCount(n: number) {
-    $("empty").hidden = n > 0;
-    for (const id of ["details-btn", "now-btn", "find-btn", "sort-btn"])
-      $<HTMLButtonElement>(id).disabled = n === 0;
+  /** (Once they were counted: before that, and without an answer, it is not known.) */
+  setCount(count: number) {
+    engineState.set({ count });
   }
 
   setTheme(theme: string) {
@@ -216,6 +215,7 @@ export class UI {
   // tip stays in view at the foot of the page; a tap on it brings back the tray.
   setReading(on: boolean) {
     this.body.dataset.mode = on ? "reading" : "shelf";
+    engineState.set({ mode: on ? "reading" : "shelf" });
     if (!on) delete this.body.dataset.tool;
     this.closePopovers();
     $("tray").hidden = !on;
@@ -281,7 +281,7 @@ export class UI {
     $("rb-left").textContent = name(left ?? right);
     $("rb-right").textContent = left && right ? name(right) : "";
     $("rb-pages").querySelector<HTMLElement>("i")!.hidden = !(left && right);
-    $("rb-bookmark").setAttribute("aria-pressed", String(s.bookmarked));
+    engineState.set({ bookmarked: s.bookmarked });
     $<HTMLButtonElement>("rb-prev").disabled = !s.canPrev;
     $<HTMLButtonElement>("rb-next").disabled = !s.canNext;
     $<HTMLButtonElement>("rb-undo").disabled = !s.undo;
@@ -364,62 +364,35 @@ export class UI {
 
   // ------------------------------------------------------------------ messages
   /** A few words at the foot of the screen; `done` (0 … 1): how far along something is. */
-  toast(msg: string, ms = 2200, done: number | null = null) {
-    const t = $("toast");
-    this.taken && this.taken(false);
-    t.firstElementChild!.textContent = msg;
-    t.style.setProperty("--p", done == null ? "0" : clamp(done, 0, 1).toFixed(3));
-    t.classList.add("on");
+  toast(msg: string, ms = 2200, done: number | null = null, action: Toast["action"] = null) {
+    this.taken?.(false);
+    const share = done == null ? null : clamp(done, 0, 1);
+    engineState.set({ toast: { on: true, text: msg, done: share, action } });
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => this.hideToast(), ms);
   }
 
-  /** Say what signing in is good for, with the way there. It leads back to the open book. */
+  /** Say what signing in is good for, with the way there. */
   askSignIn(why: string) {
-    const { reader } = this.app;
-    const here = reader.isOpen
-      ? `/?${new URLSearchParams({ book: reader.meta.id })}`
-      : location.pathname;
-    this.toast(why, 9000);
-    const t = $("toast");
-    const a = document.createElement("a");
-    a.className = "btn";
-    a.href = `/auth/user/google?${new URLSearchParams({ return_to: here })}`;
-    a.textContent = "Sign in";
-    t.append(a);
-    t.classList.add("offer");
-    this.taken = () => {
-      this.taken = null;
-      a.remove();
-      t.classList.remove("offer");
-    };
+    this.toast(why, 9000, null, "sign-in");
   }
 
+  /** (The words stay while it fades.) */
   hideToast() {
     clearTimeout(this.toastT);
-    this.taken && this.taken(false);
-    $("toast").classList.remove("on");
+    this.taken?.(false);
+    engineState.set({ toast: { ...engineState.get().toast, on: false, action: null } });
   }
 
   /** A file that is ready and waits for a tap. → true once it's tapped, false if something else was said since. */
   offer(name: string) {
-    this.toast(name, 300000);
-    const t = $("toast");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn";
-    b.textContent = "Save";
-    t.append(b);
-    t.classList.add("offer");
+    this.toast(name, 300000, null, "save");
     return new Promise<boolean>((done) => {
       this.taken = (yes) => {
         this.taken = null;
-        b.remove();
-        t.classList.remove("offer");
         done(yes);
         if (yes) this.hideToast();
       };
-      b.addEventListener("click", () => this.taken && this.taken(true));
     });
   }
 
@@ -428,7 +401,7 @@ export class UI {
   }
 }
 
-for (const part of [ShelfUI, RoomUI, InkUI, PanelUI, BookUI]) {
+for (const part of [RoomUI, InkUI, PanelUI, BookUI]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);
   delete (props as { constructor?: PropertyDescriptor }).constructor; // (each class keeps its own)
   Object.defineProperties(UI.prototype, props);

@@ -1,4 +1,5 @@
-// Puts Folio on the page: the elements its interface is made of, and the app that draws the room behind them.
+// Puts the engine on the page: the canvas with the room, and the parts of the interface that are still the engine's own.
+// The others are React (components/interface.tsx) and stand beside this element.
 
 import { App } from "./main.ts";
 
@@ -9,26 +10,9 @@ declare global {
   }
 }
 
-// .s: only on the shelf; .r: only while a book is open. Icons and names: ui.ts
+// Icons and names: ui.ts
 const PAGE = `
 <canvas id="stage" aria-label="Bookshelf"></canvas>
-
-<header id="bar">
-  <div class="cap">
-    <button type="button" class="ib r" id="rb-close" data-i="left" data-n="Back to the shelf"></button>
-    <button type="button" class="ib" id="now-btn" data-i="index" data-n="All books"></button>
-    <button type="button" class="ib" id="find-btn" data-i="loupe" data-n="Search"></button>
-    <button type="button" class="ib s" id="sort-btn" data-i="arrange" data-n="Arrange the shelf" aria-haspopup="true" aria-expanded="false"></button>
-  </div>
-  <button type="button" id="bar-name" hidden></button>
-  <div class="cap">
-    <button type="button" class="ib r" id="rb-bookmark" data-i="flag" data-n="Bookmark" aria-pressed="false"></button>
-    <button type="button" class="ib" id="details-btn" data-i="info" data-n="About this book"></button>
-    <button type="button" class="ib" id="light-btn" data-n="Light and room" aria-haspopup="true" aria-expanded="false"><span data-i="lamp"></span><span id="light-time"></span></button>
-    <button type="button" class="ib s" id="add-btn" data-i="plus" data-n="Add books" aria-haspopup="true" aria-expanded="false"></button>
-    <button type="button" class="ib" id="settings-btn" data-i="settings" data-n="Settings"></button>
-  </div>
-</header>
 
 <div id="finder" role="group" aria-label="What was found" hidden>
   <button type="button" class="ib" id="find-prev" data-i="left" data-n="The one before"></button>
@@ -36,11 +20,6 @@ const PAGE = `
   <button type="button" class="ib" id="find-next" data-i="right" data-n="The next one"></button>
   <button type="button" class="ib" id="find-end" data-i="close" data-n="End the search"></button>
 </div>
-
-<section id="empty" hidden>
-  <button type="button" id="empty-add" data-i="plus" data-n="Add books"></button>
-  <button type="button" class="btn" id="empty-folder">Add a folder</button>
-</section>
 
 <nav id="tray" aria-label="Pages and tools" hidden>
   <div class="tray-pages">
@@ -63,19 +42,6 @@ const PAGE = `
   </div>
 </nav>
 <button type="button" id="tray-mini" aria-label="Tools"></button>
-
-<div class="pop menu" id="add-menu" role="menu" hidden>
-  <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>Files</button>
-  <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span>A folder, as a shelf</button>
-</div>
-
-<div class="pop" id="arrange-pop" aria-label="Arrange the shelf" hidden>
-  <div class="cols">
-    <div class="menu" id="ap-group" role="radiogroup" aria-label="Group"><h3>Group</h3></div>
-    <div class="menu" id="ap-order" role="radiogroup" aria-label="Order"><h3>Order</h3></div>
-  </div>
-  <div id="ap-shelves" hidden></div>
-</div>
 
 <div class="pop" id="light-pop" aria-label="Light and room" hidden>
   <div class="lights" id="lp-lights" role="group" aria-label="Lights"></div>
@@ -102,14 +68,12 @@ const PAGE = `
 
 <div class="pop" id="ink-pop" aria-label="Tool" hidden></div>
 
-<aside id="panel" hidden>
-  <div class="panel-head"><h2 id="panel-name"></h2><div id="panel-tools"></div><button type="button" class="ib" id="panel-close" data-i="close" data-n="Close"></button></div>
+<aside class="panel" id="panel" hidden>
+  <div class="panel-head"><h2 id="panel-name"></h2><div class="panel-tools" id="panel-tools"></div><button type="button" class="ib" id="panel-close" data-i="close" data-n="Close"></button></div>
   <div class="panel-body" id="panel-body"></div>
 </aside>
 
 <button type="button" id="flag-tip" hidden></button>
-<div id="toast" role="status" aria-live="polite"><span></span><i></i></div>
-<div id="drop" hidden><span data-i="plus"></span></div>
 <input type="file" id="file-input" accept="application/pdf,.pdf,application/epub+zip,.epub,text/plain,.txt,.md" multiple hidden>
 <input type="file" id="folder-input" webkitdirectory multiple hidden>
 <input type="file" id="backup-input" accept=".zip,application/zip" hidden>

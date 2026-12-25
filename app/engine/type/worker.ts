@@ -143,7 +143,8 @@ async function set(
     rtl: "rtl" in made && made.rtl,
     style: look.id,
     sheet: look.sheet || (look.paper ? { type: look.paper } : null),
-    ...(only ? {} : { map: mapOf(made, story), about: about(story) }),
+    about: about(story),
+    ...(only ? {} : { map: mapOf(made, story) }),
     ...(cover && story.cover && story.cover.bytes
       ? { cover: { type: story.cover.type, bytes: story.cover.bytes.slice() } }
       : {}),

@@ -3,6 +3,8 @@ import { bindingKind, BINDINGS, defaultBinding, setDefaultBinding } from "./bind
 import type { BindingKind } from "./binding.ts";
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
+import { engineState } from "./events.ts";
+import type { PanelMode } from "./events.ts";
 import { ICON, nameIt } from "./icons.ts";
 import { fromOf, pageOf, readTo } from "./leaves.ts";
 import type { LookPatch } from "./main.ts";
@@ -10,11 +12,11 @@ import { flagsOf } from "./markers.ts";
 import { fullSettings, GSM_RANGE, PAPER_ORDER, PAPER_TYPES } from "./paper.ts";
 import { SPINES } from "./stamping.ts";
 import * as store from "./store.ts";
-import { fold, Numbers } from "./text.ts";
+import { Numbers } from "./text.ts";
 import { CLOTH_NAMES, CLOTHS } from "./textures.ts";
 import type { BookMeta, Outline, PaperChoice } from "./types.ts";
-import { $, choose, esc, field, fill, slider, typing } from "./ui-common.ts";
-import type { PanelMode, UIPart } from "./ui-part.ts";
+import { $, choose, esc, fill, slider, typing } from "./ui-common.ts";
+import type { UIPart } from "./ui-part.ts";
 import { coverPic, SKIN_TILES, spinePic, spineSize, tile } from "./ui-pictures.ts";
 
 const bytes = (n: number) =>
@@ -25,7 +27,6 @@ const bytes = (n: number) =>
       : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`;
 const byTitle = (a: BookMeta, b: BookMeta) =>
   (a.title || "").localeCompare(b.title || "", undefined, { sensitivity: "base", numeric: true });
-const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
 const read = (m: BookMeta) =>
   m.pages ? Math.min(100, Math.round((100 * readTo(m)) / m.pages)) : 0;
 
@@ -54,15 +55,6 @@ type Knob = "gsm" | "surface" | "sheen" | "shade" | "age" | "wear";
 export interface PanelUI extends UIPart {}
 export class PanelUI {
   initPanel() {
-    const toggle = (id: string, mode: PanelMode, open: () => void) =>
-      $(id).addEventListener("click", () => (this.panelMode === mode ? this.closePanel() : open()));
-    $("now-btn").addEventListener("click", () => {
-      if (this.panelMode === "index" || this.panelMode === "book") this.closePanel();
-      else if (this.reading) this.openBook();
-      else this.openIndex();
-    });
-    toggle("details-btn", "details", () => this.openDetails(this.app.currentMeta()));
-    toggle("settings-btn", "settings", () => this.openSettings());
     $("panel-close").addEventListener("click", () => this.closePanel());
     // (a book's own head scrolls away: then its name stands beside the ×, on a strip of its own)
     this.panelBody.addEventListener(
@@ -92,14 +84,6 @@ export class PanelUI {
     this.panel.hidden = false;
     this.panelBody.scrollTop = 0;
     this.panel.removeAttribute("data-scrolled");
-    for (const [id, m] of [
-      ["now-btn", "index"],
-      ["now-btn", "book"],
-      ["details-btn", "details"],
-      ["settings-btn", "settings"],
-    ])
-      if (id !== "now-btn" || m === mode || m === "index")
-        $(id).setAttribute("aria-pressed", String(m === mode));
     return this.panelBody;
   }
 
@@ -112,114 +96,32 @@ export class PanelUI {
       this.app.reader.forgetThumbs();
       this.syncFinder();
     }
-    for (const id of ["now-btn", "details-btn", "settings-btn"])
-      $(id).setAttribute("aria-pressed", "false");
   }
 
   // ------------------------------------------------------------------ every book
-  /** Tap one to go to it. With the ticks: tap several (or tick them all), and the bin takes them. */
+  /** (The list is React's: book-list.tsx.) */
   openIndex() {
-    const app = this.app;
-    const metas = app.sortedMetas();
-    const yours = metas.filter((m) => m.canEdit); // (only these can be ticked and taken away)
-    const cur = app.currentMeta();
-    const body = this.openPanel(
-      "index",
-      books(metas.length),
-      `<div class="confirm" id="bulk-confirm" style="margin:4px 0 12px" hidden><button type="button" class="btn red" data-act="yes" aria-label="Delete them">${ICON.trash}<b class="count"></b>${ICON.check}</button><button type="button" class="btn" data-act="no" aria-label="Keep them">${ICON.close}</button></div>
-       <ul class="rows books">${metas
-         .map((m) => {
-           const s = spineSize(app, m);
-           const p = read(m);
-           return `<li><button type="button" data-id="${esc(m.id)}" class="${cur && cur.id === m.id ? "here" : ""}"><span class="tick" aria-hidden="true">${ICON.check}</span><span class="sp" aria-hidden="true"><i class="cloth" data-kind="${bindingKind(m.look)}" style="--w:${s.w};--h:${s.h};--c:${esc(m.look.cloth)}"></i></span><span class="w"><b>${esc(m.title)}</b>${m.author ? `<small>${esc(m.author)}</small>` : ""}</span>${p ? `<span class="ring" style="--p:${p}" role="img" aria-label="${p} percent read"></span>` : ""}</button></li>`;
-         })
-         .join("")}</ul>`,
-      `${field("f-books", "Search your books")}<button type="button" class="ib" data-act="delete" aria-label="Delete the ticked books" title="Delete the ticked books" hidden>${ICON.trash}<b class="count"></b></button>
-       <button type="button" class="ib" data-act="all" aria-label="Tick all" title="Tick all" hidden>${ICON.all}</button>
-       <button type="button" class="ib" data-act="select" aria-label="Tick several" title="Tick several" aria-pressed="false"${yours.length ? "" : " hidden"}>${ICON.select}</button>`,
-    );
-    const list = body.querySelector<HTMLElement>(".rows")!;
-    const here = list.querySelector<HTMLElement>(".here");
-    if (here) here.scrollIntoView({ block: "center" });
-    const find = $<HTMLInputElement>("f-books");
-    if (find) {
-      find.addEventListener("input", () => {
-        const words = fold(find.value).f.split(" ").filter(Boolean);
-        const its = new Map(metas.map((m) => [m.id, fold(`${m.title} ${m.author || ""}`).f]));
-        let n = 0;
-        for (const b of list.querySelectorAll<HTMLElement>("[data-id]")) {
-          const hit = words.every((w) => its.get(b.dataset.id!)!.includes(w));
-          b.parentElement!.hidden = !hit;
-          n += +hit;
-        }
-        this.panel.querySelector<HTMLElement>(".find .n")!.textContent = String(
-          words.length ? n : "",
-        );
-      });
-      typing(find, () => {
-        const b = [...list.querySelectorAll<HTMLElement>("[data-id]")].find(
-          (x) => !x.parentElement!.hidden,
-        );
-        if (b && !on()) b.click();
-        else find.blur();
-      });
-    }
-    const picked = new Set<string>();
-    const act = (a: string) => this.panel.querySelector<HTMLElement>(`[data-act="${a}"]`)!;
-    const on = () => list.classList.contains("selecting");
-    const sync = () => {
-      act("select").setAttribute("aria-pressed", String(on()));
-      act("all").hidden = !on();
-      if (find) find.parentElement!.hidden = on();
-      $("panel-name").hidden = !!find && !on();
-      act("delete").hidden = !on() || !picked.size;
-      this.panel
-        .querySelectorAll<HTMLElement>(".count")
-        .forEach((c) => (c.textContent = String(picked.size || "")));
-      list
-        .querySelectorAll<HTMLElement>("[data-id]")
-        .forEach((b) => b.parentElement!.classList.toggle("picked", picked.has(b.dataset.id!)));
-      if (!picked.size) $("bulk-confirm").hidden = true;
-    };
-    act("select").addEventListener("click", () => {
-      list.classList.toggle("selecting");
-      picked.clear();
-      sync();
-    });
-    act("all").addEventListener("click", () => {
-      // (after a search: the ones it left)
-      const seen = yours.filter(
-        (m) =>
-          !list.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.id)}"]`)!.parentElement!
-            .hidden,
-      );
-      const every = picked.size === seen.length;
-      picked.clear();
-      if (!every) for (const m of seen) picked.add(m.id);
-      sync();
-    });
-    act("delete").addEventListener("click", () => {
-      $("bulk-confirm").hidden = false;
-      body.scrollTop = 0;
-    });
-    act("no").addEventListener("click", () => ($("bulk-confirm").hidden = true));
-    act("yes").addEventListener("click", () => {
-      const gone = metas.filter((m) => picked.has(m.id));
-      this.closePanel();
-      app.removeBooks(gone);
-    });
-    list.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
-      if (!b) return;
-      const id = b.dataset.id!;
-      if (on()) {
-        if (!picked.delete(id) && yours.some((m) => m.id === id)) picked.add(id);
-        sync();
-        return;
-      }
-      this.closePanel();
-      if (app.reader.isOpen) app.openBookById(id);
-      else app.selectBook(id);
+    this.closePanel();
+    this.closePopovers();
+    engineState.set({ searched: 0 }); // (whoever wants to search says so after this)
+    this.panelMode = "index";
+    this.syncBooks();
+  }
+
+  /** What the list shows, in the shelf's order. */
+  syncBooks() {
+    if (this.panelMode !== "index") return;
+    const { app } = this;
+    engineState.set({
+      here: app.currentMeta()?.id ?? null,
+      books: app.sortedMetas().map((m) => ({
+        id: m.id,
+        title: m.title,
+        author: m.author || "",
+        read: read(m),
+        canEdit: !!m.canEdit,
+        spine: { ...spineSize(app, m), cloth: m.look.cloth, kind: bindingKind(m.look) },
+      })),
     });
   }
 

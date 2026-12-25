@@ -81,8 +81,9 @@ through uploads of that size.
 
 ### Sign in with Google
 
-Google is the only way to sign in: `/auth/user/google`. The shelf's own link to
-it shows when you reach it with the Tab key.
+Google is the only way to sign in: `/auth/user/google`. "Sign in" at the end of
+the bar leads there. Once you are signed in, your picture stands in its place, and
+opens a menu with your name and "Sign out".
 
 In development you need no Google account. Without `GOOGLE_CLIENT_ID`, a fake
 Google at `/fake-google` offers two people to sign in as. Production builds leave

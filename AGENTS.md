@@ -30,6 +30,8 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - Text from a book (its title, author, outline, file name or look) comes from a stranger. Never build HTML or CSS from it.
 - Tailwind reads its setup from `assets/css/app.css`. Keep the `source(none)` and the `@source` lines, and add one when you put classes in a new folder.
 - `app/engine/` draws the scene. React mounts it once, with `mount` from `app/engine/mount.ts`, and leaves its elements alone.
+- `app/engine/events.ts` is the only way between the two. Components read `EngineState` with `useEngine` and ask for things with `act()`. The engine never imports React.
+- The engine listens to keys on the whole window. `app/engine/keys.ts` says which ones a control or a dialog keeps for itself.
 - `assets/css/engine.css` holds the look of the shelf and the reader. Tailwind's preflight is left out, because it would change that look.
 - esbuild builds three files, set in `config/config.exs`: the app, the typesetting worker and the pdf.js worker. Code finds files in `priv/static/` by a path from the root, like `/media/oak.webp`, so it works after `mix phx.digest` too.
 - `priv/static/pdfjs/` comes from the `pdfjs-dist` package. Copy its `cmaps` and `standard_fonts` again when you update the package.

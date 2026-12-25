@@ -57,13 +57,19 @@ export async function dataOf<T>(asked: Promise<Result<T>>): Promise<T> {
   );
 }
 
-/** Who is signed in, or null. Asked once: it changes only with a new page. */
+/**
+ * Who is signed in, or null. Asked once: it changes only with a new page. Without an answer it is asked again when the
+ * network is back or someone comes back to the page.
+ */
 export const meQuery = queryOptions({
   queryKey: keys.me,
   queryFn: () =>
-    dataOf(currentUser({ fields: ["id", "name", "email"], headers: buildCSRFHeaders() })),
+    dataOf(
+      currentUser({ fields: ["id", "name", "email", "avatarUrl"], headers: buildCSRFHeaders() }),
+    ),
   staleTime: Infinity,
   gcTime: Infinity,
+  refetchOnReconnect: true, // (not the default with `networkMode: "always"`)
 });
 
 /** What the server takes of a look, and gives. */

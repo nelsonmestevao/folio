@@ -4,6 +4,18 @@ defmodule FolioWeb.E2E.NotesTest do
 
   import Folio.Fixtures
 
+  # How much is drawn on each page of the open book's PDF.
+  @operators """
+  (async () => {
+    while (!folio.reader.doc) await new Promise((done) => setTimeout(done, 30));
+    const { doc } = folio.reader;
+    const counts = [];
+    for (let n = 1; n <= doc.numPages; n++)
+      counts.push((await (await doc.getPage(n)).getOperatorList()).fnArray.length);
+    return counts;
+  })()
+  """
+
   setup do
     user = user()
     %{user: user, book: real_book(user)}
@@ -234,6 +246,147 @@ defmodule FolioWeb.E2E.NotesTest do
     |> assert_has("#rb-bookmark[aria-pressed=true]")
 
     assert [%{name: "Mine"}] = Folio.Annotations.list_bookmarks!(book.id, actor: user)
+  end
+
+  test "what waits, and what the server won't take, is in the account menu", context do
+    %{conn: conn, user: user, book: book} = context
+
+    conn
+    |> before_each_page(cut_rpc(["put_mark"], false))
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> open_book()
+    |> evaluate("void (window.cut = true)")
+    |> draw(0.4)
+    |> assert_has("#account-btn .stuck")
+    |> evaluate("document.querySelector('#account-btn').click()")
+    |> assert_has("#notes-status", text: "1 change to your notes waits in this browser")
+    |> evaluate("void (window.cut = false)")
+    |> click_button("Try now")
+    |> wait_until("!document.querySelector('#notes-status, #account-btn .stuck')")
+
+    assert_saved(user, book, 1)
+
+    # Someone takes the book away, and the page does not know it yet.
+    Folio.Library.delete_book!(book, actor: user)
+
+    conn
+    |> evaluate("void folio.ui.closePopovers()")
+    |> draw(0.5)
+    |> assert_has("#account-btn .stuck")
+    |> evaluate("document.querySelector('#account-btn').click()")
+    |> assert_has("#notes-status li", text: "Your marks on page")
+    |> click_button("Delete these marks")
+    |> click_button("Delete for good")
+    |> wait_until("!document.querySelector('#notes-status')")
+  end
+
+  test "after a reload with an ended session, the way to sign in says that notes wait", context do
+    %{conn: conn, user: user, book: book} = context
+
+    conn
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> open_book()
+    |> wait_for_notes()
+    |> clear_cookies()
+    |> draw(0.4)
+    |> evaluate("document.querySelector('#rb-bookmark').click()")
+    |> assert_has("#account-btn .stuck")
+    |> visit(~p"/")
+    |> assert_has("#account a", text: "2 changes not saved")
+    # A number, and nothing of whose they are or in which book.
+    |> evaluate("document.querySelector('#account').outerHTML", fn html ->
+      refute html =~ user.name
+      refute html =~ to_string(user.email)
+      refute html =~ book.title
+    end)
+
+    # Someone else signs in here: nothing of it goes out, and they hear of none.
+    other = user()
+
+    conn
+    |> sign_in(other)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> open_book()
+    |> wait_for_notes()
+    |> evaluate("document.querySelector('#rb-bookmark').click()")
+    |> refute_there("#account-btn .stuck")
+
+    eventually(fn ->
+      assert [_] = Folio.Annotations.list_bookmarks!(book.id, actor: other)
+    end)
+
+    assert [] = Folio.Annotations.list_marks!(book.id, actor: other)
+    assert [] = Folio.Annotations.list_marks!(book.id, actor: user)
+    assert [] = Folio.Annotations.list_bookmarks!(book.id, actor: user)
+
+    conn
+    # (until the page has heard that the server has theirs, that one waits too)
+    |> evaluate("document.querySelector('#account-btn').click()")
+    |> assert_has("#account-menu", text: other.name)
+    |> wait_until("!document.querySelector('#notes-status')")
+    |> clear_cookies()
+    |> visit(~p"/")
+    |> assert_has("#account a", text: "2 changes not saved")
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> assert_has("#account-btn")
+
+    assert_saved(user, book, 1)
+    eventually(fn -> assert [_] = Folio.Annotations.list_bookmarks!(book.id, actor: user) end)
+
+    conn
+    |> clear_cookies()
+    |> visit(~p"/")
+    |> assert_has("#account a[aria-label='Sign in with Google']")
+    |> refute_has("#account a", text: "not saved")
+  end
+
+  test "“Export with notes” gives a PDF that opens and holds the notes", context do
+    %{conn: conn, user: user, book: book} = context
+
+    conn
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> open_book()
+    |> draw(0.4)
+
+    assert_saved(user, book, 1)
+
+    conn
+    |> evaluate("void (folio.giveFile = async (file) => { window.kept = file; return true; })")
+    |> evaluate("void folio.ui.openDetails(folio.reader.meta)")
+    |> evaluate("document.querySelector('#panel [data-act=export]').click()")
+    |> wait_until("window.kept?.size > 0")
+    |> evaluate("window.kept.type", &assert(&1 == "application/pdf"))
+    |> evaluate(@operators, &send(self(), {:before, &1}))
+    # Folio opens the new file as any other book.
+    |> evaluate("void (folio.ui.closePanel(), folio.addFiles([window.kept]))")
+    |> start_upload()
+    |> assert_has("#toast.on", text: "1 added")
+
+    assert_received {:before, before}
+    assert [copy] = Enum.reject(Folio.Library.list_books!(), &(&1.id == book.id))
+    assert copy.pages == book.pages
+
+    conn
+    |> visit("/?book=#{copy.id}")
+    # (the shelf turns to it first, which takes long to draw)
+    |> stop_drawing()
+    |> wait_until("folio.shelf.entries.length === 2")
+    |> let_it_play()
+    |> assert_has("body[data-mode=reading]")
+    |> evaluate(@operators, fn now ->
+      # Page 1 was written on: something more is drawn there, and nowhere else.
+      assert length(now) == book.pages
+      assert hd(now) > hd(before)
+      assert tl(now) == tl(before)
+    end)
   end
 
   test "a stroke that is still being drawn when the page closes is kept", context do

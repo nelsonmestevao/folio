@@ -21,7 +21,7 @@ defmodule FolioWeb.E2ECase do
   use ExUnit.CaseTemplate
 
   import PhoenixTest
-  import PhoenixTest.Playwright, only: [evaluate: 2, evaluate: 4, press: 3]
+  import PhoenixTest.Playwright, only: [click: 3, evaluate: 2, evaluate: 4, press: 3]
 
   using opts do
     quote do
@@ -67,8 +67,19 @@ defmodule FolioWeb.E2ECase do
     conn
   end
 
-  @doc "Adds a file from `test/support/fixtures`, or at a path, to the shelf. Or a list of them."
-  def add_file(conn, names), do: choose_file(conn, "#file-input", names)
+  @doc """
+  Adds a file from `test/support/fixtures`, or at a path, to the shelf. Or a list
+  of them. Someone has to be signed in. The dialog closes by itself once all of
+  them are added, and stays open when it has more to say.
+  """
+  def add_file(conn, names) do
+    conn
+    |> choose_file("#file-input", names)
+    |> start_upload()
+  end
+
+  @doc "Presses the button of the upload dialog that sends the chosen files."
+  def start_upload(conn), do: click(conn, "#uploads .main", "Add")
 
   @doc "Chooses files for one of the page's hidden inputs."
   def choose_file(conn, input, names) do
@@ -102,6 +113,32 @@ defmodule FolioWeb.E2ECase do
     path
   end
 
+  @doc """
+  Waits until your marks and your bookmarks in the open book are read. Before that it takes no new ones.
+  """
+  def wait_for_notes(conn),
+    do: wait_until(conn, "folio.reader.ink.ready && folio.reader.meta.bookmarks")
+
+  @doc """
+  Puts books on your own shelves, which only this browser knows: a list of
+  `{book, name}`. You then stand at the first.
+  """
+  def on_shelves(conn, books) do
+    list = for {book, name} <- books, do: %{id: name, name: name, book: book.id}
+
+    evaluate(conn, """
+    void (() => {
+      const { shelves, metas } = folio;
+      for (const { id, name, book } of #{Jason.encode!(list)}) {
+        shelves.push({ id, name });
+        Object.assign(metas.find((m) => m.id === book), { shelf: id, shelfName: name });
+      }
+      folio.setArrangement({ group: "shelves" });
+      folio.goToShelf(shelves[0]);
+    })()
+    """)
+  end
+
   @doc "Opens the book that stands in front."
   def open_book(conn) do
     conn
@@ -110,6 +147,8 @@ defmodule FolioWeb.E2ECase do
     |> wait_until("window.folio?.shelf?.entries.length > 0")
     # While a book still turns, Enter only asks for it to open later.
     |> let_it_play()
+    # (a menu gives the focus back to its button, and Enter would press that)
+    |> evaluate("document.activeElement.matches('header *') && document.activeElement.blur()")
     |> press("body", "Enter")
     |> assert_has("body[data-mode=reading]")
     |> let_it_play()

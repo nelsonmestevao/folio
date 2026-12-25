@@ -6,6 +6,7 @@
 
 /* In a layer, so that a Tailwind class wins over it. */
 @import "./engine.css" layer(base);
+@import "./interface.css" layer(base);
 
 @source "../css";
 @source "../../app";

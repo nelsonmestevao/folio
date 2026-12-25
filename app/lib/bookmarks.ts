@@ -1,7 +1,7 @@
 // Bookmarks on their way to the server. Like strokes (outbox.ts) they wait in the browser until the server has them, but
 // there is nothing to join: the last change of a page's bookmark is the one that counts.
 
-import type { Failure } from "./outbox";
+import type { Failure, Refused, Status } from "./outbox";
 
 export type Bookmark = { page: number; name: string | null };
 /** A change that the server doesn't have yet. */
@@ -40,6 +40,8 @@ export type BookmarkDeps = {
   onRefused(why: string, bookId: string): void;
   onSignedOut(): void;
   onUnsafe(error: unknown): void;
+  /** `status` may say something else now. */
+  onChange(): void;
 };
 
 const RETRY = 10_000;
@@ -51,6 +53,8 @@ export function createBookmarks(deps: BookmarkDeps) {
   const mine = new WeakSet<Waiting>(); // made in this tab
   // Not written down in the browser, or not yet, and the change that it would have replaced there
   const unwritten = new Map<Waiting, Waiting | undefined>();
+  const refused = new Map<string, Refused & { userId: string }>(); // (they are gone: this is only to tell of them)
+  let trouble: Status["trouble"] = null;
   let last: Promise<unknown> = Promise.resolve();
   let running: Promise<void> | null = null;
   let again = false;
@@ -91,6 +95,7 @@ export function createBookmarks(deps: BookmarkDeps) {
       waiting.delete(id);
     }
     for (const [id, w] of kept) if (!waiting.has(id)) waiting.set(id, w);
+    deps.onChange();
     return true;
   }
 
@@ -147,8 +152,10 @@ export function createBookmarks(deps: BookmarkDeps) {
     const w = { ...what, stamp: Math.random().toString(36).slice(2) };
     const old = waiting.get(idOf(w));
     waiting.set(idOf(w), w);
+    refused.delete(idOf(w));
     mine.add(w);
     unwritten.set(w, old && unwritten.has(old) ? unwritten.get(old) : old);
+    deps.onChange();
     deps.store.put(w).then(() => void unwritten.delete(w), deps.onUnsafe);
     void flush();
   }
@@ -194,7 +201,9 @@ export function createBookmarks(deps: BookmarkDeps) {
     const answer = await (gone
       ? deps.server.remove(bookId, page)
       : deps.server.put(bookId, page, name));
+    trouble = answer.ok || answer.why === "refused" ? null : answer.why;
     if (!answer.ok && answer.why !== "refused") {
+      deps.onChange();
       if (answer.why === "signed-out") deps.onSignedOut();
       else {
         callOff?.();
@@ -204,6 +213,11 @@ export function createBookmarks(deps: BookmarkDeps) {
     }
     if (answer.ok) arrived(w);
     if (waiting.get(idOf(w)) === w) waiting.delete(idOf(w));
+    if (!answer.ok) {
+      const { message: why, bookGone } = answer;
+      refused.set(idOf(w), { userId: w.userId, bookId, page, why, bookGone });
+    }
+    deps.onChange();
     await deps.store.remove(w).catch(() => {});
     // (it never got to take the place of the one before it, which would go out again)
     const old = unwritten.get(w);
@@ -213,7 +227,27 @@ export function createBookmarks(deps: BookmarkDeps) {
     return true;
   }
 
+  /** For whoever wants to show it. */
+  function status(): Status {
+    const userId = deps.user();
+    const count = [...waiting.values()].filter((w) => w.userId === userId).length;
+    return {
+      waiting: count,
+      trouble: count ? trouble : null,
+      refused: [...refused.values()]
+        .filter((r) => r.userId === userId)
+        .map(({ bookId, page, why, bookGone }) => ({ bookId, page, why, bookGone })),
+    };
+  }
+
+  /** You have read that it was refused. */
+  function forget(bookId: string, page: number) {
+    if (refused.delete(`${deps.user()}/${bookId}/${page}`)) deps.onChange();
+  }
+
   return {
+    status,
+    forget,
     open,
     openAll,
     shown,

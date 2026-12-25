@@ -18,6 +18,7 @@ import {
   merge,
   reconcile,
   sameMarks,
+  union,
   without,
 } from "./marks";
 import type { Stroke } from "./strokes";
@@ -60,6 +61,14 @@ export type Locks = {
 export type Failure =
   | { ok: false; why: "later" | "signed-out"; odd?: boolean }
   | { ok: false; why: "refused"; message: string; bookGone: boolean };
+/** What will not go out as it is. */
+export type Refused = { bookId: string; page: number; why: string; bookGone: boolean };
+/** waiting: without the refused ones. trouble: why the last try did not work, while something waits. */
+export type Status = {
+  waiting: number;
+  trouble: "later" | "signed-out" | null;
+  refused: Refused[];
+};
 export type ServerPage = { page: number; strokes: Stroke[]; version: string };
 export type Server = {
   list(bookId: string, page?: number): Promise<{ ok: true; pages: ServerPage[] } | Failure>;
@@ -88,10 +97,13 @@ export type OutboxDeps = {
   onSignedOut(): void;
   /** The browser could not write the strokes down: they are lost if the page closes before they are sent. */
   onUnsafe(error: unknown): void;
+  /** `status` may say something else now. */
+  onChange(): void;
 };
 
 /** The version of a page without strokes */
 const NONE = "none";
+const BOOK_GONE = "The book is no longer on the shelf.";
 const TOO_LARGE = "This page is full. Its newest marks are only in this browser.";
 const [FIRST_WAIT, LONGEST_WAIT] = [5_000, 60_000];
 
@@ -109,7 +121,8 @@ export function createOutbox(deps: OutboxDeps) {
   locks.hold(lockOf(tab));
 
   const entries = new Map<string, Entry>(); // this tab's, by person, book and page
-  const refused = new Set<Entry>();
+  const refused = new Map<Entry, string>(); // … and why
+  let trouble: Status["trouble"] = null;
   const resting = new Set<Entry>(); // (until the next try)
   const known = new Map<string, Known>(); // what is on the server, for the books that were opened here
   const awaited = new Set<string>(); // tabs that left something and are not closed yet
@@ -137,14 +150,16 @@ export function createOutbox(deps: OutboxDeps) {
   }
 
   let unsafe = false; // (said once, not at every stroke)
-  const write = (puts: Entry[], gone: Key[] = []) =>
-    store.write(puts, gone.map(keyOf)).then(
+  const write = (puts: Entry[], gone: Key[] = []) => {
+    deps.onChange(); // (whatever changes here is written down)
+    return store.write(puts, gone.map(keyOf)).then(
       () => void (unsafe = false),
       (error) => {
         if (!unsafe) deps.onUnsafe(error);
         unsafe = true;
       },
     );
+  };
 
   function drop(entry: Entry) {
     entries.delete(idOf(entry.userId, entry.bookId, entry.page));
@@ -280,7 +295,8 @@ export function createOutbox(deps: OutboxDeps) {
   // ---------------------------------------------------------------- writing
   /** The strokes on a page are now these. They are written down here, and go out as soon as they can. */
   function enqueue(userId: string, bookId: string, page: number, strokes: Stroke[]) {
-    const list = clean(strokes); // (a new list: the caller goes on drawing in its own)
+    // (a new list: the caller goes on drawing in its own. Each stroke once: an undo can bring back one that is there again.)
+    const list = union(clean(strokes), []);
     const id = idOf(userId, bookId, page);
     let entry = entries.get(id);
     if (entry) {
@@ -393,6 +409,7 @@ export function createOutbox(deps: OutboxDeps) {
       if (answer.ok) {
         // Now it is certain: what is on the page, and that no earlier save can arrive. They were made on older versions.
         const { version } = answer;
+        trouble = null;
         const gone = without(sent, entry.strokes);
         knownOf(userId, bookId)?.set(page, { strokes: sent, version });
         Object.assign(entry, { base: sent, baseVersion: version, sent: null, gone, kept: [] });
@@ -413,6 +430,8 @@ export function createOutbox(deps: OutboxDeps) {
 
   function fail(entry: Entry, failure: Failure): Sent {
     if (failure.why === "refused") return refuse(entry, failure);
+    trouble = failure.why;
+    deps.onChange();
     if (failure.why === "signed-out") deps.onSignedOut();
     else {
       callOff?.();
@@ -431,16 +450,43 @@ export function createOutbox(deps: OutboxDeps) {
     { message, bookGone }: { message: string; bookGone: boolean },
   ): Sent {
     giveUp(entry); // (it was not taken, or an earlier try of it may have been)
-    refused.add(entry);
+    refused.set(entry, message);
     if (bookGone) entry.bookGone = true;
     void write([entry]);
     deps.onRefused(entry, message);
     return "done";
   }
 
+  /** For whoever wants to show it. */
+  function status(): Status {
+    const all = entriesOf(deps.user());
+    const stuck = all.filter((e) => e.bookGone || refused.has(e));
+    const waiting = all.length - stuck.length;
+    return {
+      waiting,
+      trouble: waiting ? trouble : null,
+      refused: stuck.map((e) => ({
+        bookId: e.bookId,
+        page: e.page,
+        why: refused.get(e) ?? BOOK_GONE,
+        bookGone: !!e.bookGone,
+      })),
+    };
+  }
+
+  /** Throw away what was drawn in a book that is gone. Nothing else: the rest may still go out. */
+  async function forget(bookId: string, page: number) {
+    const entry = entries.get(idOf(deps.user() ?? "", bookId, page));
+    if (!entry?.bookGone) return;
+    drop(entry);
+    await write([], [entry]);
+  }
+
   return {
     open,
     shown,
+    status,
+    forget,
     enqueue,
     flush,
     /** Were the book's pages read, now or before? */

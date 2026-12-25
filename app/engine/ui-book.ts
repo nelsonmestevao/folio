@@ -1,6 +1,7 @@
 import { clamp } from "./anim.ts";
 // An open book's own panel: a search through its words, its contents, small pictures of its pages, and your notes in it.
 // And two small things over the page: the finds to step through, and what can be done with words picked up.
+import { engineState } from "./events.ts";
 import { ICON, nameIt } from "./icons.ts";
 import type { IconName } from "./icons.ts";
 import { drawStroke, inkSettings } from "./ink.ts";
@@ -26,7 +27,6 @@ const AT_ONCE = 120; // rows of finds laid out at a time
 export interface BookUI extends UIPart {}
 export class BookUI {
   initBook() {
-    $("find-btn").addEventListener("click", () => this.openSearch());
     $("find-prev").addEventListener("click", () => this.app.reader.nextFind(-1));
     $("find-next").addEventListener("click", () => this.app.reader.nextFind(1));
     $("find-end").addEventListener("click", () => this.app.reader.endSearch());
@@ -66,7 +66,7 @@ export class BookUI {
     const r = this.app.reader;
     if (!r.isOpen) {
       if (this.panelMode !== "index") this.openIndex();
-      $("f-books").focus();
+      engineState.set({ searched: engineState.get().searched + 1 });
       return;
     }
     if (this.panelMode !== "book") this.openBook(null, true);
@@ -252,7 +252,7 @@ export class BookUI {
     const s = r.isOpen && r.phase !== "closing" ? r.search : null;
     const on = !!(s && this.panelMode !== "book");
     $("finder").hidden = !on;
-    $("bar-name").hidden = on || !$("bar-name").textContent;
+    engineState.set({ finding: on });
     if (!on) return;
     $("find-what").innerHTML =
       `<span>${esc(s!.q)}</span><small>${s!.at >= 0 ? `${s!.at + 1} / ` : ""}${s!.hits.length}</small>`; // (`on`: there is a search)

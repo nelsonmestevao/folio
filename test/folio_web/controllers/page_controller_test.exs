@@ -27,5 +27,7 @@ defmodule FolioWeb.PageControllerTest do
     assert policy =~ "script-src 'self';"
     assert policy =~ "style-src 'self';"
     assert policy =~ "object-src 'none'"
+    # The pictures of the people who sign in with Google, and no others.
+    assert policy =~ "img-src 'self' blob: https://lh3.googleusercontent.com;"
   end
 end

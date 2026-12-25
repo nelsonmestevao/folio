@@ -18,7 +18,7 @@ defmodule FolioWeb.E2E.SharingTest do
     |> evaluate("void window.dispatchEvent(new Event('focus'))")
     |> assert_has("#details-btn:not([disabled])")
     |> click("button[aria-label='All books']")
-    |> assert_has("#panel li", text: "The Quiet Harbour")
+    |> assert_has("#book-list li", text: "The Quiet Harbour")
     |> stop_drawing()
     |> open_book()
     # B may read it, but not change it.
@@ -90,8 +90,9 @@ defmodule FolioWeb.E2E.SharingTest do
   test "adding a book asks someone to sign in", %{conn: conn} do
     conn
     |> visit(~p"/")
-    |> add_file("lamps.pdf")
+    |> choose_file("#file-input", "lamps.pdf")
     |> assert_has("#toast.on", text: "Sign in to add books")
+    |> refute_there("#uploads")
     |> assert_has("#toast a", text: "Sign in")
   end
 
@@ -128,7 +129,7 @@ defmodule FolioWeb.E2E.SharingTest do
     |> assert_has(".goon button", text: evil)
     |> refute_there(".evil")
     |> evaluate("void folio.ui.openIndex()")
-    |> assert_has("#panel li")
+    |> assert_has("#book-list li")
     |> refute_there(".evil")
     |> evaluate("void (folio.ui.closePanel(), folio.metas[0].look.cloth = '#7c1d25')")
     |> open_book()
