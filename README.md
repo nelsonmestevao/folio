@@ -195,17 +195,23 @@ bin/server    # start Folio
 
 The shelf starts empty. You need PostgreSQL 19 and an empty database for it.
 
+Did you use Folio before it had a server? Those books are only in your browser.
+Save a backup in the settings of the old Folio before you switch. In the new one,
+sign in and bring it back in the settings. Folio asks before it adds the books,
+because everyone sees them.
+
 ### Variables
 
 Folio does not start without these, or when one is empty:
 
 | Variable | What it is |
 | --- | --- |
-| `DATABASE_URL` | The database, like `ecto://user:password@host/folio` |
+| `DATABASE_URL` | The database, like `ecto://user:password@host/folio`. When it is on another machine, end it with `?ssl=true`: the connection is then encrypted, and Folio checks the certificate against the authorities that the system trusts |
+| `PHX_HOST` | The name that people open Folio at, like `folio.example.com`. Plain HTTP requests are sent on to it |
 | `SECRET_KEY_BASE` | Signs the cookies. At least 64 characters. Make one with `mix phx.gen.secret` |
 | `TOKEN_SIGNING_SECRET` | Signs the sessions. At least 64 characters. Make another one with `mix phx.gen.secret` |
 | `CLOAK_KEY` | Encrypts secret fields in the database. 32 bytes in Base64. Make one with `head -c 32 /dev/urandom \| base64` |
-| `STORAGE_PATH` | The folder for the books' files |
+| `STORAGE_PATH` | The folder for the books' files. Make it yourself: Folio has to be able to write to it |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | See [Sign in with Google](#sign-in-with-google) |
 
 Keep the secrets somewhere safe, and the same from one version to the next. With
@@ -216,10 +222,9 @@ Folio starts without these:
 
 | Variable | Without it |
 | --- | --- |
-| `PHX_HOST` | The host is `example.com`. Set it to your own, or the live pages of `/sysadmin` don't connect |
 | `PHX_SERVER` | Folio starts, but answers no requests. `bin/server` sets it for you |
 | `PORT` | It listens on port 4000, on every network address |
-| `AUTH_USERNAME`, `AUTH_PASSWORD` | `/sysadmin` answers 404. It needs both |
+| `AUTH_USERNAME`, `AUTH_PASSWORD` | `/sysadmin` answers 404. It needs both, and the password needs at least 16 characters |
 | `PLUG_TMPDIR` | Uploads wait in the system's folder for temporary files |
 | `LOG_LEVEL` | `info` |
 | `POOL_SIZE` | 10 connections to the database |
@@ -230,7 +235,8 @@ Folio starts without these:
 
 `STORAGE_PATH` holds the PDF, the cover, the text and the line map of each book,
 under random names. It has to be on a disk that stays when you put up a new
-version, and that is backed up. Back it up together with the database: neither is
+version, and that is backed up. Folio does not start when the folder is not there,
+so that no books go to the wrong disk. Back it up together with the database: neither is
 of use without the other.
 
 An upload can take up to 276 MB in `PLUG_TMPDIR` while it is checked. On some
@@ -254,7 +260,34 @@ Keep port 4000 closed to the outside, so nobody gets around the proxy.
 
 `/sysadmin` has LiveDashboard, Oban Web and AshAdmin, behind `AUTH_USERNAME` and
 `AUTH_PASSWORD`. In development both are `sysadmin`. The tools show the books and
-the people with their email addresses, but no notes.
+the people with their email addresses, but no notes. Nothing slows down someone who
+guesses the password, so make a long one: `head -c 24 /dev/urandom | base64`.
+
+### Taking a book down
+
+Anyone with a Google account can add a book, and everyone sees it. In the page only
+the one who added it can remove it. On the server you can remove any book. Find its
+id first:
+
+```sh
+bin/folio rpc 'for b <- Folio.Library.list_books!(), do: IO.puts("#{b.id}  #{b.title}")'
+bin/folio rpc 'Folio.Library.delete_book!("the id", authorize?: false)'
+```
+
+From then on nobody can open the book or its files, or the notes in it. This helps
+too when someone added a text with a useless PDF: the text can then be added again.
+
+The files stay in `STORAGE_PATH`. To delete them as well, ask the database for their
+names, and remove the files with those names from the folder:
+
+```sql
+SELECT storage_blobs.key FROM storage_blobs
+JOIN storage_attachments ON storage_attachments.blob_id = storage_blobs.id
+WHERE storage_attachments.book_id = 'the id';
+```
+
+Browsers and proxies that had the files may keep their copy for up to a year, and
+your backups have them too.
 
 ## Known limits
 

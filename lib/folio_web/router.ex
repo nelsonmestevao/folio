@@ -32,7 +32,8 @@ defmodule FolioWeb.Router do
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
   }
 
-  # A file that a stranger uploaded may do nothing, if someone opens it as a page.
+  # A file that a stranger uploaded, or an answer with data in it, may do nothing if
+  # someone opens it as a page.
   @file_headers %{
     "content-security-policy" => "default-src 'none'; sandbox; frame-ancestors 'none'"
   }
@@ -52,6 +53,16 @@ defmodule FolioWeb.Router do
   # form, so `form-action 'self'` can stay as it is.
   pipeline :sign_in do
     plug FolioWeb.ReturnTo
+  end
+
+  # The calls of the page. A wrong CSRF token is a 403.
+  pipeline :rpc do
+    plug :accepts, ["json"]
+    plug :fetch_session
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers, @file_headers
+    plug :load_from_session, otp_app: :folio
+    plug :set_actor, :user
   end
 
   # Uploading a book. The body is still unread here, so the CSRF token has to be
@@ -107,11 +118,15 @@ defmodule FolioWeb.Router do
 
     get "/", PageController, :home
 
-    # The generated TypeScript client calls this
-    post "/rpc/run", AshTypescriptRpcController, :run
-
     # Not a GET, so it needs the CSRF token
     delete "/sign-out", AuthController, :sign_out
+  end
+
+  scope "/rpc", FolioWeb do
+    pipe_through :rpc
+
+    # The generated TypeScript client calls this
+    post "/run", AshTypescriptRpcController, :run
   end
 
   scope "/rpc", FolioWeb do

@@ -4,12 +4,17 @@ defmodule Folio.RuntimeConfigTest do
 
   @google ~w(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI)
 
-  setup do
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: storage} do
     set(%{
       "DATABASE_URL" => "ecto://u:p@localhost/x",
       "SECRET_KEY_BASE" => String.duplicate("x", 64),
       "TOKEN_SIGNING_SECRET" => String.duplicate("x", 64),
-      "STORAGE_PATH" => "/srv/folio",
+      "STORAGE_PATH" => storage,
+      "PHX_HOST" => "folio.example",
+      "AUTH_USERNAME" => nil,
+      "AUTH_PASSWORD" => nil,
       "CLOAK_KEY" => Base.encode64(String.duplicate("x", 32)),
       "GOOGLE_CLIENT_ID" => "id",
       "GOOGLE_CLIENT_SECRET" => "secret",
@@ -43,8 +48,50 @@ defmodule Folio.RuntimeConfigTest do
     end
   end
 
-  test "production keeps the books' files where STORAGE_PATH says" do
-    assert config(:prod)[Folio.Storage.Service] == [root: "/srv/folio"]
+  test "production keeps the books' files where STORAGE_PATH says", %{tmp_dir: storage} do
+    assert config(:prod)[Folio.Storage.Service] == [root: storage]
+  end
+
+  test "production makes no folder for STORAGE_PATH: a disk may be missing", %{tmp_dir: tmp} do
+    folder = Path.join(tmp, "not-there")
+    set(%{"STORAGE_PATH" => folder})
+
+    assert_raise RuntimeError, ~r/STORAGE_PATH.*does not exist/s, fn -> config(:prod) end
+    refute File.exists?(folder)
+  end
+
+  test "production does not start when STORAGE_PATH is a file", %{tmp_dir: tmp} do
+    file = Path.join(tmp, "file")
+    File.write!(file, "")
+    set(%{"STORAGE_PATH" => file})
+    assert_raise RuntimeError, ~r/STORAGE_PATH.*not a folder/s, fn -> config(:prod) end
+  end
+
+  test "production does not start when it can't write to STORAGE_PATH", %{tmp_dir: tmp} do
+    folder = Path.join(tmp, "locked")
+    File.mkdir!(folder)
+    File.chmod!(folder, 0o500)
+    set(%{"STORAGE_PATH" => folder})
+    assert_raise RuntimeError, ~r/STORAGE_PATH.*can't write/s, fn -> config(:prod) end
+  end
+
+  test "production is at PHX_HOST" do
+    assert config(:prod)[FolioWeb.Endpoint][:url][:host] == "folio.example"
+  end
+
+  test "the tools at /sysadmin need a long password, or none to be off" do
+    auth = &config(:prod)[:sysadmin_auth][&1]
+    assert auth.(:password) in [nil, ""]
+
+    set(%{"AUTH_USERNAME" => "me", "AUTH_PASSWORD" => ""})
+    assert auth.(:password) in [nil, ""]
+
+    set(%{"AUTH_PASSWORD" => "fifteen letters"})
+    error = assert_raise RuntimeError, ~r/AUTH_PASSWORD/, fn -> config(:prod) end
+    refute error.message =~ "fifteen letters"
+
+    set(%{"AUTH_PASSWORD" => "sixteen letters!"})
+    assert auth.(:password) == "sixteen letters!"
   end
 
   for value <- [nil, ""] do
@@ -57,6 +104,7 @@ defmodule Folio.RuntimeConfigTest do
   # Each needed variable, and the values that production refuses
   for {name, values} <- %{
         "DATABASE_URL" => [nil, ""],
+        "PHX_HOST" => [nil, ""],
         "SECRET_KEY_BASE" => [nil, "", String.duplicate("x", 63)],
         "TOKEN_SIGNING_SECRET" => [nil, "", String.duplicate("x", 63)],
         "CLOAK_KEY" => [
@@ -99,6 +147,18 @@ defmodule Folio.RuntimeConfigTest do
 
     assert repo[:url] == "ecto://u:p@localhost/container"
     assert check_database(repo) == :ok
+  end
+
+  test "a .env file can't name the tests' database, however often the config is read",
+       %{tmp_dir: tmp} do
+    set(%{"TEST_CONTAINER_URL" => nil})
+    config = Path.expand("config/runtime.exs")
+    File.write!(Path.join(tmp, ".env"), "TEST_CONTAINER_URL=ecto://u:p@localhost/books\n")
+
+    File.cd!(tmp, fn ->
+      for _ <- 1..2,
+          do: assert(Config.Reader.read!(config, env: :test)[:folio][Folio.Repo][:url] == nil)
+    end)
   end
 
   # The first step of the alias that `mix test` ends in

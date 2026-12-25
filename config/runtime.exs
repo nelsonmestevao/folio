@@ -16,7 +16,8 @@ if config_env() in [:dev, :test] do
 
   Dotenvy.source!(
     [".env", ".env.#{config_env()}", ".env.#{config_env()}.local", System.get_env()],
-    side_effect: &System.put_env/1
+    # (not the tests' database: the next one to read this file would find it)
+    side_effect: &(&1 |> Map.delete("TEST_CONTAINER_URL") |> System.put_env())
   )
 
   url = System.get_env("DATABASE_URL")
@@ -71,6 +72,29 @@ storage_path =
     {_, path} ->
       path
   end
+
+# Not made here: when a disk is not there, the books would go into a folder in its place.
+if config_env() == :prod do
+  fault =
+    case File.stat(storage_path) do
+      {:ok, %{type: :directory, access: :read_write}} ->
+        nil
+
+      {:ok, %{type: :directory}} ->
+        "Folio can't write to it."
+
+      {:ok, _} ->
+        "It is not a folder."
+
+      {:error, :enoent} ->
+        "It does not exist. Is its disk there? If it is new, make the folder first."
+
+      {:error, reason} ->
+        "Folio can't open it: #{:file.format_error(reason)}."
+    end
+
+  if fault, do: raise("environment variable STORAGE_PATH is #{storage_path}.\n#{fault}")
+end
 
 if storage_path do
   config :folio, Folio.Storage.Service, root: Path.expand(storage_path)
@@ -242,7 +266,8 @@ if config_env() == :prod do
   # variable instead.
   secret_key_base = secret.("SECRET_KEY_BASE")
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  # Phoenix sends plain HTTP requests on to this host.
+  host = needed.("PHX_HOST", "It is the name that people open Folio at, like folio.example.com")
 
   config :folio, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
@@ -301,9 +326,16 @@ if config_env() == :prod do
 
   # The basic auth for the tools at /sysadmin (FolioWeb.Plugs.RequireSysadmin).
   # Without both, /sysadmin answers 404.
+  # Nothing slows down someone who guesses, so the password has to be long.
+  sysadmin_password = System.get_env("AUTH_PASSWORD", "")
+
+  if sysadmin_password != "" and String.length(sysadmin_password) < 16 do
+    raise "environment variable AUTH_PASSWORD is too short. It needs at least 16 characters."
+  end
+
   config :folio, :sysadmin_auth,
     username: System.get_env("AUTH_USERNAME"),
-    password: System.get_env("AUTH_PASSWORD")
+    password: sysadmin_password
 
   # ## SSL Support
   #
