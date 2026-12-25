@@ -22,7 +22,7 @@ import type { Reader } from "./reader.ts";
 import type { Entry } from "./shelf.ts";
 import type { BookText, Hit, Numbers, PageWords, TextLine, WordBox } from "./text.ts";
 import type { Fan, Flight, Turning } from "./turning.ts";
-import type { TypedNote } from "./typed.ts";
+import type { Box, TypedNote } from "./typed.ts";
 import type { BookMeta, Outline, Rgb, Stroke } from "./types.ts";
 import type { Typing } from "./typing.ts";
 import type { Words } from "./words.ts";
@@ -151,6 +151,7 @@ export type PageImage = {
   fetched?: boolean;
   /** Is there type on it? */
   typed?: number | boolean;
+  print?: Box[];
 };
 
 export type Search = { q: string; hits: Hit[]; at: number };

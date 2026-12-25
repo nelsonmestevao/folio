@@ -46,6 +46,61 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_strokes(0)
   end
 
+  test "a note keeps its ink, hand, size and formatting on and off a post-it", context do
+    %{conn: conn, user: user, book: book} = context
+
+    conn
+    |> open()
+    |> press("body", "t")
+    |> tap(0.95, 0.4)
+    |> type(@words, "See p. 12")
+    |> evaluate("document.querySelector('#{@words}').setSelectionRange(0, 3)")
+    |> press(@words, "Control+b")
+    |> press(@words, "Control+i")
+    |> press(@words, "Control+u")
+    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> click("#typed-note [aria-label=Italic]")
+    |> refute_has("#typed-note .note-input em")
+    |> click("#typed-note [aria-label=Italic]")
+    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> press("#typed-note select", "ArrowDown")
+    |> click("#typed-note [aria-label='Larger letters']")
+    |> click("#typed-note [data-value=green]")
+    |> click("#typed-note .btn", "Make post-it")
+    |> press("#typed-note [data-act=move]", "ArrowDown")
+    |> click("#typed-note [aria-label='Fold it away']")
+    |> assert_strokes(1)
+
+    assert [%{"origin" => [x, y, _, size], "fold" => true}] = saved(user, book, 1)
+    assert_in_delta size, 8 / 432, 0.00001
+
+    conn
+    |> open()
+    |> press("body", "n")
+    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> click("#typed-note .btn", "Back to page")
+    |> assert_has("#typed-note[aria-label='Note in the margin']")
+    |> click("#typed-note [data-act=done]")
+
+    eventually(fn ->
+      assert [
+               %{
+                 "t" => "See p. 12",
+                 "w" => ^size,
+                 "hand" => true,
+                 "bold" => "111000000",
+                 "italic" => "111000000",
+                 "under" => "111000000",
+                 "pts" => [^x, ^y, _, _],
+                 "c" => [26, 104, 70]
+               } = note
+             ] = saved(user, book, 1)
+
+      refute note["paper"]
+      refute note["origin"]
+    end)
+  end
+
   test "a post-it is typed, dyed, moved, folded, opened and thrown away", context do
     %{conn: conn, user: user, book: book} = context
 
@@ -103,16 +158,24 @@ defmodule FolioWeb.E2E.TypedTest do
     conn
     |> open()
     |> press("body", "t")
+    |> evaluate("void (window.firstAim = folio.reader.aim)")
+    |> press("body", "Tab")
+    |> wait_until("folio.reader.aim.v !== firstAim.v || folio.reader.aim.u !== firstAim.u")
+    |> press("body", "Shift+Tab")
+    |> press("body", "ArrowDown")
+    |> wait_until("folio.reader.aim.v > firstAim.v")
     |> press("body", "Enter")
     |> assert_has("#typed-note")
+    |> press(@words, "Control+b")
     |> type(@words, "By key")
+    |> assert_has("#typed-note .note-input strong", text: "By key")
     |> press("#typed-note [data-act=move]", "ArrowDown")
     |> press("#typed-note [data-act=move]", "ArrowDown")
     |> press("#typed-note [data-act=move]", "Escape")
     |> refute_there("#typed-note")
     |> assert_has("body[data-mode=reading]")
 
-    assert [%{"t" => "By key"}] = saved(user, book, 1)
+    assert [%{"t" => "By key", "bold" => true}] = saved(user, book, 1)
   end
 
   test "the list of notes shows its words, and opens it", %{conn: conn, user: user, book: book} do

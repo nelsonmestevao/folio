@@ -91,14 +91,33 @@ defmodule Folio.Annotations.Strokes do
   # A typed note: `pts` are the corners of its box, and `t` is what it says.
   # With `paper` it is a post-it, and with `fold` that one is folded away.
   defp stroke?(%{"tool" => "type", "w" => w, "pts" => [_, _, _, _] = pts, "t" => words} = note)
-       when map_size(note) <= 10 do
+       when map_size(note) <= 15 do
     between?(w, 0, @max_number) and numbers?(pts) and is_binary(words) and
       String.trim(words) != "" and
       Enum.all?(note, fn
-        {"tool", _type} -> true
-        {"paper", paper} -> known?({"c", paper})
-        {"fold", fold} -> is_boolean(fold)
-        pair -> known?(pair)
+        {"tool", _type} ->
+          true
+
+        {"paper", paper} ->
+          known?({"c", paper})
+
+        {"fold", fold} ->
+          is_boolean(fold)
+
+        {"hand", hand} ->
+          is_boolean(hand)
+
+        {key, true} when key in ~w(bold italic under) ->
+          true
+
+        {key, mask} when key in ~w(bold italic under) and is_binary(mask) ->
+          byte_size(mask) in 1..2000 and Regex.match?(~r/\A[01]+\z/, mask)
+
+        {"origin", [left, top, right, size]} ->
+          Enum.all?([left, top, right, size], &between?(&1, 0, 1)) and left < right and size > 0
+
+        pair ->
+          known?(pair)
       end)
   end
 

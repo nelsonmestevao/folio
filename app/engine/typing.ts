@@ -5,6 +5,7 @@ import { clamp } from "./anim.ts";
 import { engineState, spots } from "./events.ts";
 import type { PageHit } from "./gestures.ts";
 import { inkSettings, MARKER_COLORS, TYPE_COLORS } from "./ink.ts";
+import { whiteAt } from "./note-space.ts";
 import type { ReaderPart } from "./reader-part.ts";
 import {
   begun,
@@ -13,15 +14,18 @@ import {
   isTyped,
   marginAt,
   MOST,
+  type NoteStyle,
   onPaper,
-  type Print,
   settled,
+  SIZE,
+  toggleStyle,
   type TypedNote,
   wholePage,
   withWords,
 } from "./typed.ts";
 import type { Rgb } from "./types.ts";
 
+const PLACEMENT = "Tab finds blank space. Use the arrows to move and Enter to type.";
 const CLOSE_BY = 0.012; // of the page's width: a finger this far beside a note still takes it
 
 const idOf = (all: { id: string; rgb: Rgb }[], rgb: Rgb | undefined) =>
@@ -34,7 +38,7 @@ export class Typing {
   /** The note in the list that was asked for: it opens once its page lies there */
   declare toOpen: { page: number; note: TypedNote } | null;
   /** The open note is held by its handle, this far from its corner (px) */
-  declare held: { dx: number; dy: number } | null;
+  declare held: { dx: number; dy: number; note: TypedNote } | null;
 
   /** The typewriter's letters have come. */
   redrawTyped() {
@@ -42,24 +46,37 @@ export class Typing {
       if (strokes.some(isTyped)) this.ink.invalidate(page);
   }
 
-  /** Where the page is printed, as far as its words are known. */
-  printOf(page: number): Print | null {
-    const across = this.column(page);
-    const lines = across && this.text!.words(page)?.lines;
-    if (!lines) return null;
-    return {
-      ...across,
-      t: Math.min(...lines.map((l) => l.y0)),
-      b: Math.max(...lines.map((l) => l.y1)),
-    };
+  declare aim: { page: number; u: number; v: number } | null;
+  declare beforeNote: { zoom: number; x: number; y: number } | null;
+  declare lastNote: TypedNote | null;
+
+  /** Lines, illustrations and other notes all take up space. */
+  printOf(page: number) {
+    const areas = this.pages.get(page)?.print;
+    const lines = this.text?.words(page)?.lines;
+    if (!areas && !lines?.length) return null;
+    const notes = this.ink
+      .shown(page)
+      .filter(isTyped)
+      .filter((n) => n !== this.ink.typing?.now);
+    return [...(areas ?? []), ...(lines ?? []), ...notes.map((n) => boxOf(n, this.ink.aspect))];
   }
 
-  /** Where a note may lie: a post-it anywhere, others in their margin. */
+  spaceAt(page: number, u: number, v: number, w = SIZE.margin, width?: number) {
+    const areas = this.printOf(page);
+    return areas
+      ? whiteAt(areas, u, v, this.ink.aspect, w, width)
+      : marginAt(null, u, v, this.ink.aspect);
+  }
+
   roomFor(page: number, s: TypedNote): Box {
     const { aspect } = this.ink;
-    const [x0, y0, x1, y1] = s.pts as [number, number, number, number];
-    const its = s.paper ? null : marginAt(this.printOf(page), (x0 + x1) / 2, (y0 + y1) / 2, aspect);
-    return its ?? wholePage(aspect);
+    if (s.paper) return wholePage(aspect);
+    const b = boxOf(s, aspect);
+    const room = this.spaceAt(page, b.x0, b.y0 + s.w * aspect * 0.64, s.w, b.x1 - b.x0);
+    // Opening a note on a newly set page must never cut off its existing text.
+    if (!room) return b;
+    return { ...room, y0: Math.min(room.y0, b.y0), y1: Math.max(room.y1, b.y1) };
   }
 
   noteUnder(hit: PageHit | null, near = 0) {
@@ -70,7 +87,7 @@ export class Typing {
   /** Begin a note there: in the margin, or on a post-it where there is print. */
   newNote(page: number, u: number, v: number) {
     const { aspect } = this.ink;
-    const margin = marginAt(this.printOf(page), u, v, aspect);
+    const margin = this.spaceAt(page, u, v);
     if (!margin && !this.roomForPaper(page)) return;
     const [ink, paper] = [inkSettings.typeColor().rgb, inkSettings.paperColor().rgb];
     this.openNote(page, null, begun({ u, v, margin, ink, paper }, aspect));
@@ -83,13 +100,89 @@ export class Typing {
     return false;
   }
 
-  /** A post-it in the middle of the page you are at: for someone who has only the keys. */
+  /** Tab visits open spaces. Arrows place the insertion point precisely. */
+  aimNote(dir: number, dx = 0, dy = 0) {
+    if (this.phase !== "reading" || this.flights.length) return;
+    const { aspect } = this.ink;
+    let { page, u, v } = this.aim ?? { page: this.pageHere(), u: 0.5, v: 0.4 };
+    if (dir) {
+      const places = this.places();
+      const index = places.findIndex((p) => p.page === page && p.u === u && p.v === v);
+      const next =
+        index < 0 ? places.at(dir > 0 ? 0 : -1) : places.at((index + dir) % places.length);
+      if (next) ({ page, u, v } = next);
+    } else {
+      u = clamp(u + dx * 0.012, 0.015, 0.985);
+      v = clamp(v + dy * 0.012 * aspect, 0.015, 0.985);
+    }
+    if (!this.aim) this.app.ui.toast(PLACEMENT, 4000);
+    this.aim = { page, u, v };
+    const margin = this.spaceAt(page, u, v);
+    const marker = begun(
+      { u, v, margin, ink: inkSettings.typeColor().rgb, paper: inkSettings.paperColor().rgb },
+      aspect,
+    );
+    this.ink.setOver({ page, strokes: [{ ...marker, t: "|" }] });
+    this.app.invalidate();
+  }
+
+  places() {
+    const pages = this.solo ? [this.pageHere()] : Object.values(this.spreadPages());
+    const places: { page: number; u: number; v: number }[] = [];
+    for (const page of pages) {
+      if (!page) continue;
+      const areas = this.printOf(page);
+      const seen = new Set<string>();
+      for (const u of [0.03, 0.9, 0.2, 0.5, 0.7]) {
+        for (let v = 0.025; v < 1; v += 0.02) {
+          const room = areas
+            ? whiteAt(areas, u, v, this.ink.aspect)
+            : marginAt(null, u, v, this.ink.aspect);
+          if (!room) continue;
+          const key = [room.x0, room.x1, room.y0, room.y1].join();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          places.push({ page, u, v: (room.y0 + room.y1) / 2 });
+        }
+      }
+    }
+    return places;
+  }
+
+  clearAim() {
+    if (!this.aim) return;
+    this.aim = null;
+    if (engineState.get().toast.text === PLACEMENT) this.app.ui.hideToast();
+    this.ink.setOver(null);
+    this.app.invalidate();
+  }
+
   newNoteHere() {
-    if (this.phase === "reading" && !this.flights.length) this.newNote(this.pageHere(), 0.5, 0.4);
+    if (this.phase !== "reading" || this.flights.length) return;
+    const { page, u, v } = this.aim ?? { page: this.pageHere(), u: 0.5, v: 0.4 };
+    this.newNote(page, u, v);
+  }
+
+  revisitNote() {
+    if (this.phase !== "reading" || this.flights.length) return;
+    const pages = this.solo ? [this.pageHere()] : Object.values(this.spreadPages());
+    const notes = pages.flatMap((page) =>
+      page ? (this.ink.marks.get(page) ?? []).filter(isTyped).map((note) => ({ page, note })) : [],
+    );
+    if (!notes.length) return this.app.ui.toast("There are no typed notes here.");
+    const index = notes.findIndex(({ note }) => note === this.lastNote);
+    const next = notes[(index + 1) % notes.length]!;
+    this.editNote(next.page, next.note);
   }
 
   openNote(page: number, was: TypedNote | null, now = was!) {
+    this.clearAim();
     this.dropPicked();
+    if (!this.zoomed) {
+      this.beforeNote = { zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y };
+      this.zoomTarget = Math.min(4, this.zoomTarget * 1.55);
+      this.lookAt(page, (now.pts[0]! + now.pts[2]!) / 2, now.pts[1]!);
+    }
     this.ink.type(page, was, now);
     this.app.ui.writing();
     this.tellTyping(true);
@@ -110,6 +203,11 @@ export class Typing {
         ink: idOf(TYPE_COLORS, c),
         paper: paper ? idOf(MARKER_COLORS, paper) : null,
         onPaper: !!paper,
+        hand: !!typing.now.hand,
+        points: Math.round(typing.now.w * 432),
+        bold: typing.now.bold,
+        italic: typing.now.italic,
+        under: typing.now.under,
         full,
       },
     });
@@ -120,8 +218,86 @@ export class Typing {
     if (!typing) return;
     const room = this.roomFor(typing.page, typing.now);
     const { note, full } = withWords(typing.now, text, room, aspect);
-    this.ink.retype(note);
+    if (full && !typing.now.paper && this.roomForPaper(typing.page)) {
+      const paper = onPaper(typing.now, inkSettings.paperColor().rgb, aspect, true);
+      const longer = withWords(paper, text, wholePage(aspect), aspect);
+      if (!longer.full) {
+        this.ink.retype(longer.note);
+        this.tellTyping();
+        return;
+      }
+    }
+    if (!full || note.t.startsWith(typing.now.t)) this.ink.retype(note);
     this.tellTyping(false, full);
+  }
+
+  formatNote(style: NoteStyle, start: number, end: number) {
+    const { typing } = this.ink;
+    if (!typing) return;
+    this.ink.retype(toggleStyle(typing.now, style, start, end));
+    this.tellTyping();
+  }
+
+  styleNote(hand: boolean, points: number) {
+    const { typing, aspect } = this.ink;
+    if (!typing) return;
+    const { now, page } = typing;
+    const changed = { ...now, hand, w: +(clamp(points, 5, 18) / 432).toFixed(5) };
+    const { note, full } = withWords(changed, now.t, this.roomFor(page, now), aspect);
+    if (full) {
+      if (now.paper || !this.roomForPaper(page)) return this.tellTyping(false, true);
+      const paper = onPaper(changed, inkSettings.paperColor().rgb, aspect, true);
+      if (paper.pts[3]! > 1) return this.tellTyping(false, true);
+      this.ink.retype(paper);
+    } else this.ink.retype(note);
+    this.tellTyping();
+  }
+
+  /** Try the old spot first, then the nearest white space with room for all the words. */
+  convertNote() {
+    const { typing, aspect } = this.ink;
+    if (!typing) return;
+    const { page, now } = typing;
+    if (!now.paper) {
+      if (!this.roomForPaper(page)) return;
+      const next = onPaper(now, inkSettings.paperColor().rgb, aspect, true);
+      if (next.pts[3]! > 1) return this.tellTyping(false, true);
+      this.ink.retype(next);
+    } else {
+      const { paper: _, origin, fold: _fold, ...ink } = now;
+      const [x, y, right] = origin ?? (now.pts as [number, number, number, number]);
+      const distance = ({ u, v }: { u: number; v: number }) => Math.hypot(u - x, (v - y) / aspect);
+      const places = this.places()
+        .filter((p) => p.page === page)
+        .sort((a, b) => distance(a) - distance(b));
+      const first = { page, u: x, v: y + 0.64 * ink.w * aspect };
+      const found = [first, ...places].some((place) => {
+        const room = this.spaceAt(
+          page,
+          place.u,
+          place.v,
+          ink.w,
+          origin && place === first ? right - x : undefined,
+        );
+        if (!room) return false;
+        const left = room.x0;
+        const end = origin && place === first ? Math.min(right, room.x1) : room.x1;
+        if (end - left < ink.w * 1.25) return false;
+        const top = place.v - 0.64 * ink.w * aspect;
+        const { note, full } = withWords(
+          { ...ink, pts: [left, top, end, top] },
+          now.t,
+          room,
+          aspect,
+        );
+        if (full) return false;
+        this.ink.retype(note);
+        this.lookAt(page, left, top);
+        return true;
+      });
+      if (!found) return this.app.ui.toast("Try smaller letters to fit this note on the page.");
+    }
+    this.tellTyping();
   }
 
   /** Another ink, or a post-it of another colour. The next notes get it too. */
@@ -139,11 +315,23 @@ export class Typing {
   finishTyping() {
     if (!this.ink?.typing || !engineState.get().typing) return false;
     const { now } = this.ink.typing;
+    if (this.beforeNote) {
+      this.zoomTarget = this.beforeNote.zoom;
+      this.panTarget.set(this.beforeNote.x, this.beforeNote.y);
+      this.beforeNote = null;
+    }
     const t = now.t.trimEnd();
-    if (t !== now.t)
-      this.ink.retype(
-        withWords(now, t, this.roomFor(this.ink.typing.page, now), this.ink.aspect).note,
+    if (t !== now.t) {
+      const { note, full } = withWords(
+        now,
+        t,
+        this.roomFor(this.ink.typing.page, now),
+        this.ink.aspect,
       );
+      if (!full) this.ink.retype(note);
+    }
+    this.held = null;
+    this.lastNote = this.ink.typing?.now ?? null;
     this.ink.endTyping();
     engineState.set({ typing: null });
     this.updateBar();
@@ -181,7 +369,11 @@ export class Typing {
     const by = 0.012;
     const [x0, y0, x1, y1] = now.pts as [number, number, number, number];
     const pts = [x0 + dx * by, y0 + dy * by * aspect, x1 + dx * by, y1 + dy * by * aspect];
-    this.ink.retype(settled({ ...now, pts }, this.roomFor(page, now), aspect));
+    const room = now.paper
+      ? wholePage(aspect)
+      : this.spaceAt(page, pts[0]!, pts[1]! + now.w * aspect * 0.64, now.w, x1 - x0);
+    if (!room || room.y1 - room.y0 < y1 - y0 - 0.0001) return;
+    this.ink.retype(settled({ ...now, pts }, room, aspect));
     this.tellTyping();
   }
 
@@ -201,16 +393,24 @@ export class Typing {
     const { typing, aspect } = this.ink;
     if (!typing) return;
     const { page, now } = typing;
+    const previous = this.held?.note ?? typing.was ?? now;
+    this.held = null;
     if (!now.paper) {
       const [x0, y0, x1, y1] = now.pts as [number, number, number, number];
-      const margin = marginAt(this.printOf(page), (x0 + x1) / 2, (y0 + y1) / 2, aspect);
+      const margin = this.spaceAt(page, x0, y0 + now.w * aspect * 0.64, now.w);
       // (no wider than the margin that it is in now)
       const narrow = margin && Math.min(x1, x0 + margin.x1 - margin.x0);
       const laid =
         margin && withWords({ ...now, pts: [x0, y0, narrow!, y1] }, now.t, margin, aspect);
       if (laid && !laid.full) this.ink.retype(laid.note);
-      // (one more than a page takes can still be read, but not over the print)
-      else this.ink.retype(onPaper(now, inkSettings.paperColor().rgb, aspect));
+      else if (this.roomForPaper(page)) {
+        const paper = onPaper(now, inkSettings.paperColor().rgb, aspect, true);
+        if (paper.pts[3]! > 1) this.ink.retype(previous);
+        else {
+          paper.origin = [previous.pts[0]!, previous.pts[1]!, previous.pts[2]!, previous.w];
+          this.ink.retype(paper);
+        }
+      } else this.ink.retype(previous);
     }
     this.tellTyping();
   }
@@ -218,6 +418,7 @@ export class Typing {
   /** … and it isn't open. */
   dropNote() {
     this.layNote();
+    this.lastNote = this.ink.typing?.now ?? null;
     this.ink.endTyping();
     engineState.set({ typing: null });
   }
@@ -227,7 +428,8 @@ export class Typing {
     const { typing } = this.ink;
     const [u, v] = typing?.now.pts ?? [];
     const corner = typing && this.pagePx(typing.page, u!, v!);
-    this.held = corner ? { dx: corner[0] - x, dy: corner[1] - y } : null;
+    this.held =
+      typing && corner ? { dx: corner[0] - x, dy: corner[1] - y, note: typing.now } : null;
   }
 
   carryNote(x: number, y: number) {
@@ -264,6 +466,13 @@ export class Typing {
 
   /** Each frame: the editor goes along with its page, and shuts when that is turned. */
   followTyping() {
+    if (
+      this.aim &&
+      (this.flights.length ||
+        this.tool !== "type" ||
+        !Object.values(this.spreadPages()).includes(this.aim.page))
+    )
+      this.clearAim();
     const { toOpen } = this;
     if (engineState.get().typing) {
       const leaf = this.leafOf.get(this.leafWith(this.ink.typing?.page ?? -9));
@@ -293,6 +502,7 @@ export class Typing {
 
   /** The typewriter comes down: on a note, to open or to move it, or on an empty spot. */
   takeNote(hit: PageHit) {
+    this.clearAim();
     const note = this.noteUnder(hit, CLOSE_BY);
     const [x0, y0] = note ? note.pts : [0, 0];
     return { note, du: hit.u - x0!, dv: hit.v - y0! };

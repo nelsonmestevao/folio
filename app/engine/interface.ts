@@ -315,6 +315,7 @@ export class UI {
 
   /** Show the bars, and let them fade after `ms` of quiet. */
   pokeChrome(ms = 3200) {
+    if (engineState.get().typing) return;
     this.setChrome(true);
     clearTimeout(this.chromeT);
     if (this.reading) this.chromeT = setTimeout(() => this.restChrome(), ms);

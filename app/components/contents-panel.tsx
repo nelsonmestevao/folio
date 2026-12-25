@@ -14,6 +14,7 @@ import { Panel } from "@/components/panel";
 import { Search } from "@/components/search";
 import { type Tab, Tabs } from "@/components/tabs";
 import { TextField } from "@/components/text-field";
+import { NoteWords } from "@/components/typed-note";
 import { AT_ONCE } from "@/engine/contents.ts";
 import { act } from "@/engine/events.ts";
 import type { BookPart, ContentsView, FindsView, NoteRow } from "@/engine/views.ts";
@@ -383,7 +384,9 @@ function Typed({ row }: { row: Extract<NoteRow, { kind: "typed" }> }) {
         style={colour ? ({ "--c": colour } as CSSProperties) : undefined}
         onClick={() => act().openTyped(key)}
       >
-        <span className={colour ? "typed paper" : "typed"}>{words}</span>
+        <span className={colour ? "typed paper" : "typed"} data-hand={row.hand || undefined}>
+          <NoteWords text={words} styles={row} />
+        </span>
         <span className="n">{label}</span>
       </button>
     </li>
