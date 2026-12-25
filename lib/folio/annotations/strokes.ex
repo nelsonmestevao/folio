@@ -45,7 +45,7 @@ defmodule Folio.Annotations.Strokes do
       json = IO.iodata_to_binary(["[", Enum.map_intersperse(strokes, ",", &Jason.encode!/1), "]"])
 
       if byte_size(json) > @max_bytes,
-        do: {:error, message: "are too large: a page can hold 5 MB of them"},
+        do: {:error, message: "A page can hold 5 MB of marks, and these are larger."},
         else: {:ok, %__MODULE__{json: json}}
     else
       invalid()
@@ -54,7 +54,7 @@ defmodule Folio.Annotations.Strokes do
 
   def cast_input(_strokes, _constraints), do: invalid()
 
-  defp invalid, do: {:error, message: "are not strokes"}
+  defp invalid, do: {:error, message: "These marks can’t be read."}
 
   @impl Ash.Type
   def apply_constraints(strokes, _constraints), do: {:ok, strokes}

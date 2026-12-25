@@ -174,6 +174,13 @@ export class Pages {
       })
       .catch(() => {
         if (rec.pending === height) rec.pending = 0; // (a finer one may have been asked for since)
+        // A page in view would stay blurred: nobody asks for it again until a leaf moves
+        const tries = (rec.tries = (rec.tries ?? 0) + 1);
+        if (rec.tex || tries > 3) return;
+        setTimeout(() => {
+          const open = this.visit === visit && this.pages.get(n) === rec;
+          if (open && !rec.tex && this.leafOf.has(this.leafWith(n))) this.requestPage(n, priority);
+        }, 300 * tries);
       });
   }
 

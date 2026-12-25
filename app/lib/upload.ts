@@ -2,6 +2,7 @@
 
 import type { BookMeta, Outline, PlaceMap } from "../engine/types.ts";
 import { wholeLetters } from "./marks";
+import { sentenceOf } from "./messages";
 import { CHOICE, LOOK, TEXT } from "./queries";
 import { buildCSRFHeaders } from "./rpc";
 
@@ -169,8 +170,8 @@ export function uploadBook(
         return resolve({ id: answer.id, known: status === 409 });
       if (status === 401 || status === 403)
         return reject(new UploadError("Sign in to add books.", status));
-      const why = answer?.errors?.map((e) => [e.field, e.message].filter(Boolean).join(" "));
-      reject(new UploadError(why?.join(", ") || `The server answered ${status}.`, status));
+      const why = answer?.errors?.map(sentenceOf);
+      reject(new UploadError(why?.join(" ") || `The server answered ${status}.`, status));
     };
     request.onerror = () => reject(new UploadError("The server could not be reached.", 0));
     request.onabort = request.onerror;

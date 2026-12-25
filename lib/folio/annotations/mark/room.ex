@@ -25,7 +25,7 @@ defmodule Folio.Annotations.Mark.Room do
         {:error,
          InvalidArgument.exception(
            field: :strokes,
-           message: "are too large: you can keep 100 MB of them in a book"
+           message: "You can keep 100 MB of marks in a book, and these would be more."
          )},
       else: :ok
   end

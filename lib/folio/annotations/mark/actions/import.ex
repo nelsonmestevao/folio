@@ -33,7 +33,9 @@ defmodule Folio.Annotations.Mark.Actions.Import do
   defp once(notes, field) do
     if Enum.uniq_by(notes, & &1.page) == notes,
       do: :ok,
-      else: {:error, InvalidArgument.exception(field: field, message: "have a page twice")}
+      else:
+        {:error,
+         InvalidArgument.exception(field: field, message: "The same page is in there twice.")}
   end
 
   # They would not be added, so they must not count for the limit either.

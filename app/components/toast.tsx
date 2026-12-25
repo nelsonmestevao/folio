@@ -13,7 +13,9 @@ export function Toast() {
       id="toast"
       role="status"
       aria-live="polite"
-      className={[on ? "on" : "", action ? "offer" : ""].join(" ").trim()}
+      className={[on && "on", action && "offer", done !== null && "going"]
+        .filter(Boolean)
+        .join(" ")}
       style={{ "--p": (done ?? 0).toFixed(3) } as CSSProperties}
     >
       {action === "sign-in" ? <SignInPrompt why={text} /> : <span>{text}</span>}

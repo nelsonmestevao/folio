@@ -1,0 +1,263 @@
+[
+  {
+    "fields": [
+      "title"
+    ],
+    "from": "a title that is too long",
+    "message": "length must be less than or equal to %{max}",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "title",
+      "max": 1000
+    }
+  },
+  {
+    "fields": [
+      "title"
+    ],
+    "from": "no title",
+    "message": "attribute %{field} is required",
+    "type": "required",
+    "vars": {
+      "field": "title"
+    }
+  },
+  {
+    "fields": [
+      "title"
+    ],
+    "from": "an empty title",
+    "message": "attribute %{field} is required",
+    "type": "required",
+    "vars": {
+      "field": "title"
+    }
+  },
+  {
+    "fields": [
+      "title"
+    ],
+    "from": "a title with a null byte",
+    "message": "must match the pattern %{regex}",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "title",
+      "regex": "~r/\\A[^\\x00]*\\z/u"
+    }
+  },
+  {
+    "fields": [
+      "author"
+    ],
+    "from": "an author that is too long",
+    "message": "length must be less than or equal to %{max}",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "author",
+      "max": 1000
+    }
+  },
+  {
+    "fields": [
+      "name"
+    ],
+    "from": "a name of a bookmark that is too long",
+    "message": "length must be less than or equal to %{max}",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "name",
+      "max": 1000
+    }
+  },
+  {
+    "fields": [
+      "page"
+    ],
+    "from": "a bookmark on no page",
+    "message": "The book has no such page.",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "page"
+    }
+  },
+  {
+    "fields": [
+      "page"
+    ],
+    "from": "a bookmark on page 0",
+    "message": "must be greater than or equal to %{min}",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "page",
+      "min": 1
+    }
+  },
+  {
+    "fields": [
+      "bookId"
+    ],
+    "from": "a bookmark in a book that is gone",
+    "message": "The book is no longer on the shelf.",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "bookId"
+    }
+  },
+  {
+    "fields": [
+      "strokes"
+    ],
+    "from": "marks that are none",
+    "message": "These marks can’t be read.",
+    "type": "invalid_argument",
+    "vars": {
+      "field": "strokes"
+    }
+  },
+  {
+    "fields": [
+      "strokes"
+    ],
+    "from": "marks that are too large",
+    "message": "A page can hold 5 MB of marks, and these are larger.",
+    "type": "invalid_argument",
+    "vars": {
+      "field": "strokes"
+    }
+  },
+  {
+    "fields": [
+      "page"
+    ],
+    "from": "marks on no page",
+    "message": "The book has no such page.",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "page"
+    }
+  },
+  {
+    "fields": [
+      "bookId"
+    ],
+    "from": "marks in a book that is gone",
+    "message": "The book is no longer on the shelf.",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "bookId"
+    }
+  },
+  {
+    "fields": [
+      "baseVersion"
+    ],
+    "from": "marks without a version",
+    "message": "The version is wrong: send the one you last got, or \"none\".",
+    "type": "invalid_argument",
+    "vars": {
+      "field": "baseVersion"
+    }
+  },
+  {
+    "fields": [
+      "marks"
+    ],
+    "from": "marks from a backup, twice",
+    "message": "The same page is in there twice.",
+    "type": "invalid_argument",
+    "vars": {
+      "field": "marks"
+    }
+  },
+  {
+    "fields": [
+      "bookId"
+    ],
+    "from": "marks from a backup, in a book that is gone",
+    "message": "The book is no longer on the shelf.",
+    "type": "invalid_attribute",
+    "vars": {
+      "field": "bookId"
+    }
+  },
+  {
+    "field": "pdf",
+    "from": "an upload without a file",
+    "message": "is missing"
+  },
+  {
+    "field": "pdf",
+    "from": "an upload of something else",
+    "message": "is not a PDF"
+  },
+  {
+    "field": "source",
+    "from": "an upload with an empty text",
+    "message": "is empty"
+  },
+  {
+    "field": "cover",
+    "from": "an upload with a cover that is none",
+    "message": "is not a JPEG picture"
+  },
+  {
+    "field": "meta",
+    "from": "an upload with nothing about it",
+    "message": "is not the JSON of a book"
+  },
+  {
+    "field": "title",
+    "from": "an upload with no title and no pages",
+    "message": "is missing"
+  },
+  {
+    "field": "pages",
+    "from": "an upload with no title and no pages",
+    "message": "is missing"
+  },
+  {
+    "field": "aspect",
+    "from": "an upload with no title and no pages",
+    "message": "is missing"
+  },
+  {
+    "field": "fileName",
+    "from": "an upload with no title and no pages",
+    "message": "is missing"
+  },
+  {
+    "field": "look",
+    "from": "an upload with no title and no pages",
+    "message": "is missing"
+  },
+  {
+    "field": "aspect",
+    "from": "an upload with a wrong title and pages",
+    "message": "must be less than or equal to 100.0"
+  },
+  {
+    "field": "pages",
+    "from": "an upload with a wrong title and pages",
+    "message": "must be greater than or equal to 1"
+  },
+  {
+    "field": "title",
+    "from": "an upload with a wrong title and pages",
+    "message": "length must be less than or equal to 1000"
+  },
+  {
+    "field": "look.cloth",
+    "from": "an upload with a wrong look",
+    "message": "must match the pattern ~r/\\A#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\z/"
+  },
+  {
+    "field": "look.coverMode",
+    "from": "an upload with a wrong look",
+    "message": "is invalid"
+  },
+  {
+    "field": "nope",
+    "from": "an upload with a field of its own",
+    "message": "is not a field of a book"
+  }
+]
