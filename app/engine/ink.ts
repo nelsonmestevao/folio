@@ -7,7 +7,7 @@
 // A pencil stroke also has gf: [how much of the paper's tooth the graphite covers, per point, 0…1] and g (its
 // lead grade). Strokes saved before pressure existed have only { tool, w, pts } and draw as they always did.
 //
-// What is typed is kept among the strokes, and drawn by typed.ts.
+// What is typed is kept among the strokes, and drawn by note-drawing.ts.
 //
 // Every stroke is drawn as the union of simple polygons with one winding (capsules for a round tip, swept
 // nib rectangles for a chisel) filled once with the nonzero rule — so a stroke never darkens where it
@@ -16,9 +16,10 @@
 import * as THREE from "three";
 
 import { join } from "../lib/marks.ts";
+import { drawTyped } from "./note-drawing.ts";
 import * as store from "./store.ts";
 import type { WordBox } from "./text.ts";
-import { drawTyped, isOn, isTyped, papersOf, type TypedNote, underlines } from "./typed.ts";
+import { isOn, isTyped, papersOf, type TypedNote, underlines } from "./typed.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
 
 export type Tool = Stroke["tool"] | "eraser";

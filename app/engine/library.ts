@@ -10,6 +10,7 @@ import { isPdf, isText } from "./filekind.ts";
 import { loadTypewriter } from "./fonts.ts";
 import { strokeLook, strokePolygons } from "./ink.ts";
 import { fromFor, fromOf, startOf } from "./leaves.ts";
+import { pictureOf } from "./note-drawing.ts";
 import {
   canvasToBlob,
   openPdf,
@@ -22,7 +23,7 @@ import {
 import * as store from "./store.ts";
 import { coverOf, saidOf, typeset } from "./textbook.ts";
 import { chooseLook } from "./textures.ts";
-import { isTyped, pictureOf, underlines } from "./typed.ts";
+import { isTyped, underlines } from "./typed.ts";
 import type { BookMeta, MadeFrom, TextChoice } from "./types.ts";
 
 function newId() {

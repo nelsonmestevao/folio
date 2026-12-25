@@ -1,21 +1,18 @@
 import { expect, test } from "bun:test";
 
 import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
+import { linesOf, rowsOf, runsOf, toggleStyle } from "./note-text.ts";
 import {
   begun,
   boxOf,
   caretLine,
   colsOf,
   isOn,
-  linesOf,
   MOST,
   papersOf,
   postIt,
   resizePostIt,
-  rowsOf,
-  runsOf,
   settled,
-  toggleStyle,
   underlines,
   wholePage,
   withWords,
