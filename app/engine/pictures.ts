@@ -25,11 +25,6 @@ export const tileOf = (name: string, k: number, n: number, over = 0) => {
     backgroundPosition: `${at}% ${over ? 50 : 0}%`,
   };
 };
-/** … and as the text of one. */
-export const tile = (...of: Parameters<typeof tileOf>) => {
-  const { backgroundImage, backgroundSize, backgroundPosition } = tileOf(...of);
-  return `background-image:${backgroundImage};background-size:${backgroundSize};background-position:${backgroundPosition}`;
-};
 export const LIGHT_TILES: LightId[] = ["candle", "oil", "desk", "fire", "sun", "rain"];
 export const BOARD_TILES = ["none", "painted", "oak", "glass"];
 export const FACE_TILES = [

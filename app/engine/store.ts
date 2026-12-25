@@ -40,7 +40,7 @@ const books = new Map<string, BookMeta>();
 /** When books were added here that no list has had yet: the last one may be older, or the next may not come. */
 const added = new Map<string, number>();
 /** What the last lists brought that nobody was told yet */
-const news = { moved: false, renamed: new Set<BookMeta>() };
+const news = { moved: false, renamed: new Set<BookMeta>(), rights: false };
 
 /** Take in a list from the server. What this browser keeps of a book is read only once: from then on the engine has it. */
 function take(list: ServerBook[]) {
@@ -63,6 +63,7 @@ function take(list: ServerBook[]) {
     }
     const { title, author, canEdit, markedPages, bookmarkCount, fingerprint } = book;
     if (meta.title !== title || meta.author !== author) news.renamed.add(meta);
+    if (!!meta.canEdit !== canEdit) news.rights = true;
     Object.assign(meta, { title, author, canEdit, markedPages, bookmarkCount, fingerprint });
   }
 }
@@ -76,9 +77,10 @@ export async function listBooks(): Promise<BookMeta[]> {
 
 /**
  * Keep the list up to date, as you come back to the page or to the network. moved: there are new books, or some are gone;
- * renamed: these have another title or author.
+ * renamed: these have another title or author; rights: another one may be yours to change now, or no longer.
  */
-export function watchBooks(tell: (what: { moved: boolean; renamed: BookMeta[] }) => void) {
+export type BookNews = { moved: boolean; renamed: BookMeta[]; rights: boolean };
+export function watchBooks(tell: (what: BookNews) => void) {
   const observer = new QueryObserver(queryClient, {
     ...booksQuery,
     refetchOnMount: false,
@@ -87,11 +89,11 @@ export function watchBooks(tell: (what: { moved: boolean; renamed: BookMeta[] })
   return observer.subscribe(({ data }) => {
     if (!data) return;
     take(data);
-    const { moved } = news;
+    const { moved, rights } = news;
     const renamed = [...news.renamed];
-    news.moved = false;
+    news.moved = news.rights = false;
     news.renamed.clear();
-    if (moved || renamed.length) tell({ moved, renamed });
+    if (moved || renamed.length || rights) tell({ moved, renamed, rights });
   });
 }
 

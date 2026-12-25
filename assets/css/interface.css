@@ -339,7 +339,7 @@
     box-shadow: var(--lift);
   }
   /* (what was found stands there) */
-  body:has(#finder:not([hidden])) #account {
+  body:has(#finder) #account {
     display: none;
   }
   .sheet-foot .btn:not(.main) {
@@ -357,13 +357,77 @@
     min-width: 44px;
     min-height: 44px;
   }
-  .setting input[type="range"] {
+  /* (a slider's row is 44 px high as it is) */
+  .setting input[type="range"],
+  .sl input[type="range"],
+  .goto-track input[type="range"] {
     height: 44px;
   }
-  .setting .switch::before {
+  .goto-track {
+    margin-block: -5px;
+  }
+  #goto-num,
+  #goto-own {
+    height: 44px;
+  }
+  .switch::before,
+  .seg button::before,
+  .inks > *::before,
+  .swatches :is(.dot, .pic)::before,
+  .sl .ib::before,
+  .line .toggle::before,
+  .papers .ib::before,
+  #st-save::before,
+  #st-back::before,
+  .cloths .pic::before,
+  .covers button::before {
     content: "";
     position: absolute;
+    inset: 0;
+  }
+  .switch::before {
     inset: -6px 0;
+  }
+  .seg button,
+  .inks > *,
+  .swatches .dot,
+  .sl .ib,
+  .line .toggle,
+  .papers .ib,
+  #st-save,
+  #st-back,
+  .covers button {
+    position: relative;
+  }
+  .seg button::before {
+    inset: -3px 0;
+  }
+  /* (as far as half the way to the next one) */
+  .inks > *::before {
+    inset: -5px;
+  }
+  .swatches :is(.dot, .pic)::before {
+    inset: -5px -4.5px;
+  }
+  #lp-board .pic::before {
+    inset: -5px -4px;
+  }
+  #st-save::before {
+    inset: 0 0 0 -2px;
+  }
+  #st-back::before {
+    inset: 0 -2px 0 0;
+  }
+  .cloths .pic::before {
+    inset: -4.5px;
+  }
+  .covers button::before {
+    inset: 0 -8px;
+  }
+  .sl .ib::before,
+  .line .toggle::before,
+  .papers .ib::before {
+    inset: -2px;
   }
   /* These look as they always did, and only take taps from further around */
   #bar-name {
@@ -438,4 +502,67 @@
   #light-time {
     display: none;
   }
+}
+/* (in a very low window that row lies over the book's title. The menu for the shelves has the name too.) */
+@media (max-width: 380px) and (max-height: 540px) {
+  #bar-name {
+    display: none;
+  }
+}
+@media (max-width: 440px) and (max-height: 540px) {
+  #bar:has(#light-time:not(:empty)) #bar-name {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ in a panel */
+/* the question before something goes for good: what is lost, and the two answers under it */
+.ask {
+  flex: 1 1 100%;
+}
+.ask p {
+  margin: 0 0 12px;
+}
+.confirm:has(> .ask) {
+  flex-wrap: wrap;
+}
+/* (what people and books are called can be long, and without a space in it) */
+.this-book > :last-child {
+  min-width: 0;
+}
+.this-book h1,
+.this-book p,
+.rows button > span:first-child,
+.panel .file {
+  overflow-wrap: anywhere;
+}
+.rows .n {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chips button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goon .btn .w {
+  max-width: 7em;
+}
+.chips .mark {
+  align-self: center;
+  color: var(--text2);
+}
+/* (a canvas that the engine drew hangs in it) */
+.hung {
+  display: contents;
+}
+#flag-tip .w {
+  max-width: 15em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

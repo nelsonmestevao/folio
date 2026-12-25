@@ -3,9 +3,9 @@
 import type { Sample } from "./events.ts";
 import { PAPER_TYPES } from "./paper.ts";
 import { openPdf, renderPageToCanvas } from "./pdfdoc.ts";
+import { SKIN_TILES, tileOf } from "./pictures.ts";
 import { typeset } from "./textbook.ts";
 import type { TextChoice } from "./types.ts";
-import { SKIN_TILES, tileOf } from "./ui-pictures.ts";
 
 const WIDE = 112; // px
 

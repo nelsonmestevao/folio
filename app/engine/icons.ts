@@ -1,6 +1,6 @@
 // The interface's icons: 24 × 24, drawn in currentColor with one round-ended line, at the weight iPad's own symbols have
 // beside text of this size. They stand only where the sign is one everybody knows; anything else is a picture of the
-// thing itself (ui-pictures.ts) or a word. Every button keeps its name for VoiceOver, and a mouse's tooltip.
+// thing itself (pictures.ts) or a word. Every button keeps its name for VoiceOver, and a mouse's tooltip.
 
 const dot = (x: number, y: number, r = 1.15) =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
@@ -82,27 +82,3 @@ export const DRAWN = {
 };
 
 export type IconName = keyof typeof DRAWN;
-
-const svg = (d: string) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-/** … and the whole icon, for the parts of the interface that are HTML. */
-export const ICON = Object.fromEntries(
-  Object.entries(DRAWN).map(([name, d]) => [name, svg(d)]),
-) as Record<IconName, string>;
-
-/** A button (or other element) shows an icon and keeps its name: for VoiceOver, and as a mouse's tooltip. */
-export function setIcon<E extends HTMLElement>(
-  el: E | null,
-  icon: IconName,
-  name: string | null = null,
-) {
-  if (!el) return el;
-  el.innerHTML = ICON[icon];
-  if (name) nameIt(el, name);
-  return el;
-}
-
-export function nameIt(el: HTMLElement, name: string) {
-  el.setAttribute("aria-label", name);
-  el.title = name;
-}

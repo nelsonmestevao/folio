@@ -1,19 +1,33 @@
 // What the interface can ask the engine for (events.ts), done with the engine's own parts.
 
+import { setDefaultBinding } from "./binding.ts";
 import type { EngineActions } from "./events.ts";
+import { inkSettings } from "./ink.ts";
 import type { App } from "./main.ts";
+import { coverPic, spinePic } from "./pictures.ts";
 import * as store from "./store.ts";
 import { lastChoice } from "./textbook.ts";
 import { sampleOf } from "./textsample.ts";
+import type { BookMeta } from "./types.ts";
 
 export function actionsOf(app: App): EngineActions {
   const { ui, reader } = app;
+  const book = (id: string) =>
+    app.metas.find((m) => m.id === id) ?? (reader.meta?.id === id ? reader.meta : undefined);
+  /** Do something with a book. The panel shows at once what became of it. */
+  const withBook = (id: string, work: (meta: BookMeta) => unknown) => {
+    const meta = book(id);
+    if (!meta) return;
+    void work(meta);
+    ui.syncPanel();
+  };
   const bookPanel = () => ui.panelMode === "index" || ui.panelMode === "book";
   return {
     closeBook: () => reader.close(),
     toggleBookmark: () => reader.toggleBookmark(),
     toggleMenu(menu) {
-      if (menu === "light-pop") ui.toggleLightPop();
+      if (menu === "light-pop") ui.lamp.toggle();
+      else if (menu === "goto") ui.toggleGoto();
       else if (menu) ui.pop(menu);
       else ui.closePopovers();
     },
@@ -24,7 +38,7 @@ export function actionsOf(app: App): EngineActions {
     },
     toggleDetails() {
       if (ui.panelMode === "details") ui.closePanel();
-      else void ui.openDetails(app.currentMeta());
+      else ui.openDetails(app.currentMeta());
     },
     toggleSettings() {
       if (ui.panelMode === "settings") ui.closePanel();
@@ -63,6 +77,150 @@ export function actionsOf(app: App): EngineActions {
     removeBooks(ids) {
       ui.closePanel();
       void app.removeBooks(app.metas.filter((m) => ids.includes(m.id)));
+    },
+    removeBook(id) {
+      const meta = book(id);
+      ui.closePanel();
+      if (meta) void app.removeBook(meta);
+    },
+
+    showSettings: (part) => ui.openSettings(part),
+    setLibraryPaper(paper, final) {
+      app.setLibraryPaper(paper, { final });
+      ui.syncPanel();
+    },
+    setWears(on) {
+      app.setLivingWear(on);
+      ui.syncPanel();
+    },
+    setStrongThrough(on) {
+      app.setStrongThrough(on);
+      ui.syncPanel();
+    },
+    setNewBinding(kind) {
+      setDefaultBinding(kind);
+      ui.syncPanel();
+    },
+    saveBackup: () => void app.backUp(),
+    pickBackup: () => app.pickBackup(),
+
+    tapLight: (id) => ui.lamp.tap(id),
+    setLight(id, key, value) {
+      app.lighting.set(id, key, value);
+      ui.lamp.sync();
+    },
+    followClock(id, on) {
+      app.lighting.set(id, "clock", on);
+      ui.lamp.sync();
+    },
+    lightCandle: (minutes) => ui.lamp.light(minutes),
+    addCandleTime(minutes) {
+      app.lighting.addCandleTime(minutes);
+      ui.lamp.syncLight();
+    },
+    setDaylight(value) {
+      app.lighting.daylight = value;
+      ui.lamp.sync();
+    },
+    setDark(on) {
+      app.lighting.dark = on;
+      ui.lamp.sync();
+    },
+    setWall: (wall) => app.setWall(wall),
+    setBoard(plank) {
+      void app.setArrangement({ plank });
+      ui.lamp.sync();
+    },
+
+    turnPage: (by) => void (by < 0 ? reader.prev() : reader.next()),
+    goBack: () => reader.returnToFinger(),
+    undo: () => void reader.undo(),
+    redo: () => void reader.undo(true),
+    toggleMagnifier: () => app.toggleMagnifier(),
+    tapTool: (tool) => ui.tools.tap(tool),
+    holdTool: (tool) => ui.tools.hold(tool),
+    showTray: () => ui.pokeChrome(4200),
+    setInk: (tool, key, value) => inkSettings.set(tool, key, value),
+    resetInk: (tool) => inkSettings.reset(tool),
+    pageName: (page) => reader.pageName(page),
+    pageCalled: (name, near) => (name.trim() && reader.nums?.page(name, near)) || null,
+    jumpTo(page) {
+      ui.toggleGoto(false);
+      reader.goToPage(page);
+    },
+    numberPage(page, printed) {
+      reader.numberPage(page, printed);
+      ui.renamed();
+    },
+
+    copyPicked: () => ui.copyPicked(),
+    markPicked: (tool) => reader.markPicked(tool),
+    findPicked() {
+      const words = reader.pickedText();
+      reader.dropPicked();
+      if (words) ui.openSearch(words);
+    },
+    goToFlag: () => app.goToFlag(),
+
+    showPart: (part) => ui.contents.showPart(part),
+    openIndex: () => ui.openIndex(),
+    goToPage(page) {
+      ui.closePanel();
+      reader.goToPage(page);
+    },
+    lookFor: (words) => ui.contents.search(words),
+    goOn: (words) => ui.contents.goOn(words),
+    goToFind(at) {
+      ui.closePanel();
+      reader.goToFind(at);
+    },
+    moreFinds: (where) => ui.contents.more(where),
+    stepFinds: (by) => reader.nextFind(by),
+    endSearch: () => reader.endSearch(),
+    thumb: (page) => reader.thumb(page),
+    keepThumbs: (pages) => reader.forgetThumbs((n) => pages.has(n)),
+    nameBookmark: (spread, name) => ui.contents.nameBookmark(spread, name),
+    copyNotes: () => ui.contents.copyNotes(),
+
+    renameShelf(id, name) {
+      app.renameShelf(id, name);
+      ui.syncPanel();
+    },
+    renameSection: (shelf, from, to) => void app.renameSection(shelf, from, to),
+    removeShelf(id) {
+      ui.closePanel();
+      void app.deleteShelf(id);
+    },
+    startShelf(name) {
+      const { id, name: label } = app.createShelf(name);
+      ui.openShelfPanel({ shelfId: id, label });
+    },
+
+    openAt(id, page) {
+      ui.closePanel();
+      app.openBookById(id, page);
+    },
+    renameBook: (id, names) =>
+      withBook(id, (meta) => {
+        const title = names.title?.trim() || meta.title;
+        const author = names.author?.trim() ?? (meta.author || "");
+        if (title === meta.title && author === (meta.author || "")) return;
+        void app.renameBook(meta, { title, author });
+        ui.syncName();
+      }),
+    putOnShelf: (id, shelf) => withBook(id, (meta) => app.setBookShelf(meta, shelf)),
+    putOnNewShelf: (id, name) =>
+      withBook(id, (meta) => app.setBookShelf(meta, app.createShelf(name).id)),
+    setSection: (id, name) => withBook(id, (meta) => app.setBookSection(meta, name)),
+    setLook: (id, patch) => withBook(id, (meta) => app.setLook(meta, patch)),
+    bindAll: (kind) => void app.setMaterialAll(kind),
+    setPaper: (id, paper, final) =>
+      withBook(id, (meta) => app.setBookPaper(meta, paper, { final })),
+    exportBook: (id) => withBook(id, (meta) => app.exportBook(meta)),
+    async picture(id, what, look, height) {
+      const meta = book(id);
+      if (!meta) return null;
+      return (what === "cover" ? coverPic : spinePic)(app, meta, look, height);
     },
 
     pickFiles() {

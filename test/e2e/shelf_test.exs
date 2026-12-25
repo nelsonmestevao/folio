@@ -62,6 +62,33 @@ defmodule FolioWeb.E2E.ShelfTest do
     |> assert_has("#panel button[aria-label='Page 2'] i[style*='blob:']")
   end
 
+  test "the small pictures come too when the panel was open before the PDF", %{conn: conn} do
+    user = user()
+    real_book(user)
+
+    conn
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    # The PDF is held back until the panel is open.
+    |> evaluate("""
+    void (() => {
+      const real = window.fetch;
+      const later = new Promise((go) => (window.letItCome = go));
+      window.fetch = async (input, init) => {
+        if (/\\/books\\/.*pdf/.test(input.url ?? input)) await later;
+        return real(input, init);
+      };
+    })()
+    """)
+    |> open_book()
+    |> evaluate("void folio.ui.openBook('pages')")
+    |> assert_has("#panel .thumbs button", count: 12)
+    |> evaluate("folio.reader.doc", &assert(&1 == nil))
+    |> evaluate("void window.letItCome()")
+    |> assert_has("#panel button[aria-label='Page 2'] i[style*='blob:']")
+  end
+
   test "nothing registers a service worker", %{conn: conn} do
     conn
     |> visit(~p"/")

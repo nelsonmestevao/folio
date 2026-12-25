@@ -312,6 +312,7 @@ export class Reader {
         }
         this.doc = doc;
         this.docs = [doc];
+        app.ui.syncPanel();
         this.readText(doc);
         if (this.meta.size / d.pages > 24e3) this.moreHands(); // (pictures of pages, then)
         // your place first, then the pages seen while opening
@@ -321,7 +322,7 @@ export class Reader {
         this.requestPage(d.from - 1, 1);
         readOutline(doc).then((o) => {
           this.outline = o;
-          app.ui.onOutline && app.ui.onOutline();
+          app.ui.syncPanel();
         });
       })
       .catch((err) => {
@@ -536,7 +537,6 @@ export class Reader {
     this.showShelf(false); // read alone: nothing else to draw
     this.app.stage.strength = 0;
     this.app.ui.pokeChrome();
-    this.app.ui.onOpened && this.app.ui.onOpened();
     this.lightStale = true;
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();
@@ -734,6 +734,7 @@ export class Reader {
       this.refit = false;
       this.flagsUp = flags.length > 0;
     } else if (this.refit && !this.zoomed) this.resize();
+    this.app.ui.syncPanel();
     this.app.invalidate();
   }
 

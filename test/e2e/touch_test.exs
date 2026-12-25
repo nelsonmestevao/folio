@@ -17,7 +17,8 @@ defmodule FolioWeb.E2E.TouchTest do
     await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
     const all = document.querySelectorAll(
       "#bar :is(a, button), .pop:not([hidden]) :is(a, button, input), " +
-      "#book-list :is(button, input), #toast.on :is(a, button), #empty button, #uploads :is(a, button, input, summary)");
+      "#book-list :is(button, input), #panel :is(button, input), #tray :is(button, input), #flag-tip, " +
+      "#toast.on :is(a, button), #empty button, #uploads :is(a, button, input, summary)");
     const found = [];
     for (const el of all) {
       if (!el.checkVisibility() || !el.closest("WITHIN")) continue;
@@ -36,7 +37,8 @@ defmodule FolioWeb.E2E.TouchTest do
       const name = el.id || el.ariaLabel || el.textContent.trim();
       // (up to 60 px each way are looked at)
       const whole = w >= Math.min(box.width, 60) - 1 && h >= Math.min(box.height, 60) - 1;
-      found.push({ name, w, h, whole });
+      const group = el.closest(".cloths, .covers, .swatches, .inks, #tray");
+      found.push({ name, w, h, whole, group: group ? `${group.id} ${group.className}` : "" });
     }
     return found;
   })()
@@ -169,6 +171,29 @@ defmodule FolioWeb.E2E.TouchTest do
     end
   end
 
+  describe "in a very low window" do
+    @describetag browser_context_opts: [
+                   viewport: %{width: 320, height: 480},
+                   has_touch: true,
+                   is_mobile: true
+                 ]
+
+    test "the shelf's name doesn't lie over the book's title", %{conn: conn, user: user} do
+      book = real_book(user)
+
+      conn
+      |> visit(~p"/")
+      |> stop_drawing()
+      |> wait_until("folio.shelf.entries.length === 1")
+      |> on_shelves([{book, "One"}])
+      |> wait_until("document.querySelector('#bar-name')?.textContent === 'One'")
+      |> evaluate("document.querySelector('#bar-name').checkVisibility()", &refute/1)
+      # The menu that leads to the shelves says it.
+      |> evaluate("document.querySelector('#sort-btn').click()")
+      |> assert_has("#ap-shelves li", text: "One")
+    end
+  end
+
   test "the bar over an open book", %{conn: conn, user: user} do
     real_book(user)
 
@@ -178,7 +203,7 @@ defmodule FolioWeb.E2E.TouchTest do
     |> stop_drawing()
     |> open_book()
     |> evaluate("void (folio.ui.restChrome = () => {}, folio.ui.setChrome(true))")
-    |> assert_targets("open book", 8, ~w(now-btn details-btn light-btn))
+    |> assert_targets("open book", 8, ~w(now-btn details-btn light-btn), "#bar")
   end
 
   test "the upload dialog", %{conn: conn, user: user} do
@@ -192,6 +217,88 @@ defmodule FolioWeb.E2E.TouchTest do
     |> evaluate("document.querySelector('#uploads summary').click()")
     |> assert_has("#uploads [role=switch]")
     |> assert_targets("upload dialog", 30, [], "#uploads")
+  end
+
+  describe "in the panels, all but these take a tap of 44 px each way:" do
+    setup %{conn: conn, user: user} do
+      real_book(user)
+      %{conn: conn |> sign_in(user) |> visit(~p"/") |> stop_drawing()}
+    end
+
+    test "a book's details and the settings", %{conn: conn} do
+      conn
+      |> wait_until("folio.shelf.entries.length === 1")
+      |> evaluate("folio.ui.openDetails(folio.metas[0])")
+      |> assert_small("details", "#panel", %{})
+      |> click("#panel [data-tab=book]")
+      |> assert_has("#panel .covers canvas", count: 5)
+      # Eight colours in a row, and three spines side by side as thick as they are.
+      |> assert_small("details, book", "#panel", %{"cloths" => {42, 42}, "covers" => {25, 44}})
+      |> evaluate("folio.ui.openSettings()")
+      |> assert_has("#panel .papers")
+      |> assert_small("settings", "#panel", %{})
+      |> evaluate("void (folio.ui.closePanel(), document.querySelector('#light-btn').click())")
+      |> assert_has("#light-pop")
+      |> assert_small("light", "#light-pop", %{"swatches" => {42, 44}})
+    end
+
+    test "an open book's", %{conn: conn} do
+      conn = conn |> open_book() |> wait_for_notes()
+
+      conn =
+        evaluate(conn, "void (folio.ui.restChrome = () => {}, folio.reader.toggleBookmark())")
+
+      conn =
+        for part <- ~w(contents pages notes), reduce: conn do
+          conn ->
+            conn
+            |> evaluate("void (folio.reader.outline = [{ title: 'One', page: 2, depth: 0 }])")
+            |> evaluate("void folio.ui.openBook('#{part}')")
+            |> assert_has("#panel [data-tab=#{part}][aria-selected=true]")
+            |> assert_small(part, "#panel", %{})
+        end
+
+      conn =
+        conn
+        |> evaluate("void (folio.ui.closePanel(), document.querySelector('#rb-pages').click())")
+        |> assert_has("#goto")
+        |> assert_small("go to a page", "#goto", %{})
+        # Five tools side by side, and what they leave.
+        |> assert_small("tray", "#tray", %{"tray" => {41, 44}})
+
+      for tool <- ~w(pen pencil yellow eraser), reduce: conn do
+        conn ->
+          conn
+          |> evaluate("void folio.ui.tools.hold('#{tool}')")
+          |> assert_has("#rb-#{tool}[aria-expanded=true]")
+          # (a marker has six colours in a row)
+          |> assert_small(tool, "#ink-pop", %{"inks" => {43, 44}})
+      end
+    end
+  end
+
+  # `small`: the least width and height in a group, by the class of the group.
+  defp assert_small(conn, what, within, small) do
+    measure = String.replace(@measure, "WITHIN", within)
+
+    evaluate(conn, measure, fn found ->
+      if System.get_env("TAP_SIZES"), do: IO.puts("TAP #{what}: #{sizes(found)}")
+
+      too_small? = fn it ->
+        {w, h} = least(it, small)
+        it["w"] < w or it["h"] < h
+      end
+
+      assert [] ==
+               found
+               |> Enum.filter(too_small?)
+               |> Enum.map(&"#{&1["name"]} #{&1["w"]}x#{&1["h"]}"),
+             what
+    end)
+  end
+
+  defp least(%{"group" => group}, small) do
+    Enum.find_value(small, {44, 44}, fn {name, size} -> group =~ name && size end)
   end
 
   defp on_long_shelf(conn, book) do

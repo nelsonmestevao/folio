@@ -1,5 +1,7 @@
 import { type KeyboardEvent, type RefObject, useLayoutEffect } from "react";
 
+import { TYPED } from "@/engine/keys.ts";
+
 const CAN_FOCUS =
   "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']";
 
@@ -10,29 +12,44 @@ export const reachable = (box: HTMLElement) =>
   );
 
 /**
- * While the component is there, the focus is in `box`: at `first`, or at the first thing in it. When it goes, the focus
- * goes back to the element `back`, unless it was somewhere else already, like on the shelf.
+ * While the component is there, the focus is in `box`: at the first thing in it, or on the box itself (`onBox`). When it
+ * goes, the focus goes back to what had it before (`toBefore`), like the button that opened it, while that is there and
+ * can take it; else to the element `back`. Unless it was somewhere else already, like on the shelf.
  */
 export function useFocusInside(
   box: RefObject<HTMLElement | null>,
   back: string,
-  first?: RefObject<HTMLElement | null>,
+  { onBox = false, toBefore = false } = {},
 ) {
   useLayoutEffect(() => {
     const at = box.current;
     if (!at) return;
-    const target = first?.current ?? reachable(at)[0];
+    const before = document.activeElement;
+    const target = onBox ? at : reachable(at)[0];
     target?.focus({ preventScroll: true });
     return () => {
-      if (at.contains(document.activeElement))
-        document.getElementById(back)?.focus({ preventScroll: true });
+      if (!at.contains(document.activeElement)) return;
+      if (toBefore && before instanceof HTMLElement) before.focus({ preventScroll: true });
+      // (what is gone, or is off, does not take it)
+      if (!at.contains(document.activeElement)) return;
+      const button = document.getElementById(back) ?? document.getElementById("now-btn");
+      button?.focus({ preventScroll: true });
     };
-  }, [box, back, first]);
+  }, [box, back, onBox, toBefore]);
 }
+
+/** The panel or the menu around it takes the focus: what had it is done with, or is about to go. */
+export function leave(from: Element) {
+  from.closest<HTMLElement>(".panel, .pop")?.focus({ preventScroll: true });
+}
+
+/** Enter, but not the one that ends a word in Japanese or Chinese. */
+export const enterPressed = ({ key, nativeEvent }: KeyboardEvent) =>
+  key === "Enter" && !nativeEvent.isComposing;
 
 /** The first Escape leaves a field, and stays in the box around it. False: the focus is not in a field. */
 export function leftField({ target, currentTarget }: KeyboardEvent<HTMLElement>) {
-  if (!(target as Element).matches("input, select, textarea")) return false;
+  if (!(target as Element).matches(TYPED)) return false;
   currentTarget.focus({ preventScroll: true });
   return true;
 }
