@@ -68,6 +68,22 @@ defmodule FolioWeb.E2E.PanelsTest do
       |> assert_has("#rb-left", text: "4", exact: true)
     end
 
+    test "a bookmark has the colour of its book, also after another is picked", context do
+      %{conn: conn, user: user} = context
+      real_book(user)
+
+      conn
+      |> open_shelf(1)
+      |> open_book()
+      |> wait_for_notes()
+      |> evaluate("document.querySelector('#rb-bookmark').click()")
+      |> evaluate("void folio.setLook(folio.reader.meta, { cloth: '#2f5d8a' })")
+      |> evaluate(
+        "[...folio.reader.flagMeshes.values()].map((m) => m.userData.flag.tone)",
+        &assert(&1 == ["#2f5d8a"])
+      )
+    end
+
     test "Escape in the field saves the name, and leaves the panel open", context do
       %{conn: conn, user: user} = context
       real_book(user)
