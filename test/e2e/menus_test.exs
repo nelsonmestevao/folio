@@ -133,6 +133,7 @@ defmodule FolioWeb.E2E.MenusTest do
     |> refute_there("#book-list")
     |> assert_has("body[data-mode=shelf]")
     |> press("#uploads-title", "Escape")
+    |> click("#uploads .btn", "Leave it out")
     |> refute_there("#uploads")
     |> assert_focus("settings-btn")
   end

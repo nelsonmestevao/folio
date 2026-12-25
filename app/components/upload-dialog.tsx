@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
+import { Ask } from "@/components/confirm";
 import { Icon, IconButton } from "@/components/icon";
 import { Sheet } from "@/components/sheet";
 import { SignInPrompt } from "@/components/sign-in-prompt";
@@ -11,16 +12,31 @@ import { sizeOf, summaryOf } from "@/lib/uploads";
 
 /** The files to add: what is chosen, how texts are set, how far each one is, and how it went. */
 export function UploadDialog() {
-  const { items, running, signedOut } = useEngine((s) => s.uploads);
+  const { items, running, signedOut, place } = useEngine((s) => s.uploads);
   const [choice, setChoice] = useState<TextChoice>(() => act().lastChoice());
   const chosen = items.filter((x) => x.stage === "chosen");
   const text = chosen.find((x) => x.text);
   const failed = items.some((x) => x.stage === "failed");
   const summary = summaryOf(items);
+  const [leaving, setLeaving] = useState(false);
+  const from = useRef<HTMLElement | null>(null);
+
+  function close() {
+    if (!chosen.length) return act().closeUploads();
+    if (!leaving && document.activeElement instanceof HTMLElement)
+      from.current = document.activeElement;
+    setLeaving(!leaving);
+  }
+
+  useLayoutEffect(() => {
+    if (leaving) return;
+    from.current?.focus();
+    from.current = null;
+  }, [leaving]);
 
   return (
-    <Sheet id="uploads" title="Add books" onClose={() => act().closeUploads()}>
-      <div className="sheet-body">
+    <Sheet id="uploads" title="Add books" onClose={close}>
+      <div className="sheet-body" inert={leaving}>
         {chosen.length ? (
           <p className="everyone">
             Everyone who opens Folio will see {chosen.length === 1 ? "this book" : "these books"}{" "}
@@ -35,6 +51,7 @@ export function UploadDialog() {
             <SignInPrompt why="Sign in again to add books. You then choose the files once more." />
           </div>
         ) : null}
+        {chosen.some((x) => x.loose) ? <ShelfChoice place={place} /> : null}
         <ul className="files">
           {items.map((item) => (
             <FileRow key={item.id} item={item} />
@@ -42,7 +59,22 @@ export function UploadDialog() {
         </ul>
         {text ? <TypeChoice sampleId={text.id} choice={choice} onChange={setChoice} /> : null}
       </div>
-      <div className="sheet-foot">
+      {leaving ? (
+        <div className="sheet-foot">
+          <Ask
+            keep="Keep choosing"
+            sure={chosen.length === 1 ? "Leave it out" : "Leave them out"}
+            onNo={() => setLeaving(false)}
+            onYes={() => act().closeUploads()}
+          >
+            {chosen.length === 1
+              ? "The book you chose is not added yet. Leave it out?"
+              : `The ${chosen.length} books you chose are not added yet. Leave them out?`}
+          </Ask>
+        </div>
+      ) : null}
+      {/* (only hidden, so that the focus can go back to where it was) */}
+      <div className="sheet-foot" hidden={leaving}>
         {running ? null : (
           <>
             <button type="button" className="btn" onClick={() => act().pickFiles()}>
@@ -72,6 +104,29 @@ export function UploadDialog() {
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/** The shelf for the files that came in no folder. */
+function ShelfChoice({ place }: { place: string | null }) {
+  const shelves = useEngine((s) => s.shelves);
+
+  return (
+    <label className="to-shelf">
+      <span>Add to shelf</span>
+      <select
+        id="up-shelf"
+        value={place ?? ""}
+        onChange={(event) => act().placeUploads(event.target.value || null)}
+      >
+        <option value="">No shelf</option>
+        {shelves.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

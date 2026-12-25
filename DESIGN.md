@@ -51,6 +51,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - On phones, keep the shelf name and account at the top. Books, Arrange, Add and More sit at the bottom with a word under each picture. More holds Light and room and Settings. About this book sits by the book.
 - A search can be cleared in one tap. If nothing matches, show what was typed and a way back to all books.
 - While choosing several books, keep the filter and the number of matches in view. Say how many books you can select. Before deletion, list the chosen books and say who loses them.
+- Show the shelf for loose files before adding them. Picking another shelf applies to the whole batch. A folder keeps its own shelf and sections. Ask before leaving out files that are still waiting for a decision.
 
 ## Toasts
 

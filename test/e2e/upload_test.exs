@@ -156,9 +156,90 @@ defmodule FolioWeb.E2E.UploadTest do
     |> refute_there("#uploads .styles")
     |> assert_has("#uploads .main", text: "Add 1 book")
     |> press("body", "Escape")
+    |> click("#uploads .btn", "Leave it out")
     |> refute_there("#uploads")
 
     assert [] = Folio.Library.list_books!()
+  end
+
+  test "closing asks before it leaves out what is chosen", %{conn: conn} do
+    conn
+    |> choose_file("#file-input", ["lamps.pdf", own_text()])
+    |> assert_has("#uploads li", count: 2)
+    |> press("#uploads-title", "Escape")
+    |> assert_has("#uploads [role=alert]", text: "Leave them out?")
+    |> assert_has("#uploads button:focus", text: "Keep choosing")
+    # Twice in a row: the browser would close the dialog by itself.
+    |> press("#uploads button:focus", "Escape")
+    |> refute_has("#uploads [role=alert]")
+    |> assert_has("#uploads-title:focus")
+    |> press("#uploads-title", "Escape")
+    |> click("#uploads .btn", "Keep choosing")
+    |> refute_has("#uploads [role=alert]")
+    |> assert_has("#uploads li", count: 2)
+    |> click("#uploads [aria-label=Close]")
+    |> click("#uploads .btn", "Leave them out")
+    |> refute_there("#uploads")
+
+    assert [] = Folio.Library.list_books!()
+  end
+
+  test "loose files go to the shelf that is picked, also those chosen later", %{conn: conn} do
+    pick = fn conn, name ->
+      evaluate(conn, """
+      (() => {
+        const select = document.querySelector("#up-shelf");
+        select.value = [...select.options].find((x) => x.text === "#{name}").value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      })()
+      """)
+    end
+
+    conn
+    |> wait_until("folio.metas.length === 0")
+    |> evaluate("void (folio.createShelf('Sea'), folio.createShelf('Land'))")
+    |> choose_file("#file-input", own_text())
+    |> assert_has("#uploads label", text: "Add to shelf")
+    |> evaluate("[...document.querySelector('#up-shelf').options].map((x) => x.text)", fn names ->
+      assert names == ["No shelf", "Sea", "Land"]
+    end)
+    |> pick.("Land")
+    |> assert_has("#uploads li", text: "Land", count: 1)
+    |> choose_file("#file-input", own_text())
+    |> assert_has("#uploads li", text: "Land", count: 2)
+    |> start_upload()
+    |> assert_has("#toast.on", text: "2 added to “Land”")
+    |> evaluate("folio.metas.map((m) => m.shelfName)", &assert(&1 == ["Land", "Land"]))
+  end
+
+  test "the shelf in view is picked first, and no shelf can be picked instead", %{conn: conn} do
+    conn
+    |> wait_until("folio.metas.length === 0")
+    |> choose_file("#file-input", "lamps.pdf")
+    |> start_upload()
+    |> wait_until("folio.metas.length === 1")
+    |> evaluate("""
+    void (() => {
+      const sea = folio.createShelf("Sea");
+      Object.assign(folio.metas[0], {shelf: sea.id, shelfName: sea.name});
+      folio.setArrangement({group: "shelves"});
+      folio.goToShelf(sea);
+    })()
+    """)
+    |> assert_has("#bar-name", text: "Sea")
+    |> choose_file("#file-input", own_text())
+    |> wait_until("document.querySelector('#up-shelf')?.selectedOptions[0].text === 'Sea'")
+    |> evaluate("""
+    (() => {
+      const select = document.querySelector("#up-shelf");
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+    """)
+    |> refute_has("#uploads li", text: "Sea")
+    |> start_upload()
+    |> assert_has("#toast.on", text: "1 added")
+    |> evaluate("folio.metas.filter((m) => !m.shelf).length", &assert(&1 == 1))
   end
 
   test "a folder that is dropped becomes a shelf, and its subfolders sections", %{conn: conn} do
@@ -176,6 +257,7 @@ defmodule FolioWeb.E2E.UploadTest do
     |> drop(dir)
     |> assert_has("#uploads li", count: 3)
     |> assert_has("#uploads li", text: "#{Path.basename(dir)} / north", count: 2)
+    |> refute_there("#up-shelf")
     |> start_upload()
     |> assert_has("#toast.on", text: "3 added to “#{Path.basename(dir)}”")
     |> evaluate("folio.metas.map((m) => [m.fileName, m.shelfName, m.section]).sort()", fn books ->

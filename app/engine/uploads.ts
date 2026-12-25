@@ -3,13 +3,23 @@
 
 import { signedOut } from "../lib/queries.ts";
 import { UploadError } from "../lib/upload.ts";
+import type { Shelf } from "./arrange.ts";
 import type { UploadItem, UploadStage } from "./events.ts";
 import { isPdf, isText } from "./filekind.ts";
 import type { TextChoice } from "./types.ts";
 
 /** A file, and the shelf and the section that it goes to by the folders it lay in. */
-export type Lot = { file: File; shelf?: string | null; section?: string | null };
-export type Wanted = { file: File; shelf: string | null; section: string | null };
+type InFolder = { file: File; shelf?: string | null; section?: string | null };
+/** A file that lay in no folder. place: the shelf it goes to, unless another was picked for such files. */
+type Loose = { file: File; place: Shelf | null };
+export type Lot = InFolder | Loose;
+/** shelfId: the very shelf that was picked, as two can have the same name; null: `shelf` is a folder's name */
+export type Wanted = {
+  file: File;
+  shelf: string | null;
+  shelfId: string | null;
+  section: string | null;
+};
 
 type Deps = {
   /** Make a book of it and send it. known: the same file was there already. Throws when it can't. */
@@ -36,6 +46,8 @@ export class Uploads {
   signedOut = false;
   /** Those that were asked for last */
   lot: number[] = [];
+  /** The shelf for loose files; null: none; undefined: the next of them bring theirs along */
+  place: Shelf | null | undefined;
   private files = new Map<number, Wanted>();
   private choices = new Map<number, TextChoice>();
   private count = 0;
@@ -43,16 +55,22 @@ export class Uploads {
   constructor(private deps: Deps) {}
 
   add(lots: Lot[]) {
-    const news = lots.map(({ file, shelf = null, section = null }): UploadItem => {
+    const news = lots.map((lot): UploadItem => {
+      const { file } = lot;
+      const loose = "place" in lot;
+      if (loose && this.place === undefined) this.place = lot.place;
+      const at = loose ? this.place : null;
+      const { shelf = null, section = null } = loose ? { shelf: at?.name } : lot;
       const id = ++this.count;
       const fit = isText(file) || isPdf(file);
-      if (fit) this.files.set(id, { file, shelf, section });
+      if (fit) this.files.set(id, { file, shelf, shelfId: at?.id ?? null, section });
       const { name, size } = file;
       return {
         id,
         name,
         shelf,
         section,
+        loose,
         size,
         text: isText(file),
         stage: fit ? "chosen" : "unfit",
@@ -65,6 +83,19 @@ export class Uploads {
   }
 
   fileOf = (id: number) => this.files.get(id)?.file;
+
+  /** Pick the shelf for the loose files: those that are chosen, and those still to come. */
+  putAt(place: Shelf | null) {
+    this.place = place;
+    const shelf = place?.name ?? null;
+    this.items = this.items.map((item) => {
+      if (!item.loose || item.stage !== "chosen") return item;
+      const wanted = this.files.get(item.id)!;
+      this.files.set(item.id, { ...wanted, shelf, shelfId: place?.id ?? null });
+      return { ...item, shelf };
+    });
+    this.deps.tell();
+  }
 
   /** Leave out a file that was not sent yet. */
   drop(id: number) {
