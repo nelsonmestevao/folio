@@ -26,6 +26,7 @@
     "*.{heex,ex,exs}",
     "{config,lib,test}/**/*.{heex,ex,exs}",
     ".claude/hooks/*.exs",
+    ".claude/skills/**/*.{ex,exs}",
     "priv/*/seeds.exs",
     "priv/*/seeds/*.exs"
   ]

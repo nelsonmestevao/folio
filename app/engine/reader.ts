@@ -335,7 +335,7 @@ export class Reader {
         });
       })
       .catch((err) => {
-        if (this.visit !== visit) return; // (it was closed meanwhile)
+        if (this.visit !== visit || this.phase === "closing") return; // (nobody waits for it any more)
         console.error(err);
         app.ui.toast(`“${name}” could not be opened. ${err.message || ""}`.trim(), 6000);
       })
@@ -365,9 +365,16 @@ export class Reader {
     }
   }
 
-  /** Words about the file of this book, which stay until `unsay`. */
+  /** Words about the file of this book, which stay until `unsay`. They wait while something is asked, such as to sign in. */
   say(words: string) {
     this.said = words;
+    const { on, action } = engineState.get().toast;
+    if (on && action) {
+      setTimeout(() => {
+        if (this.said === words) this.say(words);
+      }, 1000);
+      return;
+    }
     this.app.ui.toast(words, 3_600_000);
   }
 

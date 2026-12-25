@@ -100,7 +100,7 @@ defmodule Folio.MixProject do
   defp docs do
     [
       main: "readme",
-      extras: ["README.md"],
+      extras: ["README.md", "DESIGN.md"],
       # A module goes in the first group it matches
       groups_for_modules: [
         Accounts: ~r/^Folio\.Accounts/,
@@ -233,7 +233,9 @@ defmodule Folio.MixProject do
       ],
       "assets.build": ["compile", "tailwind assets", "esbuild app"],
       "assets.deploy": ["tailwind assets --minify", "esbuild app --minify", "phx.digest"],
+      # hex.audit goes first: it must run before anything loads the app.
       precommit: [
+        "hex.audit",
         "compile --warnings-as-errors",
         "deps.unlock --unused",
         "format",
@@ -255,6 +257,7 @@ defmodule Folio.MixProject do
       # a step in its own `mix`. In this one, `ash.codegen` would read the config
       # before the tests have a database, and Mix would not find `hex.audit`.
       "ci.backend": [
+        "compile --all-warnings --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
         "credo",

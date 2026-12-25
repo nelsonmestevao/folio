@@ -26,6 +26,10 @@ jobs:
       - name: 💧 Setup Elixir
         uses: marmelasoft/elixir-setup@v1
 
+      # `mix test --warnings-as-errors` only looks at the test files.
+      - name: 🚨 Check for compiler warnings
+        run: mix compile --all-warnings --warnings-as-errors
+
       - name: ♻️ Check unused dependencies
         run: mix deps.unlock --check-unused
 

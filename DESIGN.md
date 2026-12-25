@@ -1,0 +1,81 @@
+# Design
+
+How Folio looks and behaves. Follow it for every change to the interface, and change it here when the look changes.
+
+## The idea
+
+The books are the interface. A canvas draws the shelf and the open book, and everything else stays small, quiet and out of the way. Show a choice as a picture of the thing itself, not as a word about it: the pens in the tray, the lights, the papers, the covers.
+
+## Colour
+
+Use the tokens in `assets/css/engine.css`, never a new colour.
+
+| Token | Use |
+| --- | --- |
+| `--bg` | The wall behind the books |
+| `--fg` | Text, icons, and the outline of what is chosen |
+| `--panel` | Panels, popovers and bars |
+| `--raised` | What lies on a panel, like the chosen tab |
+| `--fill`, `--fill2` | A quiet fill, and a stronger one |
+| `--text2` | Quiet text |
+| `--lift` | The shadow under what floats |
+| `--flag` | Bookmarks, and buttons that delete |
+
+- `--bg` and `--fg` change with the wall that the reader picks and with the light in the room. `app/engine/palette.ts` sets them.
+- The other tokens follow from those two, or change with `data-theme` and `data-night` on the body. Check a change on the light wall, on the black one and at night.
+
+## Type
+
+- The interface uses the system's font, `--ui`, at 16px.
+- `--serif` is only for the title of a book and for its text. The canvas draws the large titles over the shelf.
+- A panel's title is 20px, a section's title 15px and quiet text 14px. Titles are semibold.
+- Numbers that change in place are tabular.
+
+## Shapes
+
+- The buttons in the bar are 46px high with round ends. A button with words, `.btn`, is 44px high with a radius of 14px. `.main` is the one main action, and `.red` deletes.
+- Icons are drawn with one line in the colour of the text, on a grid of 24 by 24. They come from `app/components/icon.tsx`. Use one only for a sign that everyone knows.
+- Every button without words has a name for screen readers, and a title that shows on hover.
+- What is chosen has an outline in `--fg`, a chosen tab lies on `--raised`, and a chosen pen stands up in the tray. Never show a choice by colour alone.
+
+## Panels, popovers and dialogs
+
+- **A panel** (`panel.tsx`) holds what belongs to a book, a shelf or the settings. It is 392px wide, slides in from the side of its button, and leaves only a small margin on a phone.
+- **A popover** (`popover.tsx`) holds a few quick choices. It opens beside its button and stays 10px from the edge of the screen. One is open at a time.
+- **A dialog** (`sheet.tsx`) is for what needs all the attention: adding files, and the question before a backup's books are shared.
+- **Deleting asks first,** in the same place (`confirm.tsx`). The red button names what goes, and the focus starts on the button that keeps it.
+- A field saves when you leave it. There is no button for saving.
+
+## Toasts
+
+- A toast (`toast.tsx`) says what just happened, in a sentence or two that wrap, so all of it can be read. Only the name beside a progress line is cut short. There is one at a time, and it never takes the focus.
+- It stays for about two seconds. An error stays longer, so there is time to read it, and "Loading" stays until the book is there.
+- It can show progress, and offer one action, such as "Sign in".
+- When something must be done, don't use a toast: say it in the panel.
+
+## While reading
+
+- The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
+- They make room at once when a stroke begins.
+
+## Touch and small screens
+
+- What you tap is at least 44px each way on a touch screen. Make the area larger with `::before` or `::after`, not the button. `test/e2e/touch_test.exs` checks it.
+- Hover effects go inside `@media (hover: hover)`. Nothing may show only on hover.
+- Below 640px the bar is tighter. Keep clear of the notch and the home bar with `--t`, `--b`, `--l` and `--r`.
+- With `prefers-reduced-motion`, things change at once and don't slide.
+
+## Focus and keys
+
+- What opens takes the focus. When it closes, the focus goes back to the button that opened it.
+- Tab goes round inside a popover. Menus, tabs and groups of choices use the arrow keys.
+- Escape leaves a field first, and closes what is open the next time.
+- Shortcuts work on the whole window. A dialog keeps all keys for itself, and a field or a menu keeps all but Escape: `app/engine/keys.ts` has the rules.
+- Everything works with the keyboard, and the focus always shows.
+
+## Words
+
+- Short, plain and in sentence case: "Sign in to add books", "Your notes are still on their way".
+- Say what happened and what to do next, never a code: "Your books could not be loaded."
+- Use the words of a library: book, shelf, section, page, bookmark, note. Not "document", "item" or "annotation".
+- A button says what it does: "Sign in", not "OK".

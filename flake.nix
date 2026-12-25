@@ -17,7 +17,12 @@
     ...
   }:
     flake-parts.lib.mkFlake {inherit inputs;} {
-      imports = [beam-flakes.flakeModule];
+      # A skill that needs programs has a nix folder: a flake-parts module that adds them
+      # to the dev shell.
+      imports = [
+        beam-flakes.flakeModule
+        ./.claude/skills/pr-screenshots/nix
+      ];
 
       systems = [
         "aarch64-darwin"
@@ -52,7 +57,9 @@
             # pinned to nixpkgs' playwright-driver, so update the two together.
             # Only the browser comes from here, and only on Linux: the binaries
             # `playwright install` downloads are dynamically linked and will not
-            # run on NixOS, whereas on darwin they work fine.
+            # run on NixOS, whereas on darwin they work fine. The pr-screenshots
+            # scripts drive the same browsers, with playwright-core at
+            # PLAYWRIGHT_VERSION.
             extraArgs =
               {PLAYWRIGHT_VERSION = driver.version;}
               // lib.optionalAttrs (chromeDir != null) {

@@ -75,6 +75,29 @@ defmodule FolioWeb.E2E.AwayTest do
     |> refute_has("#toast.on", timeout: 5_000)
   end
 
+  test "a slow book doesn't talk over the question to sign in again", %{conn: conn} do
+    user = user()
+    real_book(user, title: "The Tide Tables")
+
+    conn
+    |> before_each_page(@files)
+    |> sign_in(user)
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> evaluate("void (window.slow = true)")
+    |> clear_cookies()
+    |> open_book()
+    |> assert_has("#toast.on", text: "Sign in again to save your notes")
+    # ("Loading" would come after 2 seconds)
+    |> evaluate("new Promise((done) => setTimeout(done, 3000))")
+    |> assert_has("#toast.on", text: "Sign in again to save your notes", timeout: 100)
+    # once the question has gone, it says so after all
+    |> assert_has("#toast.on", text: "Loading “The Tide Tables”", timeout: 12_000)
+    |> evaluate("void (window.slow = false)")
+    |> wait_until("folio.reader.doc")
+    |> refute_has("#toast.on", timeout: 5_000)
+  end
+
   test "a page that could not be drawn is tried again", %{conn: conn} do
     real_book(user())
 

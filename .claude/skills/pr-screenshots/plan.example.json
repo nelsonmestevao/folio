@@ -1,0 +1,49 @@
+{
+  "sign_in_as": "ines@example.com",
+  "shots": [
+    {
+      "id": "book-details",
+      "title": "About a book",
+      "caption": "The panel with a book's title, author, binding and paper, beside the shelf.",
+      "path": "/",
+      "steps": [
+        {"wait_for": "#details-btn:not([disabled])"},
+        {"click": "#details-btn"},
+        {"wait_for": "#panel h1"},
+        {"js": "folio.advance(5)"}
+      ],
+      "element": "#panel"
+    },
+    {
+      "id": "open-book",
+      "title": "An open book",
+      "caption": "The title page, with the bar and the tray over it.",
+      "path": "/",
+      "steps": [
+        {"wait_for": "#details-btn:not([disabled])"},
+        {"js": "void (folio.draw = () => {})"},
+        {"press": "Enter"},
+        {"wait_for": "body[data-mode=reading]"},
+        {"js": "folio.advance(5)"},
+        {"press": "ArrowRight"},
+        {"js": "folio.advance(5)"},
+        {"wait_for": "#rb-left:text-is('ii')"},
+        {"pause": 1000},
+        {"js": "void (folio.constructor.prototype.draw.call(folio), folio.ui.pokeChrome(60000))"}
+      ]
+    },
+    {
+      "id": "all-books-phone",
+      "title": "All books on a phone",
+      "caption": "The list has each book's spine, title and author.",
+      "path": "/",
+      "device": "phone",
+      "steps": [
+        {"wait_for": "#now-btn:not([disabled])"},
+        {"click": "#now-btn"},
+        {"wait_for": "#book-list li:has-text('The Raven')"},
+        {"js": "folio.advance(5)"}
+      ]
+    }
+  ]
+}
