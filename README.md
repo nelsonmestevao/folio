@@ -1,0 +1,93 @@
+# Folio
+
+Folio is a 3D bookshelf and reader for PDF, EPUB and plain text. It is moving
+from an app that lives in one browser to one with a shared library: everyone
+sees the same books, and your notes stay yours.
+
+- **Backend:** [Phoenix](https://www.phoenixframework.org) and
+  [Ash](https://ash-hq.org), on PostgreSQL.
+- **Frontend:** React and TypeScript in `app/`, built with Bun and esbuild.
+  Phoenix serves one page, and React draws the rest.
+- **Styling:** Tailwind CSS, in `assets/css/app.css`.
+
+The files at the root of the repo (`index.html`, `js/`, `css/`, `vendor/` and
+the rest) are the old app. They still work on their own until they move over.
+
+## Getting started
+
+You need:
+
+- Elixir and Erlang, at the versions in `.tool-versions`. The Nix flake and
+  direnv set them up for you: run `direnv allow` once.
+- Docker, for the database.
+
+```sh
+bin/dockerw up -d   # start Postgres 19
+mix setup           # install dependencies, set up the database, build assets
+iex -S mix phx.server
+```
+
+Then open [localhost:4000](http://localhost:4000).
+
+`bin/dockerw` runs `docker compose` with this project's compose file, so
+`bin/dockerw logs -f db` and `bin/dockerw down` work as usual.
+
+### Settings
+
+Every setting has a default in development. To change one, set it in your shell
+or in a file called `.env.dev`, which git ignores.
+
+| Variable        | Default     | What it is                                  |
+| --------------- | ----------- | ------------------------------------------- |
+| `DB_HOST`       | `localhost` | Where Postgres runs                         |
+| `DB_PORT`       | `5435`      | Its port, in the app and in the container   |
+| `DB_NAME`       | `folio_dev` | The database                                |
+| `DB_USERNAME`   | `postgres`  | Its user                                    |
+| `DB_PASSWORD`   | `postgres`  | Its password                                |
+| `PORT`          | `4000`      | The web server's port                       |
+| `LOG_LEVEL`     | `all`       | The least serious messages to print         |
+| `AUTH_USERNAME` | `sysadmin`  | The username for `/sysadmin`                |
+| `AUTH_PASSWORD` | `sysadmin`  | The password for `/sysadmin`                |
+
+Production has no default for these, and does not start without the first four:
+`DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `CLOAK_KEY`,
+`AUTH_USERNAME` and `AUTH_PASSWORD`. `/sysadmin` answers 404 until the last two
+are set.
+
+## Development
+
+```sh
+mix precommit   # format files and run the checks
+mix ci          # run CI's backend and frontend jobs, without changing files
+mix test        # Elixir tests, against a Postgres container started for the run
+mix bun.test    # frontend tests
+```
+
+Run `mix precommit` after your last edit. `mix ci` shows what CI will say before
+you push: it also checks `mix hex.audit`, the 70% coverage limit and the
+lockfiles. `mix ci.backend` and `mix ci.frontend` run one job each.
+
+The Elixir tests need Docker, but never touch your development database. For
+Docker's startup logs, use `LOG_LEVEL=debug mix test`.
+
+### Bun
+
+Don't run `bun` directly. `mix bun app <command>` and `mix bun assets <command>`
+run the pinned version in the right folder.
+
+### Generated files
+
+Run the task after you change its source, and commit the result. CI fails when
+one is out of date.
+
+| Task                     | Run it after you change | It writes                                           |
+| ------------------------ | ----------------------- | --------------------------------------------------- |
+| `mix ash.codegen <name>` | An Ash resource         | A migration, `app/lib/rpc.ts` and `app/lib/types.ts` |
+| `mix usage_rules.sync`   | The dependencies        | `.claude/skills/` and the end of `AGENTS.md`        |
+
+Read each new migration, then apply it with `mix ash.migrate`.
+
+## Admin tools
+
+`/sysadmin` has the tools for running the app: LiveDashboard, Oban Web and
+AshAdmin. In development, sign in with `sysadmin` and `sysadmin`.
