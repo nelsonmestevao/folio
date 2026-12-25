@@ -21,7 +21,16 @@ defmodule Mix.CiAliasTest do
 
   test "the third job is the browser tests" do
     assert Enum.sort(Map.keys(jobs())) == ["backend", "e2e", "frontend"]
-    assert List.last(job_commands("e2e")) =~ ~r/^mix test\.e2e( |$)/
+
+    # Each machine runs one part. With fewer machines than parts, tests would be
+    # left out, and nobody would see it.
+    command = List.last(job_commands("e2e"))
+    assert command =~ ~r/^MIX_TEST_PARTITION=\S+ matrix\.partition \S+ mix test\.e2e /
+    assert [_, parts] = Regex.run(~r/--partitions (\d+)/, command)
+
+    assert jobs()["e2e"]["strategy"]["matrix"]["partition"] ==
+             Enum.to_list(1..String.to_integer(parts))
+
     assert Mix.Project.get!().cli()[:preferred_envs][:"test.e2e"] == :test
   end
 
