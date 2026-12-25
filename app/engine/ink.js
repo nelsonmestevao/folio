@@ -12,7 +12,7 @@
 // overlaps itself, and the very same outlines go into the exported PDF.
 
 import * as THREE from 'three';
-import * as store from './store.js';
+import * as store from './store.ts';
 
 // ------------------------------------------------------------------ inks & settings
 export const PEN_COLORS = [

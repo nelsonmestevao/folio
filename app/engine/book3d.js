@@ -10,17 +10,17 @@
 // at angle π that half lies exactly on top of the right half — the book is shut.
 
 import * as THREE from 'three';
-import { clamp } from './anim.js';
+import { clamp } from './anim.ts';
 import { bindingKind, makeSkin, setBindingArt, setBindingKind } from './binding.js';
 import { PAGE_EDGE } from './bookmats.js';
-import { leavesOf } from './leaves.js';
+import { leavesOf } from './leaves.ts';
 import { knocked } from './years.js';
 import { makeGates } from './roomlight.js';
 import { bandPicture } from './textures.js';
 
 export const SHELF_SCALE = 0.8;
 
-/** calRel: the paper's thickness relative to Folio's own book wove (1), see paper.js; from: the page its leaves begin with (leaves.js). */
+/** calRel: the paper's thickness relative to Folio's own book wove (1), see paper.js; from: the page its leaves begin with (leaves.ts). */
 export function bookDims(pages, aspect, calRel = 1, from = 1) {
   aspect = clamp(aspect || 0.7, 0.42, 2.2);
   let Hp = 22.6;

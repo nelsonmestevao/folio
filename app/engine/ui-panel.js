@@ -1,16 +1,16 @@
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
-import { ICON, nameIt } from './icons.js';
-import { sectionsOf } from './arrange.js';
-import { fromOf, pageOf, readTo } from './leaves.js';
+import { ICON, nameIt } from './icons.ts';
+import { sectionsOf } from './arrange.ts';
+import { fromOf, pageOf, readTo } from './leaves.ts';
 import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
 import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
 import { SPINES } from './stamping.js';
-import * as store from './store.js';
+import * as store from './store.ts';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
 import { flagsOf } from './markers.js';
-import { Numbers, fold } from './text.js';
-import { $, choose, esc, field, fill, slider, typing } from './ui-common.js';
+import { Numbers, fold } from './text.ts';
+import { $, choose, esc, field, fill, slider, typing } from './ui-common.ts';
 import { SKIN_TILES, coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
 
 const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`);

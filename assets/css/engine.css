@@ -42,7 +42,7 @@
   --l: env(safe-area-inset-left, 0px);
   --r: env(safe-area-inset-right, 0px);
 }
-/* (--bg and --fg are eased by palette.js as the wall is painted or a lamp comes on; everything else follows them) */
+/* (--bg and --fg are eased by palette.ts as the wall is painted or a lamp comes on; everything else follows them) */
 body {
   --panel: color-mix(in srgb, var(--bg) 20%, #fff);
   --raised: #fff;

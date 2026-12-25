@@ -6,7 +6,7 @@
 // artwork the binding's material reads (binding.js), whose alpha says how deep it was pressed.
 
 import * as THREE from 'three';
-import { clamp, hash01 } from './anim.js';
+import { clamp, hash01 } from './anim.ts';
 import { luminance, hexToRgb, FONTS } from './textures.js';
 
 const TAU = Math.PI * 2;

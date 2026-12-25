@@ -5,7 +5,7 @@
 // upright box, and what an upright box hides can be written down.
 
 import * as THREE from 'three';
-import { READ_PITCH } from './reader-common.js';
+import { READ_PITCH } from './reader-common.ts';
 
 const vec = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) });
 

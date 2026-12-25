@@ -2,7 +2,7 @@
 // over from the spine as one page (bend.js); a hand that takes it by its edge peels it up from where it holds it, a tap
 // turns it, a touch catches it in the air, and landing, its free edge whips over. A jump over many leaves turns them as
 // one block (jump.js). Mixed into Reader (reader.js).
-import { clamp, easeInOutSine, lerp, smoothDamp, smoothstep } from './anim.js';
+import { clamp, easeInOutSine, lerp, smoothDamp, smoothstep } from './anim.ts';
 import { bendLeaf, uncurled } from './bend.js';
 import { BlockShape, NARC, NLAY, layer, layerOf } from './block.js';
 import { NN } from './airleaf.js';

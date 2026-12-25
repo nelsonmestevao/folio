@@ -1,7 +1,7 @@
 defmodule Folio.Library.Book.Text do
   @moduledoc """
   How a book was made from a text or an EPUB: what the file says about itself,
-  and how it was typeset. `saidOf` in `app/engine/textbook.js` puts it together.
+  and how it was typeset. `saidOf` in `app/engine/textbook.ts` puts it together.
   """
 
   use Ash.Resource, data_layer: :embedded, extensions: [AshTypescript.Resource]

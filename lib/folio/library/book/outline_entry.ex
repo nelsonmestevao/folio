@@ -1,6 +1,6 @@
 defmodule Folio.Library.Book.OutlineEntry do
   @moduledoc """
-  A line of a book's contents, as `readOutline` in `app/engine/pdfdoc.js` finds
+  A line of a book's contents, as `readOutline` in `app/engine/pdfdoc.ts` finds
   it. A line that leads nowhere has no page.
   """
 

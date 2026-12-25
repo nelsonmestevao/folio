@@ -15,7 +15,7 @@ import { SpineMesh, boardGeometry } from './book3d.js';
 import { Bulk, LightField, cone, daylight, lightPoints } from './lightfield.js';
 import { LeafLight, LeafShade, Rest } from './airleaf.js';
 import { lightUniforms } from './bookmats.js';
-import { clamp, lerp, smoothstep } from './anim.js';
+import { clamp, lerp, smoothstep } from './anim.ts';
 
 const NS = NARC + 1;
 const FORE = 12; // rows up a fore-edge

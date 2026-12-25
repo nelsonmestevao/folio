@@ -5,7 +5,7 @@
 import { bindingKind } from './binding.js';
 import { bookDims } from './book3d.js';
 import { coverArt, spineArt } from './stamping.js';
-import * as store from './store.js';
+import * as store from './store.ts';
 
 const at = (name) => `/media/ui/${name}.webp`;
 

@@ -1,14 +1,14 @@
 // The words on the open pages: what a search finds is marked on the paper and gone to, a word you hold is picked up (drag
 // for more; copy it, look for it, highlight it), and a highlighter set down on a line of text runs along the lines, as
-// far as you draw it. Mixed into Reader (reader.js); the words come from text.js.
+// far as you draw it. Mixed into Reader (reader.js); the words come from text.ts.
 import * as THREE from 'three';
 import { LV, NR } from './airleaf.js';
-import { clamp } from './anim.js';
+import { clamp } from './anim.ts';
 import { NARC, STATIONS } from './block.js';
 import { TOOL_KIND, inkSettings, makeStroke } from './ink.js';
-import { firstInside } from './leaves.js';
-import { pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt } from './text.js';
-import * as store from './store.js';
+import { firstInside } from './leaves.ts';
+import { pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt } from './text.ts';
+import * as store from './store.ts';
 
 const HOLD = 420; // ms: held this long on a word, a finger picks it up
 const STILL = 9; // px it may wander meanwhile

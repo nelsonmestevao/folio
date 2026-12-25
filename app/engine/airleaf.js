@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { NARC, NLAY, STATIONS } from './block.js';
 import { ROWS, rowCoord } from './lightfield.js';
-import { clamp, smoothstep } from './anim.js';
+import { clamp, smoothstep } from './anim.ts';
 
 export const MAXL = 5; // leaves in the air at once that light and shade each other
 // the grid the light and the shadow see a leaf by: cells across it, small near the gutter, and up the page

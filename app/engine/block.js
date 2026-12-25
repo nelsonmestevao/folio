@@ -11,7 +11,7 @@
 //  - lower leaves start further out along the arch and reach further out: the fore-edge fans into a slope;
 //  - near the spine, where leaves part from the arch faster than they are thick, the block swells a little.
 
-import { clamp, lerp, smoothstep } from './anim.js';
+import { clamp, lerp, smoothstep } from './anim.ts';
 
 export const NLAY = 14; // layers of leaves drawn through a side's thickness
 export const NARC = 44; // points along a leaf

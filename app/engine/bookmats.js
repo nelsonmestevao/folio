@@ -382,7 +382,7 @@ float bore(vec2 pcm) {
   float n = 0.55 * lump(pcm / vec2(3.4, 1.9) + 19.0 * paperSeed) + 0.45 * lump(pcm / vec2(0.9, 0.55) + 41.0 * paperSeed.yx);
   return smoothstep(0.42, 0.74, n + 0.16 * (fract(paperSeed.x * 17.0) - 0.5));
 }
-// Gold on blue paper (its pages come as they'd be on white, but blue: type/columns.js): how much of it there is, as black on white.
+// Gold on blue paper (its pages come as they'd be on white, but blue: type/columns.ts): how much of it there is, as black on white.
 vec3 goldAt(vec3 t) {
   return vec3(1.0 - clamp((t.g - 0.0245) * 2.36, 0.0, 1.0) * smoothstep(0.72, 0.55, t.g));
 }
@@ -858,7 +858,7 @@ export function makeHollowMaterial(color = '#8d8372') {
 }
 
 /**
- * The table, in the page's own colour (palette.js), in all the light there is: the day the book leaves it, and a lamp's
+ * The table, in the page's own colour (palette.ts), in all the light there is: the day the book leaves it, and a lamp's
  * pool. Like the shelf's floor (stage.js) it is laid over the page as a veil: what it darkens, and what it adds.
  */
 export function makeTableMaterial() {

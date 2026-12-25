@@ -39,7 +39,7 @@ export const PAPER_TYPES = {
 };
 
 /**
- * What a book set in an old manner is written on (type/styles.js), built in Blender from what it is made of
+ * What a book set in an old manner is written on (type/styles.ts), built in Blender from what it is made of
  * (tools/blender/skins.py): besides its relief it has a picture of its own colour, which differs from place to place.
  * turned: the back is the lower of two crossed layers (papyrus); flesh: how much plainer a skin is on its inner side;
  * metal: it is dark, and what is on it is gold; bare: nothing shows through from the back.

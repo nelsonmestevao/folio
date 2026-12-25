@@ -8,7 +8,7 @@
 
 import { NARC, NLAY, STATIONS } from './block.js';
 import { LV, NR } from './airleaf.js';
-import { clamp, lerp } from './anim.js';
+import { clamp, lerp } from './anim.ts';
 
 const NC = NARC + 1;
 const SWAP = 0.16; // (of the turn) over which the curl unrolls before upright and rolls up again past it

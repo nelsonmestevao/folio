@@ -9,15 +9,15 @@ import { BookLight } from './booklight.js';
 import { seedOf } from './years.js';
 import { END_OF_SKIN, END_TINT, dressOpenBook, lightUniforms, openBookMaterials } from './bookmats.js';
 import { bindingKind, bindingMaps } from './binding.js';
-import { firstInside, leavesOf, moved, onRight, pageOf, pagesAt, spreadOf } from './leaves.js';
+import { firstInside, leavesOf, moved, onRight, pageOf, pagesAt, spreadOf } from './leaves.ts';
 import { FLAG, flagsOf, makeFlagMesh, flagMatrix, flagScreenBox, pickBox } from './markers.js';
 import { applyPaper } from './paper.js';
 import { InkLayer } from './ink.js';
-import { openPdf, renderQueue, readOutline } from './pdfdoc.js';
-import * as pagestore from './pagestore.js';
+import { openPdf, renderQueue, readOutline } from './pdfdoc.ts';
+import * as pagestore from './pagestore.ts';
 import { canvasTexture, standInPage } from './textures.js';
-import * as store from './store.js';
-import { DEG, _N, _P, _T, _U, _e, _m, _q, _v, _w } from './reader-common.js';
+import * as store from './store.ts';
+import { DEG, _N, _P, _T, _U, _e, _m, _q, _v, _w } from './reader-common.ts';
 import { ReaderFit } from './reader-fit.js';
 import { Pages } from './pages.js';
 import { Turning } from './turning.js';
@@ -25,7 +25,7 @@ import { Gestures } from './gestures.js';
 import { View } from './reader-view.js';
 import { Words } from './words.js';
 import { Thumbs } from './thumbs.js';
-import { clamp, lerp, seg, easeInOutCubic, easeOutCubic, easeInOutSine, smoothDamp, smoothstep } from './anim.js';
+import { clamp, lerp, seg, easeInOutCubic, easeOutCubic, easeInOutSine, smoothDamp, smoothstep } from './anim.ts';
 
 // (s) A book opens a few leaves short of your place, as a hand opens it; those last ones fall over after the cover.
 const OPEN = { lift: 0.42, travelAt: 0.3, travel: 1.15, coverAt: 0.45, cover: 1.0, gapAt: 0.15, gap: 1.0, short: 3 };
@@ -300,7 +300,7 @@ export class Reader {
     app.canvas.after(c);
   }
 
-  /** The book has other pages now (textbook.js: resetBook): open again where you were, without a trip to the shelf. */
+  /** The book has other pages now (textbook.ts: resetBook): open again where you were, without a trip to the shelf. */
   async reopen() {
     const { app, meta } = this;
     if (app.magnifier.enabled) app.toggleMagnifier();
@@ -977,7 +977,7 @@ export class Reader {
   }
 
 
-  // =============================================================== which page lies where (leaves.js)
+  // =============================================================== which page lies where (leaves.ts)
   spreadPages(s = this.s) {
     return pagesAt(this.d.from, this.d.pages, s);
   }

@@ -10,7 +10,7 @@ import { COMMON } from './bookmats.js';
 import { DAY, roomLight } from './roomlight.js';
 import { CANDLE, kelvinColor } from './lights.js';
 import { LIGHTS } from './lighting.js';
-import { smoothstep } from './anim.js';
+import { smoothstep } from './anim.ts';
 
 // ------------------------------------------------------------------ how the pictures were taken (lamps.py)
 // In the lamp's own space: x to the right, y away from you (or up the page), z up; centimetres, its foot at 0.

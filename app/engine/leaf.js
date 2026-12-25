@@ -22,7 +22,7 @@ export class Leaf extends LeafMesh {
     this.u = u;
     this.paper = paper;
     this.past = null; // what years and hands left on it (years.js), if anything
-    this.k = null; // which leaf of the book (leaves.js says which pages those are); −1: what is pasted inside the front board
+    this.k = null; // which leaf of the book (leaves.ts says which pages those are); −1: what is pasted inside the front board
     this.side = 0; // lying on the right (0) or the left (1); −1 in the air
     this.key = ''; // how it lies now (so it's laid down again only when the stack under it changes)
   }

@@ -1,6 +1,6 @@
 // The shelf: books standing on a plank, spines to camera, the selected one turned face-out and pulled forward.
 //
-// What stands where comes from arrange.js: one row (optionally in sections, each named by a brass label on
+// What stands where comes from arrange.ts: one row (optionally in sections, each named by a brass label on
 // the plank's edge) or a bookcase of rows, one per shelf, stacked — swipe up and down between them. Books keep
 // their 3D models when the arrangement changes and glide to their new places. A book can be lifted (press and
 // hold) and carried along its row to a new place.
@@ -14,11 +14,11 @@ import { seedOf } from './years.js';
 import { coverPicture, printedTexture } from './textures.js';
 import { coverArt, spineArt } from './stamping.js';
 import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.js';
-import { fromOf, leavesOf } from './leaves.js';
+import { fromOf, leavesOf } from './leaves.ts';
 import { flagsOf, shelfFlagMesh, flagScreenBox, pickBox } from './markers.js';
 
-import { clamp, smoothDamp, smoothstep } from './anim.js';
-import * as store from './store.js';
+import { clamp, smoothDamp, smoothstep } from './anim.ts';
+import * as store from './store.ts';
 
 export const SHELF_Z = -36; // spine plane
 const FACE_PULL = 5; // face-out book comes forward this much
@@ -311,7 +311,7 @@ export class Shelf {
     return height / 2 - ((BASE_Y + tall * S - cameraBase.y) / (z * Math.tan((camera.fov * Math.PI) / 360))) * (height / 2);
   }
 
-  /** A book's pages lie on other leaves now (leaves.js); it looks the same shut, but its flags may have moved by one. */
+  /** A book's pages lie on other leaves now (leaves.ts); it looks the same shut, but its flags may have moved by one. */
   relaid(meta) {
     const e = this.all.get(meta.id);
     if (!e) return;
