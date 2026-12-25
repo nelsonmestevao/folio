@@ -1230,6 +1230,18 @@ export class Reader {
       else return false;
       return true;
     }
+    if (this.picked && (k === "ArrowLeft" || k === "ArrowRight")) {
+      this.stepWord(this.picked.page, this.picked.t, k === "ArrowLeft" ? -1 : 1, e.shiftKey);
+      return true;
+    }
+    if (k === "s" || (this.picked && k === "Enter")) {
+      if (this.picked) this.postPicked();
+      else {
+        if (this.tool) this.setTool(this.tool);
+        this.selectWords();
+      }
+      return true;
+    }
     if (this.tool === "type" && this.aim) {
       if (k === "Tab") {
         this.aimNote(e.shiftKey ? -1 : 1);

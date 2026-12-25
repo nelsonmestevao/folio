@@ -22,7 +22,7 @@ import {
 import * as store from "./store.ts";
 import { coverOf, saidOf, typeset } from "./textbook.ts";
 import { chooseLook } from "./textures.ts";
-import { isTyped, pictureOf } from "./typed.ts";
+import { isTyped, pictureOf, underlines } from "./typed.ts";
 import type { BookMeta, MadeFrom, TextChoice } from "./types.ts";
 
 function newId() {
@@ -301,6 +301,28 @@ export async function exportAnnotated(meta: BookMeta) {
   const d = bookDims(meta.pages, meta.aspect);
   const boxAspect = d.Wp / d.Hp;
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  // Underlines stay on the selected lines, even when the Post-it has moved.
+  for (const [owner, strokes] of marks) {
+    for (const s of strokes) {
+      if (!s.anchor || !s.paper) continue;
+      for (const offset of new Set(s.anchor.map(([page]) => page))) {
+        const n = owner + offset;
+        if (n < 1 || n > pdf.getPageCount()) continue;
+        const page = pdf.getPage(n - 1);
+        for (const { x0, y0, x1, y1 } of underlines(s, offset)) {
+          const a = boxToPdf(x0, y0, page, boxAspect);
+          const b = boxToPdf(x1, y1, page, boxAspect);
+          page.drawRectangle({
+            x: Math.min(a.X, b.X),
+            y: Math.min(a.Y, b.Y),
+            width: Math.abs(a.X - b.X),
+            height: Math.abs(a.Y - b.Y),
+            color: rgb(s.paper[0] / 255, s.paper[1] / 255, s.paper[2] / 255),
+          });
+        }
+      }
+    }
+  }
   let count = 0;
   for (const [pageNum, strokes] of marks) {
     if (pageNum < 1 || pageNum > pdf.getPageCount()) continue;

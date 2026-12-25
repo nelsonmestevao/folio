@@ -113,6 +113,9 @@ defmodule Folio.Annotations.Strokes do
         {key, mask} when key in ~w(bold italic under) and is_binary(mask) ->
           byte_size(mask) in 1..2000 and Regex.match?(~r/\A[01]+\z/, mask)
 
+        {"anchor", [_ | _] = lines} when is_map_key(note, "paper") ->
+          Enum.all?(lines, &line?/1)
+
         {"origin", [left, top, right, size]} ->
           Enum.all?([left, top, right, size], &between?(&1, 0, 1)) and left < right and size > 0
 
@@ -128,6 +131,13 @@ defmodule Folio.Annotations.Strokes do
   end
 
   defp stroke?(_stroke), do: false
+
+  defp line?([offset, left, top, right, bottom, down]) do
+    is_integer(offset) and offset in 0..@max_number and is_boolean(down) and
+      Enum.all?([left, top, right, bottom], &between?(&1, 0, 1)) and left < right and top < bottom
+  end
+
+  defp line?(_line), do: false
 
   defp known?({key, _value}) when key in ~w(tool w pts), do: true
   defp known?({"c", [r, g, b]}), do: Enum.all?([r, g, b], &between?(&1, 0, 255))

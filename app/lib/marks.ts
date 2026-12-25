@@ -28,6 +28,7 @@ const KEYS = [
   "italic",
   "under",
   "origin",
+  "anchor",
 ] as const;
 const MAX_NUMBER = 1000;
 const MAX_WORD_BYTES = 10_000;
@@ -178,15 +179,29 @@ const EXTRAS = {
   bold: emphasis,
   italic: emphasis,
   under: emphasis,
+  anchor: (lines: unknown) =>
+    Array.isArray(lines) &&
+    lines.length > 0 &&
+    lines.every(
+      (line) =>
+        Array.isArray(line) &&
+        line.length === 6 &&
+        Number.isInteger(line[0]) &&
+        between0(line[0], MAX_NUMBER) &&
+        line.slice(1, 5).every((x) => between0(x, 1)) &&
+        line[1] < line[3] &&
+        line[2] < line[4] &&
+        typeof line[5] === "boolean",
+    ),
   origin: (o: unknown) =>
     Array.isArray(o) && o.length === 4 && o.every((x) => between0(x, 1)) && o[0] < o[2] && o[3] > 0,
 };
 
 /** A typed note has two corners and says something. Nothing else has a paper. */
-const typedKeys = ["paper", "fold", "hand", "bold", "italic", "under", "origin"] as const;
+const typedKeys = ["paper", "fold", "hand", "bold", "italic", "under", "origin", "anchor"] as const;
 const whole = (s: Stroke) =>
   s.tool === "type"
-    ? s.pts.length === 4 && !!s.t?.trim()
+    ? s.pts.length === 4 && !!s.t?.trim() && (!s.anchor || !!s.paper)
     : typedKeys.every((key) => s[key] === undefined);
 
 const numbers = (list: unknown) => list === undefined || (Array.isArray(list) && list.every(good));
@@ -235,5 +250,6 @@ function mend(s: Stroke): Stroke[] {
   // (a letter takes at most 3 bytes for each unit that `slice` counts)
   if (typeof s.t === "string" && out.t === undefined)
     out.t = wholeLetters(s.t.slice(0, Math.floor(MAX_WORD_BYTES / 3)));
+  if (!out.paper) delete out.anchor;
   return whole(out as Stroke) ? [out as Stroke] : [];
 }

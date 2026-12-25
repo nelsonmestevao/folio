@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 import { IconButton } from "@/components/icon";
-import { act } from "@/engine/events.ts";
+import { act, type EngineState } from "@/engine/events.ts";
 import { placeOver, type ScreenBox } from "@/engine/place.ts";
 import { useEngine } from "@/hooks/use-engine";
 import { useSpot } from "@/hooks/use-spot";
@@ -16,19 +16,24 @@ function standOver(el: HTMLElement, box: ScreenBox) {
 
 /** What can be done with words that were picked up from a page. */
 export function PickedWords() {
-  const markers = useEngine((s) => s.picked);
-  return markers ? <Tools markers={markers} /> : null;
+  const picked = useEngine((s) => s.picked);
+  return picked ? <Tools {...picked} /> : null;
 }
 
-type ToolsProps = { markers: { tool: "yellow" | "pink"; name: string; colour: string }[] };
-
-function Tools({ markers }: ToolsProps) {
+function Tools({ markers, paper }: NonNullable<EngineState["picked"]>) {
   const box = useRef<HTMLDivElement>(null);
   useSpot(box, "picked", standOver);
 
   return (
     <div ref={box} className="pop" id="picked" role="group" aria-label="These words">
       <IconButton icon="copy" name="Copy" data-act="copy" onClick={() => act().copyPicked()} />
+      <IconButton
+        icon="fold"
+        name="Add Post-it"
+        data-act="post"
+        style={{ fill: `rgb(${paper.join(",")})` }}
+        onClick={() => act().postPicked()}
+      />
       {markers.map(({ tool, name, colour }) => (
         <button
           key={tool}

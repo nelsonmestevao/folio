@@ -43,7 +43,7 @@ export function InkTools() {
       <Preview {...its} />
       {kind === "eraser" ? null : <Colours {...its} />}
       {kind === "pencil" ? <Leads {...its} /> : null}
-      {kind === "type" ? <Papers {...its} /> : <Sliders {...its} kind={kind} />}
+      {kind === "type" ? null : <Sliders {...its} kind={kind} />}
       {kind === "marker" ? <Tip {...its} /> : null}
     </Popover>
   );
@@ -99,18 +99,6 @@ function Colours({ tool, kind, settings }: Settings) {
     >
       <Reset tool={tool} />
     </RadioGroup>
-  );
-}
-
-function Papers({ tool, settings }: Settings) {
-  return (
-    <RadioGroup
-      className="inks"
-      label="Post-it"
-      value={settings.paper}
-      options={PAPER_DOTS}
-      onPick={(paper) => act().setInk(tool, "paper", paper)}
-    />
   );
 }
 

@@ -204,12 +204,15 @@ export class Gestures {
       else this.dropPicked();
     }
 
-    const drawing = types || (this.tool && (e.pointerType !== "touch" || !this.app.penSeen));
+    const hit = this.hitPage(e.clientX, e.clientY);
+    const movingPost =
+      !this.tool && !quiet && !this.fan && !this.flights.length && !!this.noteUnder(hit)?.paper;
+    const drawing =
+      movingPost || types || (this.tool && (e.pointerType !== "touch" || !this.app.penSeen));
     if (drawing) {
-      const hit = this.hitPage(e.clientX, e.clientY);
       if (hit) {
         const pen = e.pointerType === "pen";
-        if (types) {
+        if (types || movingPost) {
           const { leaf, front, page, u, v } = hit;
           this.drawing = {
             mode: "type",
@@ -275,10 +278,16 @@ export class Gestures {
         return;
       }
     }
-    const hit = this.hitPage(e.clientX, e.clientY);
     this.armHold(hit, p);
     // (a post-it near the edge can be tapped too)
-    if (hit && hit.uvx > 0.78 && !zoomed && !this.fan && !this.noteUnder(hit)?.paper) {
+    if (
+      hit &&
+      hit.uvx > 0.78 &&
+      !zoomed &&
+      !this.fan &&
+      !this.noteUnder(hit)?.paper &&
+      !this.ink.linkedNote(hit.page, hit.u, hit.v)
+    ) {
       // grabbed near the fore-edge: lift the leaf right away
       const dir = hit.front ? +1 : -1;
       if (this.startDrag(dir, e.clientX, e.clientY)) {
@@ -497,6 +506,7 @@ export class Gestures {
       if (d.mode === "type") {
         if (e.type === "pointercancel") this.ink.cancel();
         else if (d.moving) this.dropNote();
+        else if (d.note?.fold && !this.tool) this.unfold(d.page, d.note);
         else if (d.note) this.editNote(d.page, d.note);
         else if (Math.hypot(p.x - p.x0, p.y - p.y0) <= STILL.touch) this.newNote(d.page, d.u, d.v);
       }
@@ -568,6 +578,12 @@ export class Gestures {
       else this.editNote(hit.page, note);
       return;
     }
+    const linked = hit && this.ink.linkedNote(hit.page, hit.u, hit.v);
+    if (linked) {
+      if (linked.page === hit.page) this.editNote(linked.page, linked.note);
+      else this.goToNote(linked.page, linked.note);
+      return;
+    }
     const now = at || performance.now();
     // Twice on the text: closer, or back. The first tap has been answered already (nobody waits for a page to turn), so
     // the second takes that back. In the outer margins every tap turns, however fast they come; and so it does while
@@ -625,7 +641,10 @@ export class Gestures {
     }
     if (this.tool === "type" || !this.tool) {
       const note = this.noteUnder(hit);
-      if (note && (this.tool || note.paper)) {
+      if (
+        (note && (this.tool || note.paper)) ||
+        (!this.tool && hit && this.ink.linkedNote(hit.page, hit.u, hit.v))
+      ) {
         h.target = 0;
         this.app.canvas.style.cursor = "pointer";
         return;

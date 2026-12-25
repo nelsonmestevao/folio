@@ -178,7 +178,7 @@ test("a typed note goes along with the line it stood beside", async () => {
   expect(s.pts[2] - s.pts[0]).toBeCloseTo(60 / W, 4);
 });
 
-test("a typed note that comes to lie on the print gets a post-it", async () => {
+test("a typed note moves to blank paper when the print grows", async () => {
   const wide = book([[{ text: "the road was dry and the day hot, so", y: 80 }]]);
   const { marks: moved } = await moveMarks(
     new Map([[1, [typed(150, 95, 290, 105)]]]),
@@ -187,7 +187,8 @@ test("a typed note that comes to lie on the print gets a post-it", async () => {
   );
   const [s] = moved.get(1)!;
   expect(isTyped(s)).toBe(true);
-  expect(s.paper).toBeDefined();
+  expect(s.paper).toBeUndefined();
+  expect(s.pts[1] > 83 / H || s.pts[3] < 72 / H || s.pts[0] > 265 / W).toBe(true);
   expect(s.t).toBe("Hm");
 });
 
@@ -197,4 +198,21 @@ test("each typed note is a note of its own, even close to what is written by han
     W / H,
   );
   expect(notes.map((n) => n.typed?.t)).toEqual(["Hm", undefined, "Hm"]);
+});
+
+test("one Post-it follows its words onto two pages even when moved far away", async () => {
+  const note = typed(80, 320, 190, 370, {
+    paper: [255, 240, 130],
+    fold: true,
+    anchor: [[0, 104 / W, 92 / H, 146 / W, 102 / H, false]],
+  });
+  const { marks } = await moveMarks(new Map([[1, [note]]]), before, after);
+  expect([...marks.keys()]).toEqual([1]);
+  const [moved] = marks.get(1)!;
+  expect(moved.fold).toBe(true);
+  expect(moved.anchor?.map((a) => a[0])).toEqual([0, 1]);
+  const { marks: back } = await moveMarks(marks, after, before);
+  const lines = back.get(1)![0].anchor!;
+  expect(lines[0][1]).toBeCloseTo(104 / W);
+  expect(lines.at(-1)![3]).toBeCloseTo(146 / W);
 });

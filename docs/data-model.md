@@ -70,7 +70,9 @@ Someone who can read the database can read the notes too: they are not encrypted
   has changed since, the browser gets the newer strokes, joins both, and tries
   again. `reconcile` in `app/lib/marks.ts` has the rule.
 - **A typed note is a stroke too,** with `type` as its tool: its words, its ink and
-  the box it stands in. With a `paper` it is a post-it. An app from before typed
+  the box it stands in. A Post-it has a `paper` colour. Its `anchor` keeps the
+  selected lines, each with a page offset, a box and a direction. The underline
+  takes its colour from the Post-it. Older Post-its have no anchor. An app from before typed
   notes would drop them, so a save has to say `knows_typed` to change a page that
   has some.
 - **There is a limit to strokes:** 100 MB for each person in each book.

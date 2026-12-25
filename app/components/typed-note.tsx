@@ -174,10 +174,8 @@ function Editor({ typing }: { typing: TypingView }) {
           {full ? "There is no room for more here." : null}
         </p>
         <div className="line">
-          <button type="button" className="btn" onClick={() => act().convertNote()}>
-            {onPaper ? "Back to page" : "Make post-it"}
-          </button>
-          <Move />
+          <Handle />
+          {onPaper ? <Handle resize /> : null}
           <IconButton icon="trash" name="Delete this note" onClick={() => act().deleteNote()} />
           <IconButton icon="check" name="Done" data-act="done" onClick={() => act().closeNote()} />
         </div>
@@ -251,13 +249,13 @@ function Editor({ typing }: { typing: TypingView }) {
 }
 
 /** Dragged, it takes the note along; with the focus on it, the arrow keys do. */
-function Move() {
+function Handle({ resize = false }: { resize?: boolean }) {
   const held = useRef(false);
 
   function take(event: PointerEvent<HTMLButtonElement>) {
     held.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
-    act().grabNote(event.clientX, event.clientY);
+    act().grabNote(event.clientX, event.clientY, resize);
   }
   function letGo(event: PointerEvent<HTMLButtonElement>) {
     if (held.current) act().layNote(event.type === "pointercancel");
@@ -267,14 +265,18 @@ function Move() {
     const step = STEPS[event.key];
     if (!step) return;
     event.preventDefault();
-    act().nudgeNote(...step);
+    act().nudgeNote(...step, resize);
   }
 
   return (
     <IconButton
-      icon="move"
-      name="Move it: drag, or use the arrow keys"
-      data-act="move"
+      icon={resize ? "resize" : "move"}
+      name={
+        resize
+          ? "Resize Post-it by dragging or using the arrow keys"
+          : "Move by dragging or using the arrow keys"
+      }
+      data-act={resize ? "resize" : "move"}
       onPointerDown={take}
       onPointerMove={(event) => held.current && act().carryNote(event.clientX, event.clientY)}
       onPointerUp={letGo}

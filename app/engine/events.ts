@@ -245,8 +245,11 @@ export type EngineState = {
   tray: TrayView;
   tools: ToolsView;
   goto: GotoView | null;
-  /** Words are picked up: what they can be highlighted with */
-  picked: { tool: "yellow" | "pink"; name: string; colour: string }[] | null;
+  /** Colours for the selected words. */
+  picked: {
+    paper: Rgb;
+    markers: { tool: "yellow" | "pink"; name: string; colour: string }[];
+  } | null;
   flag: FlagTipView | null;
   typing: TypingView | null;
   /** The book and the shelf whose panel is open */
@@ -344,6 +347,7 @@ export type EngineActions = {
   numberPage(page: number, printed: number | null): void;
   // words picked up, and a raised flag
   copyPicked(): void;
+  postPicked(): void;
   markPicked(tool: "yellow" | "pink"): void;
   /** Look for them in the book */
   findPicked(): void;
@@ -351,15 +355,14 @@ export type EngineActions = {
   // the typed note that is open
   typeWords(text: string): void;
   selectNote(start: number, end: number): void;
-  convertNote(): void;
   styleNote(hand: boolean, points: number): void;
   formatNote(style: NoteStyle, start: number, end: number): void;
   /** Its ink, or its post-it's colour */
   dyeNote(key: "color" | "paper", id: string): void;
   /** Move it by so many steps to the right and down */
-  nudgeNote(dx: number, dy: number): void;
+  nudgeNote(dx: number, dy: number, resize: boolean): void;
   /** Take hold of it at a place on the screen, carry it along, and lay it down */
-  grabNote(x: number, y: number): void;
+  grabNote(x: number, y: number, resize: boolean): void;
   carryNote(x: number, y: number): void;
   layNote(cancel?: boolean): void;
   foldNote(): void;

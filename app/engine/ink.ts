@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { join } from "../lib/marks.ts";
 import * as store from "./store.ts";
 import type { WordBox } from "./text.ts";
-import { drawTyped, isOn, isTyped, papersOf, type TypedNote } from "./typed.ts";
+import { drawTyped, isOn, isTyped, papersOf, type TypedNote, underlines } from "./typed.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
 
 export type Tool = Stroke["tool"] | "eraser";
@@ -195,7 +195,8 @@ export const RANGES: Record<
   eraser: { size: [0.5, 3] },
 };
 
-const DEFAULTS: Record<Tool, ToolSettings> = {
+type Ink = Tool | "post";
+const DEFAULTS: Record<Ink, ToolSettings> = {
   pen: { color: "ink", size: 1, pressure: 0.75, smooth: 0.3 },
   pencil: { color: "graphite", grade: "HB", size: 1, pressure: 0.8, smooth: 0.25 },
   pink: {
@@ -216,21 +217,25 @@ const DEFAULTS: Record<Tool, ToolSettings> = {
     smooth: 0.35,
     lines: true,
   },
-  type: { color: "black", paper: "yellow", size: 1 },
+  type: { color: "black", size: 1 },
+  post: { color: "black", paper: "yellow", size: 1 },
   eraser: { size: 1 },
 };
 const LS_KEY = "folio.ink.v1";
 
 class InkSettings {
-  v: Record<Tool, ToolSettings>;
-  listeners: Set<(tool: Tool, key: Setting, value: unknown) => void>;
+  v: Record<Ink, ToolSettings>;
+  listeners: Set<(tool: Ink, key: Setting, value: unknown) => void>;
 
   constructor() {
     this.v = structuredClone(DEFAULTS);
     try {
       const saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
-      if (saved)
-        for (const t of Object.keys(DEFAULTS) as Tool[]) Object.assign(this.v[t], saved[t] || {});
+      if (saved) {
+        for (const t of Object.keys(DEFAULTS) as Ink[]) Object.assign(this.v[t], saved[t] || {});
+        if (!saved.post && saved.type?.paper) this.v.post.paper = saved.type.paper;
+        delete this.v.type.paper;
+      }
     } catch {
       /* private mode or corrupt — defaults */
     }
@@ -240,7 +245,7 @@ class InkSettings {
   get(tool: Tool) {
     return this.v[tool] || this.v.yellow;
   }
-  set<K extends Setting>(tool: Tool, key: K, value: ToolSettings[K]) {
+  set<K extends Setting>(tool: Ink, key: K, value: ToolSettings[K]) {
     this.v[tool][key] = value;
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(this.v));
@@ -252,7 +257,7 @@ class InkSettings {
   reset(tool: Tool) {
     for (const k of Object.keys(DEFAULTS[tool]) as Setting[]) this.set(tool, k, DEFAULTS[tool][k]);
   }
-  onChange(f: (tool: Tool, key: Setting, value: unknown) => void) {
+  onChange(f: (tool: Ink, key: Setting, value: unknown) => void) {
     this.listeners.add(f);
   }
   markerColor(tool: Tool) {
@@ -263,12 +268,12 @@ class InkSettings {
     const id = this.v.pen.color;
     return PEN_COLORS.find((c) => c.id === id) || PEN_COLORS[0];
   }
-  typeColor() {
-    const id = this.v.type.color;
+  typeColor(onPost = false) {
+    const id = this.v[onPost ? "post" : "type"].color;
     return TYPE_COLORS.find((c) => c.id === id) || TYPE_COLORS[0];
   }
   paperColor() {
-    const id = this.v.type.paper;
+    const id = this.v.post.paper;
     return MARKER_COLORS.find((c) => c.id === id) || MARKER_COLORS[0];
   }
   pencilGrade() {
@@ -391,6 +396,8 @@ export class InkLayer {
   bookId: string;
   aspect: number;
   marks: Marks;
+  /** A selection can spill onto another page when the book is set again. */
+  private continued = new Map<number, Set<number>>();
   layers: Map<number, InkPicture>;
   fine: Set<number>;
   finds: Map<number, Find[]>;
@@ -433,6 +440,7 @@ export class InkLayer {
     if (this.ready) return; // (what is new came through adopt, page by page)
     // (as they are now, not when the answer was given: what came in between would look erased)
     this.marks = store.marksNow(this.bookId);
+    for (const page of this.marks.keys()) this.indexLines(page);
     this.ready = true;
   }
 
@@ -475,10 +483,30 @@ export class InkLayer {
     return papersOf(over ? strokes.concat(over) : strokes, this.aspect);
   }
 
+  private indexLines(page: number) {
+    const pages = new Set<number>();
+    for (const s of this.marks.get(page) ?? [])
+      for (const [offset] of s.anchor ?? []) if (offset) pages.add(page + offset);
+    if (pages.size) this.continued.set(page, pages);
+    else this.continued.delete(page);
+  }
+
+  private drawLines(ctx: Ctx, s: Stroke, W: number, H: number, offset = 0) {
+    if (!s.paper || !s.anchor) return;
+    ctx.fillStyle = `rgb(${s.paper.join(",")})`;
+    for (const { x0, y0, x1, y1 } of underlines(s, offset))
+      ctx.fillRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
+  }
+
   /** Overlay texture for a page, or null when the page has no ink. */
   texture(page: number) {
     const strokes = this.marks.get(page);
-    if ((!strokes || !strokes.length) && !this.busy(page) && !this.finds.has(page)) {
+    if (
+      (!strokes || !strokes.length) &&
+      !this.busy(page) &&
+      !this.finds.has(page) &&
+      ![...this.continued.values()].some((pages) => pages.has(page))
+    ) {
       const l = this.layers.get(page);
       if (l) {
         l.tex.dispose();
@@ -677,6 +705,10 @@ export class InkLayer {
     const all = (x: Ctx) => {
       x.clearRect(0, 0, W, H);
       drawFinds(x, this.finds.get(page), W, H);
+      for (const [owner, pages] of this.continued)
+        if (pages.has(page))
+          for (const s of this.shown(owner)) this.drawLines(x, s, W, H, page - owner);
+      for (const s of this.marks.get(page) || []) if (s !== typing?.was) this.drawLines(x, s, W, H);
       for (const s of this.marks.get(page) || []) if (s !== typing?.was) drawStroke(x, s, W, H);
     };
     if (l.base) {
@@ -688,6 +720,7 @@ export class InkLayer {
     if (live) drawStroke(ctx, this.liveForDrawing(), W, H);
     if (typing) {
       const { preview, now, selection } = typing;
+      this.drawLines(ctx, preview ?? now, W, H);
       drawTyped(ctx, preview ?? now, W, H, preview?.t ? undefined : selection);
     }
     this.drawOver(page, ctx, W, H);
@@ -700,6 +733,16 @@ export class InkLayer {
    * live stroke moved, and its pixels are drawn at the next frame.
    */
   invalidate(page: number, strokes = true) {
+    if (strokes) {
+      const was = this.continued.get(page);
+      this.indexLines(page);
+      for (const other of new Set([...(was ?? []), ...(this.continued.get(page) ?? [])]))
+        this.dirtyPage(other, true);
+    }
+    this.dirtyPage(page, strokes);
+  }
+
+  private dirtyPage(page: number, strokes: boolean) {
     const l = this.layers.get(page);
     if (l) {
       l.dirty = true;
@@ -898,6 +941,25 @@ export class InkLayer {
     return all.findLast((s) => isOn(s, u, v, this.aspect, near)) ?? null;
   }
 
+  /** A tap on the underlined words goes back to their Post-it. */
+  linkedNote(page: number, u: number, v: number) {
+    const owners = [page];
+    for (const [owner, pages] of this.continued) if (pages.has(page)) owners.push(owner);
+    for (const owner of owners) {
+      const note = this.marks
+        .get(owner)
+        ?.filter(isTyped)
+        .findLast((s) =>
+          s.anchor?.some(
+            ([offset, x0, y0, x1, y1]) =>
+              owner + offset === page && u >= x0 && u <= x1 && v >= y0 && v <= y1,
+          ),
+        );
+      if (note) return { page: owner, note };
+    }
+    return null;
+  }
+
   /** Take up a note (`was`), or begin one. Until `endTyping` it is only shown, and not saved at each letter. */
   type(page: number, was: TypedNote | null, now: TypedNote) {
     this.endTyping();
@@ -912,7 +974,10 @@ export class InkLayer {
     if (preview) typing.preview = now;
     else {
       delete typing.preview;
+      const dyed = typing.now.paper !== now.paper;
       typing.now = now;
+      if (dyed)
+        for (const page of this.continued.get(typing.page) ?? []) this.dirtyPage(page, true);
     }
     this.last = { page: typing.page, at: performance.now() };
     this.invalidate(typing.page, false);
