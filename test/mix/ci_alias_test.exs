@@ -1,0 +1,55 @@
+defmodule Mix.CiAliasTest do
+  use ExUnit.Case, async: true
+
+  @workflow Path.expand("../../.github/workflows/ci.yml", __DIR__)
+
+  test "ci.backend runs the commands of the backend job, in order" do
+    assert alias_commands(:"ci.backend") == job_commands("backend")
+  end
+
+  test "ci.frontend runs the commands of the frontend job, in order" do
+    assert alias_commands(:"ci.frontend") == job_commands("frontend")
+  end
+
+  test "ci runs both, and both run in the test environment like CI" do
+    assert Enum.sort(aliases()[:ci]) == ["ci.backend", "ci.frontend"]
+
+    for task <- [:ci, :"ci.backend", :"ci.frontend"] do
+      assert Mix.Project.get!().cli()[:preferred_envs][task] == :test
+    end
+  end
+
+  test "CI sets up the bun version that `config :bun` pins" do
+    versions =
+      for {_name, job} <- jobs(),
+          %{"uses" => "oven-sh/setup-bun" <> _} = step <- job["steps"] do
+        step["with"]["bun-version"]
+      end
+
+    assert versions != [], "no job sets up bun, so this test checks nothing"
+    assert Enum.uniq(versions) == [Application.get_env(:bun, :version)]
+  end
+
+  defp aliases, do: Mix.Project.config()[:aliases]
+
+  defp alias_commands(name), do: Enum.map(aliases()[name], &as_ci_writes_it/1)
+
+  defp as_ci_writes_it("cmd env MIX_ENV=test " <> command), do: command
+  defp as_ci_writes_it("bun app " <> args), do: "bun " <> args
+  defp as_ci_writes_it("bun assets " <> args), do: "bun #{args} --cwd ../assets"
+  defp as_ci_writes_it(task), do: "mix " <> task
+
+  defp jobs, do: YamlElixir.read_from_file!(@workflow)["jobs"]
+
+  # Drops what only CI needs: `< /dev/null`, `2>&1` and `| tee coverage.log`.
+  # Leaves out a step with an `if:`, which CI can skip and an alias never does.
+  defp job_commands(job) do
+    for %{"run" => script} = step <- jobs()[job]["steps"],
+        not is_map_key(step, "if"),
+        line <- String.split(script, "\n", trim: true),
+        command = line |> String.split(~r/ (2>&1|\||<)( |$)/) |> hd() |> String.trim(),
+        String.starts_with?(command, ["mix ", "bun "]) do
+      command
+    end
+  end
+end
