@@ -6,9 +6,9 @@ import type { GroupKey, OrderKey } from "./arrange.ts";
 import type { BindingKind } from "./binding.ts";
 import type { Tool, ToolKind, ToolSettings } from "./ink.ts";
 import type { LightId } from "./lights.ts";
+import type { Emphasis, NoteStyle } from "./note-text.ts";
 import type { Theme } from "./palette.ts";
 import type { ScreenBox } from "./place.ts";
-import type { Emphasis, NoteStyle } from "./typed.ts";
 import type { Look, PaperChoice, Rgb, TextAbout, TextChoice } from "./types.ts";
 import type {
   BookPart,

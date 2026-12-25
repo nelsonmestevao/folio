@@ -4,15 +4,10 @@ import { IconButton } from "@/components/icon";
 import { PAPER_DOTS, RIBBON_DOTS } from "@/components/ink-tools";
 import { RadioGroup } from "@/components/radio-group";
 import { act, spots, type TypingView } from "@/engine/events.ts";
+import { TYPEWRITER } from "@/engine/note-drawing.ts";
+import { type Emphasis, hasStyle, type NoteStyle, runsOf } from "@/engine/note-text.ts";
 import { placeNear, type ScreenBox } from "@/engine/place.ts";
-import {
-  type Emphasis,
-  hasStyle,
-  LONGEST,
-  type NoteStyle,
-  runsOf,
-  TYPEWRITER,
-} from "@/engine/typed.ts";
+import { LONGEST } from "@/engine/typed.ts";
 import { useEngine } from "@/hooks/use-engine";
 import { reachable, useFocusInside } from "@/hooks/use-focus-inside";
 import { useSpot } from "@/hooks/use-spot";

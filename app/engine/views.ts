@@ -6,8 +6,8 @@ import { type BindingKind, defaultBinding } from "./binding.ts";
 import { fromOf, pageOf, readTo } from "./leaves.ts";
 import type { App } from "./main.ts";
 import { flagsOf } from "./markers.ts";
+import type { Emphasis } from "./note-text.ts";
 import { Numbers } from "./text.ts";
-import type { Emphasis } from "./typed.ts";
 import type { BookMeta, Look, Outline, PaperChoice } from "./types.ts";
 
 const LINES = 400; // of a book's contents

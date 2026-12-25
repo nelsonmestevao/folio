@@ -6,6 +6,7 @@ import {
   boxOf,
   colsOf,
   heightOf,
+  LEAD,
   lineWidth,
   settled,
   SIZE,
@@ -67,7 +68,7 @@ export function whiteAt(
 ): Box | null {
   const room = wholePage(aspect);
   const gap = GAP;
-  const line = 1.28 * w * aspect;
+  const line = LEAD * w * aspect;
   const y = Math.max(room.y0 + line / 2, Math.min(v, room.y1 - line / 2));
   for (const a of areas) {
     if (a.y1 + gap * aspect <= y - line / 2 || a.y0 - gap * aspect >= y + line / 2) continue;
@@ -97,7 +98,7 @@ function limitHeight(room: Box, a: Box, y: number, aspect: number) {
 export function writeOnPage(areas: Box[] | null, s: TypedNote, text: string, aspect: number) {
   const box = boxOf(s, aspect);
   if (!areas) return withWords(s, text, box, aspect);
-  const y = box.y0 + s.w * aspect * 0.64;
+  const y = box.y0 + (LEAD * s.w * aspect) / 2;
   const room = whiteAt(areas, box.x0, y, aspect, s.w, lineWidth(text, s.w));
   if (!room) return withWords(s, text, box, aspect);
   let best = withWords(s, text, room, aspect);
@@ -203,7 +204,7 @@ export function fitNote(areas: Box[], s: TypedNote, aspect: number): TypedNote |
       if (d === 0) break;
     }
   }
-  const here = whiteAt(areas, u, v + 0.64 * s.w * aspect, aspect, s.w);
+  const here = whiteAt(areas, u, v + (LEAD * s.w * aspect) / 2, aspect, s.w);
   if (here) tryRoom(here);
   if (distance > 0.0001) blankSpaces(areas, aspect, tryRoom);
   return best;

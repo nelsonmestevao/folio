@@ -10,8 +10,8 @@ import {
   TOOL_KIND,
 } from "./ink.ts";
 import type { NewStroke, Tool } from "./ink.ts";
+import { drawTyped } from "./note-drawing.ts";
 import type { Note } from "./textmarks.ts";
-import { drawTyped } from "./typed.ts";
 
 /** What was written, cut out of its page, on its own. */
 export function scrapOf(note: Note, aspect: number) {

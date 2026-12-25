@@ -6,6 +6,7 @@ import { engineState, spots } from "./events.ts";
 import type { PageHit } from "./gestures.ts";
 import { inkSettings, MARKER_COLORS, TYPE_COLORS } from "./ink.ts";
 import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
+import { type NoteStyle, toggleStyle } from "./note-text.ts";
 import type { ReaderPart } from "./reader-part.ts";
 import {
   anchorOf,
@@ -16,12 +17,10 @@ import {
   isTyped,
   lineWidth,
   MOST,
-  type NoteStyle,
   postIt,
   resizePostIt,
   settled,
   SIZE,
-  toggleStyle,
   type TypedNote,
   wholePage,
   withWords,
