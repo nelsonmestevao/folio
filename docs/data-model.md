@@ -72,6 +72,28 @@ Someone who can read the database can read the notes too: they are not encrypted
 - **There is a limit to strokes:** 100 MB for each person in each book.
 - **A book's files never change,** so browsers may keep them for a year.
 
+## When a person has to go
+
+Nothing in Folio deletes a person. The database refuses it too, as long as the person
+has added a book, even one that is off the shelf, or changed one: `books.uploader_id`
+and `books_versions.user_id` point to them. Decide first who gets the books. Then, in
+the database:
+
+```sql
+BEGIN;
+UPDATE books SET uploader_id = 'new owner' WHERE uploader_id = 'the person';
+UPDATE books_versions SET user_id = NULL WHERE user_id = 'the person';
+DELETE FROM tokens WHERE subject = 'user?id=the person';
+DELETE FROM users WHERE id = 'the person';
+COMMIT;
+```
+
+Both are ids from `users`. The last step also deletes the person's marks, bookmarks
+and Google account. Their id stays in `books_versions.changes`, without a name.
+
+If the books have to go too, take them down first (README.md, "Taking a book down").
+They still need an owner: their rows stay.
+
 ## In the browser
 
 | Where | Name | What |

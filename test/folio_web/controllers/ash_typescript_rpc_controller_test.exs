@@ -11,6 +11,17 @@ defmodule FolioWeb.AshTypescriptRpcControllerTest do
     assert %{"success" => false} = run(conn, "nope", [])
   end
 
+  test "a caller may ask for JSON, and a wrong CSRF token is refused", %{conn: conn} do
+    conn = put_req_header(conn, "accept", "application/json")
+    assert %{"success" => true} = run(conn, "current_user", ["id"])
+
+    assert_error_sent 403, fn ->
+      conn
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> post(~p"/rpc/run", %{"action" => "current_user", "fields" => ["id"]})
+    end
+  end
+
   describe "current_user" do
     @fields ~w(id email name avatarUrl)
 
