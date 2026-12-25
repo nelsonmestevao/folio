@@ -1,16 +1,20 @@
-// The whole library in one file, to keep somewhere safe or take to another device: a ZIP with every PDF as it is (it can
-// be opened without Folio, too), the texts and EPUBs books were made from here, and library.json with everything Folio knows about them: titles, covers, shelves, where
+// Your books in one file, to keep somewhere safe or take to another device: a ZIP with every PDF as it is (it can be
+// opened without Folio, too), the texts and EPUBs books were made from here, and library.json with everything Folio knows about them: titles, covers, shelves, where
 // you were, bookmarks, all you marked and wrote, and the settings. Bringing one back never takes anything away.
+import { bookmarksOf, isColour, safeLook } from "../lib/local-books.ts";
+import { tooFull } from "../lib/notes.ts";
+import { fingerprintOf, mapFrom, mapToJson, outlineFor } from "../lib/upload.ts";
 import { loadShelves, saveShelves, type Shelf } from "./arrange.ts";
 import { fromOf, relay } from "./leaves.ts";
 import { openPdf } from "./pdfdoc.ts";
 import * as store from "./store.ts";
 import { carry, setAlike } from "./textbook.ts";
-import type { BookMeta, MadeFrom, Marks, Stroke } from "./types.ts";
+import { chooseLook } from "./textures.ts";
+import type { BookMeta, Marks, PlaceMap, Stroke } from "./types.ts";
 import { unzip, zip } from "./zip.ts";
 
 /** What a book was made from, as paths in the file. */
-type MadePaths = { src: string; srcName: string; map: string };
+type MadePaths = { src: string; srcName: string; map?: string };
 type BackedUp = BookMeta & { file: string; made?: MadePaths };
 /** library.json. (Whoever brings a file back may have changed it.) */
 type Library = {
@@ -25,7 +29,16 @@ export type Backup = { parts: Map<string, Blob>; lib: Library };
 type Step = (i: number, n: number, title: string) => void;
 
 const VERSION = 1;
-const NOT_KEPT = /^folio\.(hint\.|test)/;
+// (what is kept of a book here, folio.book.…, is with the book itself)
+const NOT_KEPT = /^folio\.(hint\.|test|book\.)/;
+
+/** The books that go into your backup: those you added, opened in this browser or wrote in. The shelf has everyone's. */
+export function yoursOf(metas: BookMeta[]) {
+  const marked = store.countMarks();
+  return metas.filter(
+    (m) => m.canEdit || m.openedAt || marked.has(m.id) || m.bookmarkCount || m.bookmarks?.length,
+  );
+}
 
 /** → a File. `step(i, n, title)` as it goes. */
 export async function makeBackup(metas: BookMeta[], step: Step = () => {}) {
@@ -52,20 +65,21 @@ export async function makeBackup(metas: BookMeta[], step: Step = () => {}) {
     const cover = await store.getCover(m.id);
     files.push({ name: `PDFs/${name}.pdf`, blob: pdf, title: m.title });
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
-    const book: BackedUp = { ...m, file: `PDFs/${name}.pdf` };
+    await store.loadBookmarks(m);
+    // (what the server says of a book for whoever asks is no part of it)
+    const { canEdit: _, markedPages: _1, bookmarkCount: _2, ...meta } = m;
+    const outline = m.outline ?? (await store.getOutline(m.id));
+    const book: BackedUp = { ...meta, outline, file: `PDFs/${name}.pdf` };
     if (kept.src) {
       // (what it was made from, and where each line of it stands: to be set again in another way)
       const ext = (kept.srcName.match(/\.\w+$/) || [".txt"])[0].toLowerCase();
-      const made = { src: `Texts/${name}${ext}`, srcName: kept.srcName, map: `texts/${m.id}.json` };
-      book.made = made;
-      files.push(
-        { name: made.src, blob: kept.src, title: m.title },
-        {
-          name: made.map,
-          blob: new Blob([JSON.stringify(kept.map)], { type: "application/json" }),
-          title: m.title,
-        },
-      );
+      book.made = { src: `Texts/${name}${ext}`, srcName: kept.srcName };
+      files.push({ name: book.made.src, blob: kept.src, title: m.title });
+      if (kept.map) {
+        book.made.map = `texts/${m.id}.json`;
+        const blob = new Blob([mapToJson(kept.map)], { type: "application/json" });
+        files.push({ name: book.made.map, blob, title: m.title });
+      }
     }
     books.push(book);
     const its = await store.getMarks(m.id);
@@ -108,25 +122,39 @@ export async function openBackup(file: Blob): Promise<Backup | null> {
   }
 }
 
+type Restored = {
+  added: BookMeta[];
+  joined: number;
+  /** Titles of books whose PDF is missing from the file */
+  lost: string[];
+  /** What else did not come back, and why */
+  problems: string[];
+  /** The settings were taken over */
+  settings: boolean;
+  /** Books here that got notes */
+  marked: string[];
+};
+
 /**
- * Bring a backup back. Books that aren't here are added as they were. Those that are keep what they have, and get what is
- * only in the backup: marks on pages without any, bookmarks, their names; your place is the one you read at last. The
- * settings come along only into an empty library. `metas` are changed in place. → { added, joined, lost: titles of books
- * whose PDF is missing from the file, settings: true if they were taken over }
+ * Bring a backup back. A book is known by its file: one that is on the shelf already keeps what it has, and gets what is
+ * only in the backup: your marks on pages without any, your bookmarks and their names; your place is the one you read at
+ * last. The others are added. `fresh`: you have nothing of your own in this browser yet, so the settings come along.
+ * `metas` are changed in place.
  */
 export async function restoreBackup(
   { parts, lib }: Backup,
   metas: BookMeta[],
   step: Step = () => {},
-) {
-  const fresh = !metas.length;
-  const res: {
-    added: BookMeta[];
-    joined: number;
-    lost: string[];
-    settings: boolean;
-    marked: string[];
-  } = { added: [], joined: 0, lost: [], settings: false, marked: [] };
+  fresh = false,
+): Promise<Restored> {
+  const res: Restored = {
+    added: [],
+    joined: 0,
+    lost: [],
+    problems: [],
+    settings: false,
+    marked: [],
+  };
   const shelves = loadShelves();
   const shelfOf = new Map<string, Shelf>(); // the backup's shelf → the one here
   const shelfFor = (id: string | null | undefined, name: string | null | undefined) => {
@@ -140,46 +168,66 @@ export async function restoreBackup(
   };
   if (fresh) for (const s of lib.shelves || []) if (s && s.id) shelfFor(s.id, s.name);
   const here = new Map(
-    metas
-      .filter((m) => m.fingerprint)
-      .map((m): [string | undefined, BookMeta] => [m.fingerprint, m]),
+    metas.flatMap((m): [string, BookMeta][] => (m.fingerprint ? [[m.fingerprint, m]] : [])),
   );
-  const ids = new Set(metas.map((m) => m.id));
   let i = 0;
-  for (const { file, made, ...was } of lib.books) {
-    step(i++, lib.books.length, was.title);
-    const marks: Marks = new Map((lib.marks || {})[was.id] || []);
-    const mine =
-      here.get(was.fingerprint) || metas.find((m) => m.id === was.id && m.size === was.size);
-    if (mine) {
-      if (await join(mine, was, marks, { pdf: parts.get(file), map: made && parts.get(made.map) }))
-        res.marked.push(mine.id);
-      res.joined++;
-      continue;
-    }
+  for (const { file, made, ...kept } of lib.books) {
+    const at = i++;
+    step(at, lib.books.length, kept.title);
     const pdf = parts.get(file);
     if (!pdf) {
-      res.lost.push(was.title);
+      res.lost.push(kept.title);
       continue;
     }
-    const s = shelfFor(was.shelf, was.shelfName);
-    const meta: BookMeta = { ...was, shelf: s ? s.id : null, shelfName: s ? s.name : null };
-    if (ids.has(meta.id))
-      meta.id = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    ids.add(meta.id);
-    const cover = parts.get(`covers/${was.id}.jpg`);
-    // (copies: slices of the chosen file would be gone with it)
-    await store.addBook(
-      meta,
-      new Blob([await pdf.arrayBuffer()], { type: "application/pdf" }),
-      cover && new Blob([await cover.arrayBuffer()], { type: "image/jpeg" }),
-      await madeOf(made, parts),
-    );
-    for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
-    if (meta.fingerprint) here.set(meta.fingerprint, meta);
-    res.added.push(meta);
+    const s = shelfFor(kept.shelf, kept.shelfName);
+    const was: BookMeta = {
+      ...kept,
+      shelf: s ? s.id : null,
+      shelfName: s ? s.name : null,
+      look: safeLook(kept.look) ?? chooseLook(String(kept.id), String(kept.title)),
+      outline: outlineFor(kept.outline),
+      bookmarks: Array.isArray(kept.bookmarks) ? kept.bookmarks.filter(Number.isInteger) : [],
+      pageTone: isColour(kept.pageTone) ? kept.pageTone : null,
+    };
+    const marks: Marks = new Map((lib.marks || {})[was.id] || []);
+    const text = made && parts.get(made.src);
+    const map = await mapIn(parts, made);
+    // (the fingerprint in the backup is of another kind, or anyone's word: the files themselves are asked)
+    const prints = await Promise.all([text, pdf].map((x) => x && fingerprintOf(x)));
+    let mine = prints.map((p) => p && here.get(p)).find((m) => !!m);
+    try {
+      if (!mine) {
+        // (copies: slices of the chosen file would be gone with it)
+        const copy = async (x: Blob, type = "") => new Blob([await x.arrayBuffer()], { type });
+        const cover = parts.get(`covers/${was.id}.jpg`);
+        const sent = await store.addBook(
+          { ...was },
+          await copy(pdf, "application/pdf"),
+          cover && (await copy(cover, "image/jpeg")),
+          made && text ? { src: await copy(text), srcName: made.srcName, map } : null,
+          (x) => step(at + x / 2, lib.books.length, was.title),
+        );
+        for (const p of prints) if (p) here.set(p, sent.meta);
+        if (sent.known) mine = sent.meta;
+        else {
+          res.added.push(sent.meta);
+          await sendNotes(sent.meta, was, marks, res);
+          continue;
+        }
+      }
+      await join(mine, was, marks, { pdf, map }, res);
+      res.joined++;
+    } catch (err) {
+      // (without the server, or without you, the others would fail too. What did come back does no harm the next time.)
+      if ([0, 401, 403].includes((err as { status?: number }).status ?? -1)) {
+        saveShelves(shelves);
+        throw err;
+      }
+      console.error("restore", was.title, err);
+      res.problems.push(`${was.title}: ${(err as Error).message}`);
+    }
   }
-  if (fresh && res.added.length) {
+  if (fresh && res.added.length + res.joined) {
     for (const [k, v] of Object.entries(lib.settings || {}))
       if (k.startsWith("folio.") && !NOT_KEPT.test(k)) localStorage.setItem(k, v);
     res.settings = true;
@@ -188,43 +236,54 @@ export async function restoreBackup(
   return res;
 }
 
-async function madeOf(
-  made: MadePaths | undefined,
-  parts: Map<string, Blob>,
-): Promise<MadeFrom | null> {
-  const src = made && parts.get(made.src);
-  const map = made && parts.get(made.map);
-  return made && src && map
-    ? {
-        src: new Blob([await src.arrayBuffer()]),
-        srcName: made.srcName,
-        // (not quite a PlaceMap: in JSON its Float32Arrays became plain objects without a length, so notes don't follow
-        // the words of a restored book)
-        map: JSON.parse(await map.text()),
-      }
-    : null;
+/** Where each line of a text went, if the backup knows it and it makes sense. */
+async function mapIn(parts: Map<string, Blob>, made: MadePaths | undefined) {
+  const map = made?.map ? parts.get(made.map) : null;
+  return map ? mapFrom(await map.text()) : null;
+}
+
+/** Your marks and bookmarks of `was`, a book whose pages are those of `mine`. */
+async function sendNotes(mine: BookMeta, was: BookMeta, marks: Marks, res: Restored) {
+  const pages = [...marks].map(([page, strokes]) => ({ page, strokes }));
+  const bookmarks = bookmarksOf(was);
+  if (!pages.length && !bookmarks.length) return;
+  await store.addNotes(mine, pages, bookmarks);
+  res.marked.push(mine.id);
+  const full = pages.filter(tooFull).length;
+  if (full)
+    res.problems.push(
+      `${mine.title}: ${full} ${full === 1 ? "page has" : "pages have"} too many marks`,
+    );
 }
 
 async function join(
   mine: BookMeta,
   was: BookMeta,
   marks: Marks,
-  theirs: { pdf: Blob | undefined; map: Blob | undefined },
+  theirs: { pdf: Blob; map: PlaceMap | null },
+  res: Restored,
 ) {
-  if (mine.text && was.text && !setAlike(mine, was)) {
+  const alike = !mine.text || !was.text || setAlike(mine, was);
+  if (!alike) {
     // the same text, set in another way: its places and marks are where the words are here
     const own = await store.getMade(mine.id);
-    if (!own || !own.map || !theirs.pdf || !theirs.map) return false;
+    if (!own?.map || !theirs.map) {
+      // (on these pages they would stand beside other words)
+      if (marks.size || was.bookmarks?.length)
+        res.problems.push(`${mine.title}: it is set in another way here, so its notes don’t fit`);
+      return;
+    }
     const doc = await openPdf(await own.blob.arrayBuffer());
     try {
       const gone = await carry(
-        // (the map is not quite a PlaceMap, as in madeOf)
-        { meta: was, marks, blob: theirs.pdf, map: JSON.parse(await theirs.map.text()) },
+        { meta: was, marks, blob: theirs.pdf, map: theirs.map },
         { doc, map: own.map, rtl: !!mine.rtl, pages: mine.pages },
       );
       marks = gone.marks || new Map();
       was = {
         ...was,
+        from: mine.from,
+        pages: mine.pages,
         spread: gone.spread ?? mine.spread,
         bookmarks: gone.bookmarks,
         flagNames: gone.flagNames,
@@ -233,24 +292,20 @@ async function join(
       doc.destroy();
     }
   } else relay(was, fromOf(mine)); // (its places counted as they are here)
-  const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
-  mine.bookmarks = [...flags].sort((a, b) => a - b);
-  const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };
-  if (Object.keys(names).length) mine.flagNames = names;
-  if (!mine.own && was.own) mine.own = was.own;
+
+  if (!mine.openedAt && !mine.shelf) {
+    // (you have done nothing with it in this browser: it stands and looks as it did)
+    const { shelf, shelfName, section, order, paper, look } = was;
+    Object.assign(mine, { shelf, shelfName, section, look: { ...mine.look, ...look } });
+    if (order != null) mine.order = order;
+    if (paper) mine.paper = paper;
+    if (alike && was.turns) Object.assign(mine, { turns: was.turns, handled: was.handled });
+  }
+  if (alike && !mine.own && was.own) mine.own = was.own;
   if ((was.openedAt || 0) > (mine.openedAt || 0)) {
     mine.spread = was.spread;
     mine.openedAt = was.openedAt;
   }
   await store.putBook(mine);
-  let added = 0;
-  if (marks.size) {
-    const have = await store.getMarks(mine.id);
-    for (const [page, strokes] of marks)
-      if (!have.has(page)) {
-        await store.putMarks(mine.id, page, strokes);
-        added++;
-      }
-  }
-  return added > 0;
+  await sendNotes(mine, was, marks, res);
 }

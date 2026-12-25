@@ -11,9 +11,11 @@ sees the same books, and your notes stay yours.
   draws the shelf and the books with three.js and reads PDFs with pdf.js.
 - **Styling:** Tailwind CSS, in `assets/css/app.css`.
 
-The server can keep books already, but the page doesn't use that yet: there,
-books still live in one browser, in IndexedDB. The pictures, fonts and typefaces
-that the engine loads are in `priv/static/`.
+Books are on the server, on one shelf for everyone. Strokes and bookmarks belong
+to one person. They wait in the browser until the server has them, so a lost
+connection or an ended session loses nothing. Where you are in a book, your
+shelves and how things look stay in the browser, in `localStorage`. The
+pictures, fonts and typefaces that the engine loads are in `priv/static/`.
 
 ## Getting started
 

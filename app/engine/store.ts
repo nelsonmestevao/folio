@@ -1,79 +1,192 @@
-// IndexedDB persistence. Everything stays on the device: PDF bytes, covers, reading position, annotations.
-//
-// stores
-//   books  { id, title, author, pages, aspect, size, fileName, addedAt, openedAt, spread (leaves on the left), from, cut (leaves.ts), bookmarks[], look{}, outline?,
-//            shelf?, shelfName? (one of your shelves), order? (your own order) }
-//   files  { id, blob, src?, srcName?, map? } — the PDF; for a book made here (textbook.ts) also the text or EPUB it was made
-//            from, and where each line of it went
-//   covers { id, blob }                 — JPEG of page 1, rendered once at import
-//   marks  { key:"<id>|<page>", bookId, page, strokes[] }
+// Where the engine's books come from. The books and their files are on the server, and everyone sees the same ones; what
+// only this browser knows of a book is laid over them (lib/local-books.ts). The answers are kept in the query client,
+// which React has too.
 
+import { QueryObserver } from "@tanstack/react-query";
+
+import type { Bookmark } from "../lib/bookmarks.ts";
+import {
+  forgetOthers,
+  loadLocal,
+  localOf,
+  mergeBook,
+  pageOfFlag,
+  replaceLocal,
+  withBookmarks,
+} from "../lib/local-books.ts";
+import { removeBook, renameBook } from "../lib/mutations.ts";
+import type { Notes, Told } from "../lib/notes.ts";
+import { openNotes, sendImport } from "../lib/notes.ts";
+import type { ServerBook } from "../lib/queries.ts";
+import { booksQuery, fileQuery, keys, meQuery, outlineQuery, ServerError } from "../lib/queries.ts";
+import { queryClient } from "../lib/query-client.ts";
+import { mapFrom, mapToJson, uploadBook, UploadError } from "../lib/upload.ts";
+import { fromOf, spreadOf } from "./leaves.ts";
 import { drop } from "./pagestore.ts";
 import { drop as dropText } from "./textstore.ts";
 import type { BookMeta, MadeFrom, Marks, Stroke } from "./types.ts";
 
-/** What is kept of a book's files: the PDF, and for a book made here what it was made from. */
-export type FileRecord = { id: string; blob: Blob } & (
-  MadeFrom | { src?: undefined; srcName?: undefined; map?: undefined }
+/** A book's files: the PDF, and for a book made from a text what it was made from. */
+export type FileRecord = { blob: Blob } & (
+  Source | { src?: undefined; srcName?: undefined; map?: undefined }
 );
-type MarksRecord = { key: string; bookId: string; page: number; strokes: Stroke[] };
+/** (A map that can't be read is as good as none. The text still says which book it is.) */
+type Source = Omit<MadeFrom, "map"> & { map: MadeFrom["map"] | null };
 
-const DB_NAME = "folio-library";
-const DB_VERSION = 1;
-let dbp: Promise<IDBDatabase> | null = null;
+// ------------------------------------------------------------------ books
+/** The books as the server has them, and as the engine does: each stays one object for the whole visit. */
+let there = new Map<string, ServerBook>();
+const books = new Map<string, BookMeta>();
+/** When books were added here that no list has had yet: the last one may be older, or the next may not come. */
+const added = new Map<string, number>();
+/** What the last lists brought that nobody was told yet */
+const news = { moved: false, renamed: new Set<BookMeta>() };
 
-function open(): Promise<IDBDatabase> {
-  if (dbp) return dbp;
-  dbp = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains("books")) db.createObjectStore("books", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("files")) db.createObjectStore("files", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("covers"))
-        db.createObjectStore("covers", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("marks")) {
-        const s = db.createObjectStore("marks", { keyPath: "key" });
-        s.createIndex("bookId", "bookId", { unique: false });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => {
-      // a newer version of the database (from a newer Folio) still opens, at its own version
-      if (req.error && req.error.name === "VersionError") {
-        const again = indexedDB.open(DB_NAME);
-        again.onsuccess = () => resolve(again.result);
-        again.onerror = () => reject(again.error);
-      } else reject(req.error);
-    };
-  });
-  return dbp;
+/** Take in a list from the server. What this browser keeps of a book is read only once: from then on the engine has it. */
+function take(list: ServerBook[]) {
+  const asOf = queryClient.getQueryState(keys.books)?.dataUpdatedAt ?? 0;
+  const first = !there.size;
+  there = new Map(list.map((book) => [book.id, book]));
+  for (const [id, when] of added) if (there.has(id) || when < asOf) added.delete(id);
+  if (first && list.length) forgetOthers(new Set([...there.keys(), ...added.keys()]));
+  for (const id of books.keys())
+    if (!there.has(id) && !added.has(id)) {
+      books.delete(id);
+      news.moved = true;
+    }
+  for (const book of list) {
+    const meta = books.get(book.id);
+    if (!meta) {
+      books.set(book.id, mergeBook(book, loadLocal(book.id)));
+      news.moved = true;
+      continue;
+    }
+    const { title, author, canEdit, markedPages, bookmarkCount, fingerprint } = book;
+    if (meta.title !== title || meta.author !== author) news.renamed.add(meta);
+    Object.assign(meta, { title, author, canEdit, markedPages, bookmarkCount, fingerprint });
+  }
 }
 
-function tx<T>(
-  storeNames: string[],
-  mode: IDBTransactionMode,
-  fn: (t: IDBTransaction) => T | Promise<T>,
-): Promise<T> {
-  return open().then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        const t = db.transaction(storeNames, mode);
-        let result: T;
-        Promise.resolve(fn(t)).then((r) => (result = r));
-        t.oncomplete = () => resolve(result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error || new Error("transaction aborted"));
-      }),
-  );
+/** Every book. The server is asked only if it has not been yet: `watchBooks` tells what is new. */
+export async function listBooks(): Promise<BookMeta[]> {
+  take(await queryClient.ensureQueryData(booksQuery));
+  news.moved = false; // (whoever asks for them all sees that)
+  return [...there.keys(), ...added.keys()].map((id) => books.get(id)!);
 }
 
-const reqP = <T>(req: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+/**
+ * Keep the list up to date, as you come back to the page or to the network. moved: there are new books, or some are gone;
+ * renamed: these have another title or author.
+ */
+export function watchBooks(tell: (what: { moved: boolean; renamed: BookMeta[] }) => void) {
+  const observer = new QueryObserver(queryClient, {
+    ...booksQuery,
+    refetchOnMount: false,
+    notifyOnChangeProps: ["data"],
   });
+  return observer.subscribe(({ data }) => {
+    if (!data) return;
+    take(data);
+    const { moved } = news;
+    const renamed = [...news.renamed];
+    news.moved = false;
+    news.renamed.clear();
+    if (moved || renamed.length) tell({ moved, renamed });
+  });
+}
 
+/** Ask for the list again, now. */
+async function refresh() {
+  // (one that is on its way may have been asked for too early)
+  await queryClient.cancelQueries({ queryKey: keys.books });
+  take(await queryClient.fetchQuery(booksQuery));
+}
+
+/** Keep what only this browser knows of a book. */
+export async function putBook(book: BookMeta) {
+  if (there.has(book.id) || added.has(book.id))
+    replaceLocal(book.id, localOf(book, there.get(book.id)));
+}
+
+/** … of several. */
+export async function putBooks(all: BookMeta[]) {
+  for (const book of all) await putBook(book);
+}
+
+/** Another title or author, for everyone. */
+export const rename = (book: BookMeta, names: { title: string; author: string }) =>
+  renameBook(book.id, names);
+
+/**
+ * Send a book to the server. made: { src, srcName, map }, for a book made from a text. → the book as it stands on the
+ * shelf, and whether the same file was `known` there already.
+ */
+export async function addBook(
+  book: BookMeta,
+  pdf: Blob,
+  cover: Blob | null | undefined,
+  made: Source | null = null,
+  step?: (share: number) => void,
+): Promise<{ meta: BookMeta; known: boolean }> {
+  const files = {
+    pdf,
+    cover,
+    source: made?.src,
+    map: made?.map && new Blob([mapToJson(made.map)], { type: "application/json" }),
+  };
+  const { id, known } = await uploadBook(book, files, step);
+  if (known) {
+    // (the server's book: someone else may have added it, with other pages than the ones in `book`)
+    if (!books.has(id))
+      await refresh().catch((error) => {
+        console.warn("list of books", error);
+        throw new UploadError("The list of books could not be read.", 0);
+      });
+    const meta = books.get(id);
+    if (!meta) throw new UploadError("Someone has just taken it off the shelf.", 404);
+    return { meta, known };
+  }
+  // (from here on it has the server's id: what this browser knows of it is kept under that)
+  Object.assign(book, { id, canEdit: true });
+  books.set(id, book);
+  added.set(id, Date.now());
+  await refresh().catch((error) => console.warn("list of books", error)); // (it stays as it is here)
+  await putBook(book);
+  return { meta: book, known };
+}
+
+/** Take a book off the shelf, for everyone. */
+export async function deleteBook(id: string) {
+  await removeBook(id);
+  books.delete(id);
+  there.delete(id);
+  added.delete(id);
+  replaceLocal(id, {});
+  void drop(id);
+  void dropText(id);
+}
+
+// ------------------------------------------------------------------ files
+const file = (id: string, name: "pdf" | "cover" | "source" | "map") =>
+  queryClient.fetchQuery(fileQuery(id, name));
+
+export const getFile = (id: string) => file(id, "pdf");
+export const getCover = (id: string) => file(id, "cover");
+export const getOutline = (id: string) => queryClient.fetchQuery(outlineQuery(id));
+
+/** The PDF with what it was made from, if it was made from a text. */
+export async function getMade(id: string): Promise<FileRecord | null> {
+  const blob = await getFile(id);
+  if (!blob) return null;
+  const book = books.get(id);
+  if (!book?.text) return { blob };
+  const [src, json] = await Promise.all([file(id, "source"), file(id, "map")]);
+  const map = json && mapFrom(await json.text());
+  return src ? { blob, src, srcName: book.fileName, map } : { blob };
+}
+
+// ------------------------------------------------------------------ your notes
+/** Ask the browser not to throw away what waits here to be sent. */
 export async function persist() {
   try {
     if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist();
@@ -83,131 +196,159 @@ export async function persist() {
   return false;
 }
 
-export function listBooks(): Promise<BookMeta[]> {
-  return tx(["books"], "readonly", (t) => reqP(t.objectStore("books").getAll()));
+let told: Told;
+let notes: Notes | null = null;
+
+/**
+ * Who is signed in, null for nobody, and undefined while the server has not said. (What the last answer said: a session
+ * that has ended since shows when something is sent.)
+ */
+export function me() {
+  const person = queryClient.getQueryData(meQuery.queryKey);
+  return person === undefined ? undefined : (person?.id ?? null);
 }
 
-// (`commit`: written even if the app is closed the next moment)
-const commit = (t: IDBTransaction) => t.commit && t.commit();
-
-export function putBook(book: BookMeta) {
-  return tx(["books"], "readwrite", (t) => {
-    t.objectStore("books").put(book);
-    commit(t);
+/**
+ * Ask who is signed in, and send what still waits here. `tell`: what becomes of it. Without an answer it is asked again,
+ * and `late` is called once there is one.
+ */
+export function openNotebook(tell: Told, late: () => void) {
+  told = tell;
+  let failed = false;
+  new QueryObserver(queryClient, {
+    ...meQuery,
+    refetchInterval: ({ state }) => state.status === "error" && 10_000,
+  }).subscribe(({ data, isError }) => {
+    if (isError) failed = true; // (account.tsx says why)
+    if (data === undefined) return;
+    notebook();
+    if (failed) late();
+    failed = false;
   });
 }
 
-/** Save several books in one transaction. */
-export function putBooks(books: BookMeta[]) {
-  if (!books.length) return Promise.resolve();
-  return tx(["books"], "readwrite", (t) => {
-    const s = t.objectStore("books");
-    for (const b of books) s.put(b);
-  });
+/** … once that is known. Throws when the server doesn't say: that is not the same as nobody. */
+export async function whoAmI() {
+  await queryClient.fetchQuery(meQuery);
+  notebook();
+  return me() ?? null;
 }
 
-/** made: { src, srcName, map }, for a book made here. */
-export async function addBook(
-  book: BookMeta,
-  fileBlob: Blob,
-  coverBlob: Blob | null | undefined,
-  made: MadeFrom | null = null,
-) {
-  return tx(["books", "files", "covers"], "readwrite", (t) => {
-    t.objectStore("books").put(book);
-    t.objectStore("files").put({ id: book.id, blob: fileBlob, ...(made || {}) });
-    if (coverBlob) t.objectStore("covers").put({ id: book.id, blob: coverBlob });
-  });
+/** Your notes. There are none while nobody is signed in. */
+function notebook() {
+  if (!notes && me()) notes = openNotes(() => me() ?? null, told);
+  return notes;
 }
 
-export function getFile(id: string) {
-  return tx<FileRecord | undefined>(["files"], "readonly", (t) =>
-    reqP(t.objectStore("files").get(id)),
-  ).then((r) => r && r.blob);
+const notLoaded = (what: string, why: string) =>
+  new ServerError(`Your ${what} could not be loaded.`, why === "signed-out" ? 401 : 0);
+
+/** Your marks in a book, by page: the server's, with what waits here. Throws when the server doesn't say. */
+export async function getMarks(id: string): Promise<Marks> {
+  await whoAmI();
+  const outbox = notebook()?.outbox;
+  if (!outbox) return new Map();
+  const answer = await outbox.open(id);
+  if (answer !== "ok" && !outbox.knows(id)) throw notLoaded("marks", answer);
+  return marksNow(id);
 }
 
-/** … with what it was made from, if it was made here. */
-export function getMade(id: string) {
-  return tx<FileRecord | undefined>(["files"], "readonly", (t) =>
-    reqP(t.objectStore("files").get(id)),
+/** … as they are here at this moment, once they were asked for. (New lists: ink.ts draws on in them.) */
+export function marksNow(id: string): Marks {
+  const outbox = notes?.outbox;
+  if (!outbox) return new Map();
+  return new Map(
+    [...outbox.shown(id)].flatMap(([page, all]): [number, Stroke[]][] =>
+      all.length ? [[page, [...all]]] : [],
+    ),
   );
 }
 
-/** The same book, set anew: its PDF, its places and all its marks (Map(page → strokes), or null: as they are) at once. */
-export async function resetBook(
-  book: BookMeta,
-  fileBlob: Blob,
-  made: MadeFrom,
-  marks: Marks | null = null,
-  coverBlob: Blob | null = null,
-) {
-  drop(book.id);
-  dropText(book.id);
-  const keys = marks
-    ? await tx(["marks"], "readonly", (t) =>
-        reqP(t.objectStore("marks").index("bookId").getAllKeys(IDBKeyRange.only(book.id))),
-      )
-    : [];
-  return tx(["books", "files", "covers", "marks"], "readwrite", (t) => {
-    t.objectStore("books").put(book);
-    t.objectStore("files").put({ id: book.id, blob: fileBlob, ...made });
-    if (coverBlob) t.objectStore("covers").put({ id: book.id, blob: coverBlob });
-    const m = t.objectStore("marks");
-    for (const k of keys) m.delete(k);
-    if (marks)
-      for (const [page, strokes] of marks)
-        if (strokes.length) m.put({ key: `${book.id}|${page}`, bookId: book.id, page, strokes });
-    commit(t);
-  });
+/** A page's marks are now these. They are kept here until the server has them. */
+export function putMarks(id: string, page: number, strokes: Stroke[]) {
+  const who = me();
+  if (who) notebook()!.outbox.enqueue(who, id, page, strokes);
 }
 
-export function getCover(id: string) {
-  return tx<{ id: string; blob: Blob } | undefined>(["covers"], "readonly", (t) =>
-    reqP(t.objectStore("covers").get(id)),
-  ).then((r) => r && r.blob);
-}
-
-export async function deleteBook(id: string) {
-  drop(id);
-  dropText(id);
-  const keys = await tx(["marks"], "readonly", (t) =>
-    reqP(t.objectStore("marks").index("bookId").getAllKeys(IDBKeyRange.only(id))),
-  );
-  return tx(["books", "files", "covers", "marks"], "readwrite", (t) => {
-    t.objectStore("books").delete(id);
-    t.objectStore("files").delete(id);
-    t.objectStore("covers").delete(id);
-    const m = t.objectStore("marks");
-    for (const k of keys) m.delete(k);
-  });
-}
-
-export async function getMarks(bookId: string): Promise<Marks> {
-  const rows = await tx<MarksRecord[]>(["marks"], "readonly", (t) =>
-    reqP(t.objectStore("marks").index("bookId").getAll(IDBKeyRange.only(bookId))),
-  );
-  const map: Marks = new Map();
-  for (const r of rows) if (r.strokes && r.strokes.length) map.set(r.page, r.strokes);
-  return map;
-}
-
-export function putMarks(bookId: string, page: number, strokes: Stroke[] | null) {
-  const key = `${bookId}|${page}`;
-  return tx(["marks"], "readwrite", (t) => {
-    const s = t.objectStore("marks");
-    if (!strokes || !strokes.length) s.delete(key);
-    else s.put({ key, bookId, page, strokes });
-    commit(t);
-  });
-}
-
-/** How many pages of each book carry marks: Map(bookId → count). Keys only, so it stays cheap. */
-export async function countMarks() {
-  const keys = await tx(["marks"], "readonly", (t) => reqP(t.objectStore("marks").getAllKeys()));
+/** How many pages of each book carry marks of yours. */
+export function countMarks() {
+  const outbox = notebook()?.outbox;
   const out = new Map<string, number>();
-  for (const k of keys) {
-    const id = String(k).split("|")[0];
-    out.set(id, (out.get(id) || 0) + 1);
+  for (const { id, markedPages } of books.values()) {
+    const n = outbox?.knows(id)
+      ? [...outbox.shown(id).values()].filter((all) => all.length).length
+      : (markedPages ?? 0);
+    if (n) out.set(id, n);
   }
   return out;
+}
+
+/** Put your bookmarks on a book, as the server has them and with what waits here. */
+export async function loadBookmarks(book: BookMeta) {
+  await whoAmI();
+  const bookmarks = notebook()?.bookmarks;
+  if (!bookmarks) return;
+  const answer = await bookmarks.open(book.id);
+  if (answer !== "ok" && !bookmarks.knows(book.id)) throw notLoaded("bookmarks", answer);
+  withBookmarks(book, bookmarks.shown(book.id));
+}
+
+/** … on all of them, with one question to the server. → the books that have some */
+export async function loadAllBookmarks() {
+  await whoAmI();
+  const bookmarks = notebook()?.bookmarks;
+  if (!bookmarks) return [];
+  const answer = await bookmarks.openAll();
+  if (answer !== "ok") throw notLoaded("bookmarks", answer);
+  for (const book of books.values()) withBookmarks(book, bookmarks.shown(book.id));
+  return [...books.values()].filter((book) => book.bookmarks?.length);
+}
+
+/** Are your bookmarks in this book known? Before that, none can be changed: it could have a name already. */
+export const knowsBookmarks = (book: BookMeta) => !!notes?.bookmarks.knows(book.id);
+
+/** Its pages lie on other leaves now: so do the bookmarks. */
+export function layBookmarks(book: BookMeta) {
+  const bookmarks = notes?.bookmarks;
+  if (bookmarks?.knows(book.id)) withBookmarks(book, bookmarks.shown(book.id));
+}
+
+/** Put a bookmark on spread s, or take away every one that is there. */
+export function setBookmark(book: BookMeta, s: number, on: boolean) {
+  const who = me();
+  const bookmarks = notebook()?.bookmarks;
+  if (!who || !bookmarks?.knows(book.id)) return;
+  const its = flagsAt(book, s);
+  if (on) bookmarks.put(who, book.id, pageOfFlag(book, s), null);
+  else for (const page of its) bookmarks.remove(who, book.id, page);
+  withBookmarks(book, bookmarks.shown(book.id));
+}
+
+/** Give the bookmark on spread s a name, or none. */
+export function nameBookmark(book: BookMeta, s: number, name: string | null) {
+  const who = me();
+  const bookmarks = notebook()?.bookmarks;
+  if (!who || !bookmarks?.knows(book.id)) return;
+  for (const page of flagsAt(book, s)) bookmarks.put(who, book.id, page, name);
+  withBookmarks(book, bookmarks.shown(book.id));
+}
+
+/** The pages with a bookmark that lies on spread s: it can be both. */
+const flagsAt = (book: BookMeta, s: number) =>
+  notebook()!
+    .bookmarks.shown(book.id)
+    .map(({ page }) => page)
+    .filter((page) => spreadOf(fromOf(book), page) === s);
+
+/** Add notes from a backup: strokes to pages without any, and bookmarks. */
+export async function addNotes(
+  book: BookMeta,
+  marks: { page: number; strokes: Stroke[] }[],
+  bookmarks: Bookmark[],
+) {
+  // (what was drawn here goes first: a page that has strokes keeps them)
+  await notebook()?.outbox.flush();
+  await sendImport(book.id, marks, bookmarks);
+  await loadBookmarks(book);
+  await getMarks(book.id);
 }

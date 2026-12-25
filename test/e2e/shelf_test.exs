@@ -5,6 +5,8 @@ defmodule FolioWeb.E2E.ShelfTest do
   """
   use FolioWeb.E2ECase, async: true
 
+  import Folio.Fixtures
+
   test "the shelf is drawn, and offers to add books", %{conn: conn} do
     conn
     |> visit(~p"/")
@@ -15,6 +17,7 @@ defmodule FolioWeb.E2E.ShelfTest do
 
   test "a PDF becomes a book", %{conn: conn} do
     conn
+    |> sign_in(user())
     |> visit(~p"/")
     |> add_file("lamps.pdf")
     |> click("button[aria-label='All books']")
@@ -23,6 +26,7 @@ defmodule FolioWeb.E2E.ShelfTest do
 
   test "a text is typeset into a book", %{conn: conn} do
     conn
+    |> sign_in(user())
     |> visit(~p"/")
     |> add_file("harbour.txt")
     |> click("button[aria-label='All books']")
@@ -32,6 +36,7 @@ defmodule FolioWeb.E2E.ShelfTest do
 
   test "an open book turns its pages", %{conn: conn} do
     conn
+    |> sign_in(user())
     |> visit(~p"/")
     |> add_file("lamps.pdf")
     |> open_book()
@@ -45,6 +50,7 @@ defmodule FolioWeb.E2E.ShelfTest do
 
   test "an open book shows small pictures of its pages", %{conn: conn} do
     conn
+    |> sign_in(user())
     |> visit(~p"/")
     |> add_file("lamps.pdf")
     |> open_book()
@@ -66,40 +72,6 @@ defmodule FolioWeb.E2E.ShelfTest do
     )
   end
 
-  defp add_file(conn, name) do
-    conn
-    # The buttons are on until the engine has counted its books, and then off until
-    # there is one. Without this wait, open_book/1 can take that first moment for a
-    # book that has arrived, and press Enter at an empty shelf.
-    |> assert_has("#details-btn[disabled]")
-    # The button opens the system's file window, which a test can't use.
-    |> unwrap(fn %{frame_id: frame_id} ->
-      {:ok, _} =
-        PlaywrightEx.Frame.set_input_files(frame_id,
-          selector: "#file-input",
-          local_paths: [Path.expand("../support/fixtures/#{name}", __DIR__)],
-          timeout: 10_000
-        )
-    end)
-  end
-
-  defp open_book(conn) do
-    conn
-    |> assert_has("#details-btn:not([disabled])")
-    # While a book still turns, Enter only asks for it to open later.
-    |> let_it_play()
-    |> press("body", "Enter")
-    |> assert_has("body[data-mode=reading]")
-    |> let_it_play()
-  end
-
-  defp wait_until(conn, expression) do
-    unwrap(conn, fn %{frame_id: frame_id} ->
-      {:ok, _} =
-        PlaywrightEx.Frame.wait_for_function(frame_id, expression: expression, timeout: 10_000)
-    end)
-  end
-
   # A picture that is missing leaves a plain colour, which no other test notices.
   defp assert_everything_loaded(conn) do
     evaluate(
@@ -108,12 +80,4 @@ defmodule FolioWeb.E2E.ShelfTest do
       &assert(&1 == [])
     )
   end
-
-  # From here on the canvas stays as it is. Without a graphics chip, drawing it takes
-  # most of the time that the page has for anything else.
-  defp stop_drawing(conn), do: evaluate(conn, "void (window.folio.draw = () => {})")
-
-  # Without a graphics chip a frame takes long to draw, and an animation moves a
-  # little each frame. This takes the steps without drawing them.
-  defp let_it_play(conn), do: evaluate(conn, "window.folio.advance(5)")
 end

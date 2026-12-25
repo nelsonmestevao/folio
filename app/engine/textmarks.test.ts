@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
+import { mapFrom } from "../lib/upload.ts";
 import { readPage } from "./text.ts";
 import { followsWords, moveMarks, notesOn, type SetBook } from "./textmarks.ts";
 import type { Marks, Stroke } from "./types.ts";
@@ -146,4 +147,12 @@ test("strokes that belong together are one note", () => {
   ]);
   expect(notes[2].x0).toBeCloseTo(60 / W, 6);
   expect(notes[2].x1).toBeCloseTo(95 / W, 6);
+});
+
+test("with the maps of an old backup, whose lists are objects, marks go along too", async () => {
+  const old = (b: SetBook) => ({ ...b, map: mapFrom(JSON.stringify(b.map))! });
+  const marks: Marks = new Map([[1, [lit(104, 146, 100), lit(50, 92, 120)]]]);
+  const { marks: moved } = await moveMarks(marks, old(before), old(after));
+  expect([...moved.keys()]).toEqual([1, 2]);
+  expect(await under(after, 2, moved.get(2)![0])).toBe("dry and the");
 });

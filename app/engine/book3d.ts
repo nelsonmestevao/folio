@@ -643,10 +643,10 @@ export class BookModel {
   /** d: dims from bookDims(). mats: { cover, back, cloth, endpaper, spine, headband, edge }. */
   constructor(
     d: Dims,
-    mats: Pick<
-      BookMaterials,
-      "cover" | "back" | "cloth" | "endpaper" | "spine" | "headband" | "edge"
-    >,
+    mats: Pick<BookMaterials, "cover" | "back" | "cloth" | "endpaper" | "spine" | "edge"> & {
+      /** null: a blank volume has none */
+      headband: Skin | null;
+    },
   ) {
     this.d = d;
     this.group = new THREE.Group();

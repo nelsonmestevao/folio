@@ -14,7 +14,8 @@ defmodule Folio.Fixtures do
     {:ok, book} =
       attrs
       |> book_meta()
-      |> Map.merge(%{pdf: pdf(), cover: file(@jpeg)})
+      |> Map.put_new_lazy(:pdf, &pdf/0)
+      |> Map.put_new_lazy(:cover, fn -> file(@jpeg) end)
       |> Folio.Library.upload_book(actor: user)
 
     book
@@ -25,6 +26,22 @@ defmodule Folio.Fixtures do
   add the same one at the same time wait for each other.
   """
   def pdf, do: file("%PDF-1.7 #{System.unique_integer([:positive])}")
+
+  @doc """
+  Puts a book on the shelf that can be opened: `lamps.pdf`, made into a file
+  like no other.
+  """
+  def real_book(user, attrs \\ %{}) do
+    book(
+      user,
+      Map.merge(%{pdf: real_pdf(), pages: 12, aspect: 360 / 540, cut: 1}, Map.new(attrs))
+    )
+  end
+
+  defp real_pdf do
+    bytes = File.read!(Path.expand("fixtures/lamps.pdf", __DIR__))
+    file("#{bytes}\n% #{System.unique_integer([:positive])}\n")
+  end
 
   @doc "What the browser finds out about a PDF."
   def book_meta(attrs \\ %{}) do

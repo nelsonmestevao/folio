@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 
+import { join } from "../lib/marks.ts";
 import * as store from "./store.ts";
 import type { WordBox } from "./text.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
@@ -363,8 +364,8 @@ export class InkLayer {
   saveTimers: Map<number, ReturnType<typeof setTimeout>>;
   onTexture: ((page: number) => void) | null;
   onDirty: ((page: number) => void) | null;
-  /** Marks could not be saved. */
-  onLost?: (err: unknown) => void;
+  /** The marks are here. Until then nothing is drawn: it would go under what comes. */
+  ready = false;
   /** The page last written on, and when */
   last?: { page: number; at: number };
 
@@ -390,7 +391,20 @@ export class InkLayer {
   }
 
   async load() {
-    this.marks = await store.getMarks(this.bookId);
+    await store.getMarks(this.bookId);
+    if (this.ready) return; // (what is new came through adopt, page by page)
+    // (as they are now, not when the answer was given: what came in between would look erased)
+    this.marks = store.marksNow(this.bookId);
+    this.ready = true;
+  }
+
+  /**
+   * The page was something else on the server: what was `was` here is now `strokes`. What was drawn or erased since, and
+   * is not saved yet, stays.
+   */
+  adopt(page: number, was: Stroke[], strokes: Stroke[]) {
+    this.marks.set(page, join(was, this.marks.get(page) || [], strokes));
+    this.invalidate(page);
   }
 
   count() {
@@ -901,14 +915,12 @@ export class InkLayer {
 
   put(page: number) {
     this.saveTimers.delete(page);
-    store.putMarks(this.bookId, page, this.marks.get(page) || []).catch((e) => {
-      console.warn("save marks", e);
-      this.onLost && this.onLost(e);
-    });
+    store.putMarks(this.bookId, page, this.marks.get(page) || []);
   }
 
-  /** Whatever is waiting to be saved, now. */
+  /** Whatever is waiting to be saved, now. A stroke that is still being written ends here. */
   saveNow() {
+    this.end();
     for (const [page, t] of [...this.saveTimers]) {
       clearTimeout(t);
       this.put(page);

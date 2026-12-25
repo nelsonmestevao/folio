@@ -46,7 +46,7 @@ export const slider = ({
   cls = "",
   style = "",
 }: Slider) =>
-  `<div class="sl">${NAMED[from] || from}<span class="tk ${cls}"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(name)}" title="${esc(name)}" style="--v:${((value - min) / (max - min || 1)).toFixed(4)};${style}"></span>${NAMED[to] || to}</div>`;
+  `<div class="sl">${NAMED[from] || from}<span class="tk ${cls}"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${esc(value)}" aria-label="${esc(name)}" title="${esc(name)}" style="--v:${((value - min) / (max - min || 1)).toFixed(4)};${style}"></span>${NAMED[to] || to}</div>`;
 
 /** Tick one of a set. */
 export const choose = (box: ParentNode, attr: string, key: unknown, state = "aria-checked") =>

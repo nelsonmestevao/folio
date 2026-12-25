@@ -448,9 +448,9 @@ export class Shelf {
         cloth: mat,
         endpaper: mat,
         spine: mat,
-        headband: null as unknown as Skin,
+        headband: null,
         edge: mat,
-      }; // (a blank volume has no headband)
+      };
       const model = new BookModel(d, mats);
       const slot = new THREE.Group();
       slot.scale.setScalar(S);

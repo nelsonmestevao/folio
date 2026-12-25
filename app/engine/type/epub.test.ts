@@ -78,6 +78,24 @@ test("its files become one story, with its note and its picture", async () => {
   expect(story.images.get("OPS/mill.png")).toMatchObject({ w: 300, h: 200 });
 });
 
+test("of two headings in a row that the contents don't name, the second stands as deep as the first", async () => {
+  const files = {
+    ...FILES,
+    "OPS/text/one.xhtml": page(
+      `<h1>One</h1><p>The road was dry.</p><h2>The mill</h2><h3>In the morning</h3><p>Nobody spoke.</p>`,
+    ),
+  };
+  const story = await readEpub(await epub(files));
+  const heads = story.blocks.filter((b) => b.k === "h");
+  expect(heads.map((b) => [said(b), b.lvl, !!b.join])).toEqual([
+    ["One", 0, false],
+    ["The mill", 1, false],
+    // (level 0 is the size of a chapter's opening, which no heading inside one has)
+    ["In the morning", 1, true],
+    ["Two", 0, false],
+  ]);
+});
+
 test("a picture that can't be read is left out", async () => {
   const story = await readEpub(await epub());
   expect(story.blocks.some((b) => b.k === "img")).toBe(false);

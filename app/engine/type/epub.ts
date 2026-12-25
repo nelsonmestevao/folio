@@ -1371,6 +1371,11 @@ function tidyUp(story: Story) {
       if (b.depth === null) b.depth = d;
     }
   }
-  for (const b of heads) if (b.join) b.lvl = 0;
+  // (one that belongs to the heading before it is as large)
+  let above = 0;
+  for (const b of heads) {
+    if (b.join) b.lvl = above;
+    above = b.lvl || 0;
+  }
   story.blocks = blocks;
 }
