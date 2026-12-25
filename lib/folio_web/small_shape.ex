@@ -8,7 +8,9 @@ defmodule FolioWeb.SmallShape do
   comes from a stranger is checked here first, and refused as a whole.
 
   The limits are well above what a real book or request has. The largest is a
-  book with an outline of 400 lines.
+  book with an outline of 400 lines. Strokes are the exception: they have a check
+  of their own, `Folio.Annotations.Strokes`, and `FolioWeb.NotesController` takes
+  them out before it asks here.
   """
 
   @keys 50

@@ -11,7 +11,11 @@ config :ash_typescript,
   manifest: Folio.AshTypescriptManifest,
   output_file: "app/lib/rpc.ts",
   types_output_file: "app/lib/types.ts",
-  run_endpoint: "/rpc/run",
+  # Strokes are too large for /rpc/run, so the calls that have them go to
+  # FolioWeb.NotesController. `payload` is what the generated client is sending.
+  run_endpoint:
+    {:runtime_expr,
+     ~s|["put_mark", "import_notes"].includes(payload["action"]) ? "/rpc/notes" : "/rpc/run"|},
   output_field_formatter: :camel_case,
   generate_zod_schemas: false,
   generate_validation_functions: false,
@@ -85,7 +89,7 @@ config :spark,
 config :folio,
   ecto_repos: [Folio.Repo],
   generators: [timestamp_type: :utc_datetime],
-  ash_domains: [Folio.Accounts, Folio.Library, Folio.Storage]
+  ash_domains: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage]
 
 # Configure the endpoint
 config :folio, FolioWeb.Endpoint,
@@ -143,6 +147,10 @@ config :logger, :default_formatter,
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
+
+# Never in the log: what people write in their books. An RPC call has it in its
+# "input" or its "filter". The queries are up to Folio.Annotations.LogFilter.
+config :phoenix, :filter_parameters, ["password", "input", "filter", "strokes", "marks"]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

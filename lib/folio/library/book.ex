@@ -20,6 +20,8 @@ defmodule Folio.Library.Book do
       AshTypescript.Resource
     ]
 
+  alias Folio.Annotations.Bookmark
+  alias Folio.Annotations.Mark
   alias Folio.Library.Book.Changes
   alias Folio.Library.Book.Look
   alias Folio.Library.Book.OutlineEntry
@@ -218,6 +220,25 @@ defmodule Folio.Library.Book do
               :boolean,
               expr(not is_nil(^actor(:id)) and uploader_id == ^actor(:id)) do
       description "Whether the person who asks may rename or delete the book"
+      allow_nil? false
+      public? true
+    end
+
+    # Not through a relationship: AshAdmin would show everybody's notes with it.
+    calculate :marked_pages,
+              :integer,
+              expr(count(Mark, filter: expr(book_id == parent(id) and user_id == ^actor(:id)))) do
+      description "How many pages the person who asks has drawn on"
+      allow_nil? false
+      public? true
+    end
+
+    calculate :bookmark_count,
+              :integer,
+              expr(
+                count(Bookmark, filter: expr(book_id == parent(id) and user_id == ^actor(:id)))
+              ) do
+      description "How many bookmarks the person who asks has in the book"
       allow_nil? false
       public? true
     end

@@ -63,6 +63,22 @@ defmodule Folio.Fixtures do
     )
   end
 
+  @doc "A stroke of the pen, as `makeStroke` in `app/engine/ink.js` makes it."
+  def stroke(attrs \\ %{}) do
+    Map.merge(
+      %{
+        "tool" => "pen",
+        "c" => [30, 28, 52],
+        "a" => 0.96,
+        "w" => 0.00234,
+        "tip" => "round",
+        "pts" => [0.1234, 0.5, 0.125, 0.5012],
+        "wf" => [1, 0.93]
+      },
+      attrs
+    )
+  end
+
   @doc "A temporary file with `bytes` in it, as an upload gives us."
   def file(bytes) do
     path = Plug.Upload.random_file!("fixture")
