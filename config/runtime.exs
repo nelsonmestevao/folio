@@ -195,8 +195,9 @@ if config_env() == :test and System.get_env("E2E") == "true" do
         trace_dir: "tmp/playwright",
         screenshot: System.get_env("PW_SCREENSHOT") == "true",
         screenshot_dir: "tmp/playwright",
-        timeout: to_timeout(second: 10),
-        browser_launch_timeout: to_timeout(second: 15),
+        # The machines on GitHub are slow at drawing the shelf without a graphics chip.
+        timeout: to_timeout(second: if(System.get_env("CI") == "true", do: 30, else: 10)),
+        browser_launch_timeout: to_timeout(second: 30),
         # The shelf needs WebGL. SwiftShader draws it on the CPU, so it works,
         # and looks the same, on a machine without a graphics chip.
         browser_launch_opts: [args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]],
