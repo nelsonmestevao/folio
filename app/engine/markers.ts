@@ -1,6 +1,6 @@
-// Flags: a paper index flag sticks out of the head of the book for every spread you bookmarked (only those —
-// highlights and pen notes get none). They show on the shelf and in the reader, each at its own place along the
-// edge so they don't hide one another; tapping one twice goes to its page.
+// Flags: an index flag in the colour of the book sticks out of its head for every spread you bookmarked (only
+// those — highlights and pen notes get none). They show on the shelf and in the reader, each at its own place along
+// the edge so they don't hide one another; tapping one twice goes to its page.
 
 import * as THREE from "three";
 
@@ -30,20 +30,24 @@ export type Flag = {
 /** Where a flag is on screen (px), and its depth. */
 export type FlagBox = { l: number; r: number; t: number; b: number; z: number };
 
-// a strip of coloured paper: how wide, how far it sticks out and is stuck down, how far a tap raises it (cm)
+// a strip of paper: how wide, how far it sticks out and is stuck down, how far a tap raises it (cm)
 export const FLAG = { W: 0.95, H: 1.5, STUCK: 0.5, LIFT: 0.55 };
-// one red, but no two strips of paper beside each other catch the light alike
-const TONES = ["#d3252e", "#bd1d27", "#e03a36"];
+// all in the colour of the book, but no two strips beside each other catch the light alike: how much lighter each is
+const SHADES = [0, -0.04, 0.04];
 const PHI = 0.6180339887;
 
 // ------------------------------------------------------------------ which flags a book has
 /** Where along the head edge (0 gutter … 1 fore-edge) a leaf's flag sits: spread out, the same every time. */
 const slot = (k: number, off: number) => 0.3 + 0.58 * (((((k + 1) * PHI + off) % 1) + 1) % 1);
 
+/** The colour of the i-th flag along the edge of a book bound in `cloth`. */
+const toneOf = (cloth: string, i: number) =>
+  "#" + new THREE.Color(cloth).offsetHSL(0, 0, SHADES[i % SHADES.length]).getHexString();
+
 /** The flags of a book, one per bookmarked spread: [{ key, kind, k (leaf), page, label (the number printed
  *  there), name (if you gave it one), spread (to open), tone, front, u }]. */
 export function flagsOf(
-  meta: Pick<BookMeta, "pages" | "from" | "bookmarks" | "flagNames" | "own" | "nums">,
+  meta: Pick<BookMeta, "pages" | "from" | "bookmarks" | "flagNames" | "own" | "nums" | "look">,
 ) {
   const pages = meta.pages || 1;
   const from = fromOf(meta);
@@ -63,12 +67,12 @@ export function flagsOf(
       label: nums.name(page),
       name: names[s] || "",
       spread: s,
-      tone: TONES[0],
+      tone: meta.look.cloth,
       front: s < leaves,
       u: slot(k, 0.5),
     });
   }
-  [...out].sort((a, b) => a.u - b.u).forEach((f, i) => (f.tone = TONES[i % TONES.length]));
+  [...out].sort((a, b) => a.u - b.u).forEach((f, i) => (f.tone = toneOf(meta.look.cloth, i)));
   return out.sort((a, b) => a.k - b.k);
 }
 

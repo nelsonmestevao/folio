@@ -19,8 +19,9 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 | `--fill`, `--fill2` | A quiet fill, and a stronger one |
 | `--text2` | Quiet text |
 | `--lift` | The shadow under what floats |
-| `--flag` | Bookmarks, and buttons that delete |
+| `--flag` | Bookmarks in the menus and panels, and buttons that delete |
 
+- The bookmarks that stick out of a book have the colour of its binding, on the shelf and while it is open.
 - `--bg` and `--fg` change with the wall that the reader picks and with the light in the room. `app/engine/palette.ts` sets them.
 - The other tokens follow from those two, or change with `data-theme` and `data-night` on the body. Check a change on the light wall, on the black one and at night.
 
