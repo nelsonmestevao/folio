@@ -109,11 +109,20 @@ test("the pictures of the interface are found", () => {
   ]);
 });
 
-test("every address in the engine has its file", () => {
-  const all = [...addresses].flatMap(
-    (address) => OPEN[address]?.map((name) => address.replace(/\$\{.*?\}/, name)) ?? [address],
-  );
+const all = [...addresses].flatMap(
+  (address) => OPEN[address]?.map((name) => address.replace(/\$\{.*?\}/, name)) ?? [address],
+);
 
+test("every file in media/ has an address in the engine", () => {
+  const there = [...new Bun.Glob("media/**/*").scanSync(files)]
+    // (after a build for production, `mix phx.digest` has put copies beside them: .gitignore)
+    .filter((path) => !/\.gz$|-[0-9a-f]{32}\.\w+$/.test(path))
+    .map((path) => `/${path}`);
+  expect(there.length).toBeGreaterThan(100);
+  expect(there.filter((path) => !all.includes(path))).toEqual(["/media/type/LICENSES.txt"]);
+});
+
+test("every address in the engine has its file", () => {
   expect(all.length).toBeGreaterThan(100);
   expect(all.filter((address) => !isThere(address))).toEqual([]);
 });

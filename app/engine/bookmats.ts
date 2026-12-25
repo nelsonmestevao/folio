@@ -283,7 +283,7 @@ export { blankWhite };
  *  - show-through: the other side's print, mirrored, softened by the sheet, as nearly in register as that printing was;
  *  - its relief: type presses letters in, and they stand out on the back; offset leaves the sheet flat;
  *  - light through the sheet, filtered by both prints and the pulp's cloudiness;
- *  - the surface: fibres and tooth, simulated (tools/textures/paper.py) and a slow cockle, picked out by
+ *  - the surface: fibres and tooth, simulated, and a slow cockle, picked out by
  *    wherever the light really comes from;
  *  - what years and hands left on it, and its ragged or deckled edge (years.ts); laid lines.
  * Everything lives on the paper and moves with it.
@@ -755,8 +755,8 @@ type EdgeUniforms = {
   pageSize: U<THREE.Vector2>;
 };
 /**
- * The cut edges of the leaves. `map`: a real stack of 128 leaves seen edge-on with the light that gets in between them
- * (tools/blender/edges.py); 12 cm along by 128 leaves. aEdge: distance along the leaf (cm), which leaf of the
+ * The cut edges of the leaves. `map`: a real stack of 128 leaves seen edge-on with the light that gets in between them,
+ * made in Blender; 12 cm along by 128 leaves. aEdge: distance along the leaf (cm), which leaf of the
  * book, which face (0 head, 1 tail, 2 fore-edge), how far the leaves stand apart there
  * (1: lying close).
  */
@@ -1086,7 +1086,7 @@ export function pictureFrom(url: string, plain: string, onLoad?: () => void) {
   return map;
 }
 
-/** Page edges as they are when cut: 12 cm of them wide, 128 leaves high (tools/blender/edges.py). */
+/** Page edges as they are when cut: 12 cm of them wide, 128 leaves high. */
 export function edgesPicture(aniso: number, onLoad?: () => void) {
   const map = pictureFrom("/media/book/edges.webp", "rgb(189, 189, 189)", onLoad);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;

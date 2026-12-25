@@ -7,8 +7,8 @@ import {
   localOf,
   mergeBook,
   pageOfFlag,
+  replaceLocal,
   safeLook,
-  saveLocal,
   withBookmarks,
 } from "./local-books";
 import type { ServerBook } from "./queries";
@@ -126,17 +126,17 @@ test("everything that is only known here comes back after a reload", () => {
   };
   Object.assign(meta, mine);
   meta.text!.at = { 2: [1, 5] };
-  saveLocal("one", localOf(meta, { ...book, text: textOf() }));
+  replaceLocal("one", localOf(meta, { ...book, text: textOf() }));
   const back = mergeBook({ ...book, text: textOf() }, loadLocal("one"));
   expect(back).toMatchObject(mine);
   expect(back.text).toEqual({ style: "plain", at: { 2: [1, 5] } });
 });
 
-test("a change adds to what is kept, and nothing at all takes no room", () => {
-  saveLocal("one", { spread: 4 });
-  saveLocal("one", { turns: 2 });
-  expect(loadLocal("one")).toEqual({ spread: 4, turns: 2 });
-  saveLocal("one", { spread: undefined, turns: undefined });
+test("only the last of what is kept counts, and nothing at all takes no room", () => {
+  replaceLocal("one", { spread: 4 });
+  replaceLocal("one", { turns: 2 });
+  expect(loadLocal("one")).toEqual({ turns: 2 });
+  replaceLocal("one", { turns: undefined });
   expect(kept.size).toBe(0);
 });
 
@@ -153,7 +153,7 @@ test("without room for all of it, what can be found out again goes first", () =>
     if (value.length > 100) throw new Error("full");
     set(key, value);
   };
-  saveLocal("one", { spread: 4, nums: { v: 1, labels: Array(100).fill("xii") } });
+  replaceLocal("one", { spread: 4, nums: { v: 1, labels: Array(100).fill("xii") } });
   expect(loadLocal("one")).toEqual({ spread: 4 });
 });
 
@@ -187,8 +187,8 @@ test("a book that the list does not have yet is kept with all that is known of i
 });
 
 test("what is kept of books that are gone goes too", () => {
-  saveLocal("one", { spread: 4 });
-  saveLocal("two", { spread: 4 });
+  replaceLocal("one", { spread: 4 });
+  replaceLocal("two", { spread: 4 });
   kept.set("folio.theme", "dark");
   forgetOthers(new Set(["one"]));
   expect([...kept.keys()].sort()).toEqual(["folio.book.one", "folio.theme"]);

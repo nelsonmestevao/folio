@@ -76,8 +76,8 @@ export function bookDims(pages: number, aspect: number, calRel = 1, from = 1): D
   const Hc = Hp + 2 * ov;
   const Wc = Wp + ov - jb;
   const T = tp + 2 * bt;
-  // the block is rounded and backed: its spine bulges out and its fore-edge is hollow by as much (as modelled
-  // in tools/blender/old/folio_book.py), more for a thicker book
+  // the block is rounded and backed: its spine bulges out and its fore-edge is hollow by as much (as in the
+  // model of a book made in Blender), more for a thicker book
   const rd = clamp(0.11 * tp + 0.1, 0.1, 0.5);
   const d = { pages, from, aspect, calRel, Hp, Wp, ov, bt, jb, tp, leaves, Hc, Wc, T, rd } as Dims; // (arc, center and closedW follow)
   // the shut spine: its outer extent and its arc (the spine's artwork is laid out for that width)
@@ -312,11 +312,6 @@ export class SpineMesh {
     if (bandMat) this.band = new BandMesh(bandMat);
   }
 
-  /** Outer arc length of the spine when shut — the spine texture is laid out for this. */
-  static closedArcLength(d: Dims) {
-    return d.arc;
-  }
-
   /** `shift`: how far the two boards' joints stand from where they'd be ([xR, zR, xL, zL], the open book's arch). */
   update(angle: number, o: number, shift: number[] | null = null) {
     const key =
@@ -405,7 +400,7 @@ export class SpineMesh {
 
 /**
  * How much of the room's light a point of the spine loses to its own folds (0 none … 1 all), fitted to an
- * ambient-occlusion bake of this very geometry in Blender (tools/blender/old/folio_book.py, bake_spine_ao; rays
+ * ambient-occlusion bake of this very geometry in Blender (rays
  * out to 1.2 cm, Walden's size, shut):
  *   outer face   ≈ 0.09 on the floor of the French groove, nothing elsewhere
  *   rolled caps  ≈ 0.10 on their inner side, where they turn under into the hollow

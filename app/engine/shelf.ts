@@ -240,14 +240,6 @@ export class Shelf {
   }
 
   // ------------------------------------------------------------------ arranging
-  /** Back-compat: one plain row of books. */
-  setBooks(metas: BookMeta[], selectId: string | null) {
-    this.setLayout(
-      { mode: "row", rows: [{ key: "all", label: "", metas, sections: null }] },
-      selectId,
-    );
-  }
-
   /**
    * Stand the books as `layout` says (see arrange.layout). Books already on the shelf keep their models and,
    * with `animate`, glide from where they stood. `selectId`: the book to bring face-out.
@@ -817,9 +809,6 @@ export class Shelf {
   }
 
   // the bookcase: up and down between shelves
-  get rowCount() {
-    return this.rows.length;
-  }
   goToRow(ri: number) {
     ri = clamp(Math.round(ri), 0, this.rows.length - 1);
     if (ri === this.r) return;
@@ -1349,31 +1338,6 @@ export class Shelf {
     }
     if (u.plate) return { plate: u.plate };
     return { entry: u.entry, object: hit.object, point: hit.point };
-  }
-
-  /** Screen-space rectangle of the selected book's front cover. */
-  coverRect(e: Entry | null) {
-    if (!e || !e.model) return null;
-    const d = e.d;
-    const pts: THREE.Vector3[] = [];
-    const v = new THREE.Vector3();
-    for (const sx of [d.jb, d.jb + d.Wc])
-      for (const sy of [-d.Hc / 2, d.Hc / 2]) {
-        v.set(sx, sy, d.tp + d.bt);
-        e.model.group.localToWorld(v);
-        v.project(this.app.camera);
-        pts.push(v.clone());
-      }
-    const W = this.app.width;
-    const H = this.app.height;
-    const xs = pts.map((p) => (p.x * 0.5 + 0.5) * W);
-    const ys = pts.map((p) => (-p.y * 0.5 + 0.5) * H);
-    return {
-      left: Math.min(...xs),
-      right: Math.max(...xs),
-      top: Math.min(...ys),
-      bottom: Math.max(...ys),
-    };
   }
 
   entryIndex(e: Entry) {

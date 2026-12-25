@@ -1,9 +1,19 @@
 Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from `app/`.
 
+## Layout
+
+- `lib/folio/`: the domains. `Library` has the books, `Annotations` the notes, `Accounts` the people, `Storage` the files. `docs/data-model.md` says who may do what, and what is kept where.
+- `lib/folio_web/`: the router with its security headers, the calls from the page, uploads and the files of books, the login.
+- `app/engine/`: the scene, the shelf, the open book and the typesetter (`type/`). No React.
+- `app/components/` and `app/hooks/`: the menus and panels, in React.
+- `app/lib/`: what both of them use. Server data, notes on their way to the server, and what the browser keeps.
+- `assets/`: the CSS, and the packages for Tailwind and Playwright.
+- `test/`: the Elixir tests. `test/e2e/` has the browser tests.
+
 ## Project guidelines
 
-- While you edit, run the tests you affect with `mix test path/to/file_test.exs:line` or `mix bun.test sw.test.ts`. Use `mix test --failed` to run failed Elixir tests again.
-- Run `mix precommit` after the last edit and fix what it finds. It formats files in place. Claude's Stop hook runs it when files changed since the prompt or the last `mix precommit` that passed. Use `mix ci` to check without changing files.
+- While you edit, run only the tests you affect: `mix test test/folio/library_test.exs:42`, `mix bun.test lib/marks.test.ts` or `mix test.e2e test/e2e/shelf_test.exs:42`. Use `mix test --failed` to run failed Elixir tests again.
+- Run `mix precommit` after the last edit and fix what it finds. It formats files in place. A Stop hook in `.claude/settings.json` runs it when files changed since the prompt or the last `mix precommit` that passed. Use `mix ci` to check without changing files.
 - `mix ci` runs the commands of the backend and frontend jobs in `.github/workflows/ci.yml`; the third job is `mix test.e2e`. When you add or change a CI step, change it in `ci.yml` and in the alias in `mix.exs`: `test/mix/ci_alias_test.exs` fails when the two differ.
 - Browser tests live in `test/e2e/` and run only with `mix test.e2e`. Start each with `use FolioWeb.E2ECase`, which fails a test when the Content-Security-Policy blocks something.
 - `mix credo` lints the Elixir code with the settings in `.credo.exs`. Fix what it finds; don't turn a check off to get a change through.
@@ -30,7 +40,9 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - Text from a book (its title, author, outline, file name or look) comes from a stranger. Never build HTML or CSS from it.
 - Tailwind reads its setup from `assets/css/app.css`. Keep the `source(none)` and the `@source` lines, and add one when you put classes in a new folder.
 - `app/engine/` draws the scene. React mounts it once, with `mount` from `app/engine/mount.ts`, and leaves its elements alone.
-- `app/engine/events.ts` is the only way between the two. Components read `EngineState` with `useEngine` and ask for things with `act()`. The engine never imports React.
+- `app/engine/events.ts` is the only way between the two. Components read `EngineState` with `useEngine` and ask for things with `act()`.
+- The engine never imports React, and neither does anything in `app/lib/` that it reads: take the query client from `@tanstack/query-core` there. `app/engine/imports.test.ts` checks it.
+- When a page was drawn on both here and on the server, `reconcile` in `app/lib/marks.ts` joins the strokes. A stroke of ours goes only when it is sure that someone erased it. Read the rule above that function before you change how notes are saved.
 - What moves with each frame, like the tools beside picked words, goes through `spots` in `events.ts` and `useSpot`, not through React.
 - The Content-Security-Policy refuses `style` attributes in HTML. React's `style` prop and `element.style` are fine.
 - The engine listens to keys on the whole window. `app/engine/keys.ts` says which ones a control or a dialog keeps for itself.

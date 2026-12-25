@@ -2,8 +2,8 @@
 // the plainer things beside them (silk, page edges, flags, labels, the plank). One shader draws them all, in the
 // room's light (roomlight.ts), mirroring the room where they are glossy (room.ts).
 //
-// The cloth and the leather are real surfaces worked out thread by thread and pebble by pebble (tools/textures/
-// bindings.py): their height and tone come as one grey picture, and the graphics chip makes their slopes from it once.
+// The cloth and the leather are real surfaces worked out thread by thread and pebble by pebble in a
+// simulation: their height and tone come as one grey picture, and the graphics chip makes their slopes from it once.
 // An artwork's alpha says where foil or ink was stamped: the grain is pressed out there, the edge of the impression
 // dips a tenth of a millimetre, and gold or copper foil (told by its colour) is metal.
 
@@ -88,7 +88,7 @@ type Binding = {
   wear: number;
 };
 export const BINDINGS: Record<BindingKind, Binding> = {
-  // tile, height: as bindings.py printed them (cm); relief, how much of its slope shows; tone, of its own colour;
+  // tile, height: as they were made (cm); relief, how much of its slope shows; tone, of its own colour;
   // rough; gloss, of what it mirrors; fuzz, the soft light on its fibres seen from the side; wear, along the edges
   cloth: {
     label: "Cloth",
@@ -208,7 +208,7 @@ void main() {
 
 // ------------------------------------------------------------------ the shader
 const VERT = /* glsl */ `
-attribute float folioOcc; // what a spine's own folds take of the light (book3d.js)
+attribute float folioOcc; // what a spine's own folds take of the light (book3d.ts)
 varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUv;
@@ -269,7 +269,7 @@ ${YEARS_GLSL}
 #endif
 #ifdef GROUND
 varying vec4 vClip;
-uniform sampler2D tShare; // the light on what the books stand on, and what it mirrors of them (stage.js)
+uniform sampler2D tShare; // the light on what the books stand on, and what it mirrors of them (stage.ts)
 uniform sampler2D tMirror;
 uniform vec3 levels;
 uniform vec4 ground;

@@ -1,159 +1,267 @@
 # Folio
 
-Folio is a 3D bookshelf and reader for PDF, EPUB and plain text. It is moving
-from an app that lives in one browser to one with a shared library: everyone
-sees the same books, and your notes stay yours.
+Folio is a bookshelf and a reader in your browser. The books stand on a shelf in
+3D. You pull one out, open it and turn its pages. It reads PDF files, and makes
+books of EPUB and plain text files.
 
-- **Backend:** [Phoenix](https://www.phoenixframework.org) and
-  [Ash](https://ash-hq.org), on PostgreSQL.
-- **Frontend:** React and TypeScript in `app/`, built with Bun and esbuild.
-  Phoenix serves one page, and React starts the engine in `app/engine/`, which
-  draws the shelf and the books with three.js and reads PDFs with pdf.js.
-- **Styling:** Tailwind CSS, in `assets/css/app.css`.
+- **The books are shared.** Everyone sees the same shelf, signed in or not. To
+  add a book you sign in with Google. Only the person who added a book can rename
+  it or take it off the shelf, and doing so changes it for everyone.
+- **Your notes are private.** What you draw, mark and bookmark is saved on the
+  server for you alone. If the connection breaks or your session ends, your notes
+  wait in the browser until the server has them.
+- **How things look is up to you.** The light, the paper, the bindings, your own
+  shelves and your place in each book stay in your browser. They don't follow you
+  to another one.
 
-Books are on the server, on one shelf for everyone. Strokes and bookmarks belong
-to one person. They wait in the browser until the server has them, so a lost
-connection or an ended session loses nothing. Where you are in a book, your
-shelves and how things look stay in the browser, in `localStorage`. The
-pictures, fonts and typefaces that the engine loads are in `priv/static/`.
+[docs/data-model.md](docs/data-model.md) says what is kept where, and who may do
+what with it.
+
+Folio is made with [Phoenix](https://www.phoenixframework.org) and
+[Ash](https://ash-hq.org) on PostgreSQL, and with React, TypeScript, three.js and
+pdf.js in the browser.
 
 ## Getting started
 
 You need:
 
-- Elixir and Erlang, at the versions in `.tool-versions`. The Nix flake and
-  direnv set them up for you: run `direnv allow` once.
-- Docker, for the database.
+- **Docker**, running. The development database and the tests use it.
+- **Elixir and Erlang**, at the versions in `.tool-versions`.
+- **Node.js** and a browser, but only for the browser tests.
+
+[Nix](https://nixos.org/download/) brings everything except Docker. With flakes
+turned on, run `nix develop` in the project's folder and stay in that shell. If you
+use direnv, run `direnv allow` once instead. Without Nix, you also need a C
+compiler, since one of the packages has C code.
 
 ```sh
-bin/dockerw up -d   # start Postgres 19
-mix setup           # install dependencies, set up the database, build assets
-iex -S mix phx.server
+git clone https://github.com/nelsonmestevao/folio.git
+cd folio
+nix develop           # or your own Elixir and Erlang
+
+bin/dockerw up -d          # start Postgres 19
+mix setup                  # get the packages, make the database, build the page
+iex -S mix phx.server      # start Folio
 ```
 
-Then open [localhost:4000](http://localhost:4000).
+Then open [localhost:4000](http://localhost:4000). Two short books are on the
+shelf. Press **Sign in** and pick one of the two people there: in development, a
+fake Google stands in for the real one. Inês Duarte is the one who added the two
+books.
 
-`bin/dockerw` runs `docker compose` with this project's compose file, so
-`bin/dockerw logs -f db` and `bin/dockerw down` work as usual.
+The first `mix setup` takes a few minutes, since it compiles every package. If
+Mix asks to install Hex or Rebar, say yes.
 
-### Settings
+`bin/dockerw` runs `docker compose` with this project's file, so
+`bin/dockerw logs -f db`, `bin/dockerw stop` and `bin/dockerw down` work as usual.
 
-Every setting has a default in development. To change one, set it in your shell
-or in a file called `.env.dev`, which git ignores.
+### A second copy on the same computer
 
-| Variable        | Default     | What it is                                  |
-| --------------- | ----------- | ------------------------------------------- |
-| `DB_HOST`       | `localhost` | Where Postgres runs                         |
-| `DB_PORT`       | `5435`      | Its port, in the app and in the container   |
-| `DB_NAME`       | `folio_dev` | The database                                |
-| `DB_USERNAME`   | `postgres`  | Its user                                    |
-| `DB_PASSWORD`   | `postgres`  | Its password                                |
-| `PORT`          | `4000`      | The web server's port                       |
-| `LOG_LEVEL`     | `all`       | The least serious messages to print         |
-| `AUTH_USERNAME` | `sysadmin`  | The username for `/sysadmin`                |
-| `AUTH_PASSWORD` | `sysadmin`  | The password for `/sysadmin`                |
-| `GOOGLE_CLIENT_ID` | none     | The Google client. Without it, you sign in through a fake Google |
-| `GOOGLE_CLIENT_SECRET` | none | Its secret. Needed once you set the ID      |
+Two copies need their own names and ports. Set these before `bin/dockerw`, and in
+every shell where you run `mix`:
+
+```sh
+export COMPOSE_PROJECT_NAME=folio_two   # names the container and its volume
+export DB_PORT=5436
+export PORT=4001
+```
+
+The browser tests always use port 4002, so run them in one copy at a time.
+
+### Settings in development
+
+Every setting has a default. To change one, set it in your shell, or write it in a
+file called `.env.dev` in the project's folder. Git ignores that file.
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `DB_HOST` | `localhost` | Where Postgres runs |
+| `DB_PORT` | `5435` | Its port, for the app and for the container |
+| `DB_NAME` | `folio_dev` | The database |
+| `DB_USERNAME` | `postgres` | Its user |
+| `DB_PASSWORD` | `postgres` | Its password |
+| `DATABASE_URL` | none | All of the above in one address. It wins over them |
+| `PORT` | `4000` | The web server's port |
+| `LOG_LEVEL` | `all` | The least serious messages to print |
+| `AUTH_USERNAME` | `sysadmin` | The username for `/sysadmin` |
+| `AUTH_PASSWORD` | `sysadmin` | The password for `/sysadmin` |
+| `GOOGLE_CLIENT_ID` | none | The Google client. Without it you get the fake Google |
+| `GOOGLE_CLIENT_SECRET` | none | Its secret. Needed once you set the ID |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:4000/auth/user/google/callback` | Where Google sends people back to. The default follows `PORT` |
-| `STORAGE_PATH`  | `priv/storage` | The folder for the books' files          |
-| `PLUG_TMPDIR`   | the system's | Where an upload is kept until it is checked |
+| `STORAGE_PATH` | `priv/storage` | The folder for the books' files |
+| `PLUG_TMPDIR` | the system's | Where an upload is kept until it is checked |
 
-Production has no default for these, and does not start without the first eight:
-`DATABASE_URL`, `SECRET_KEY_BASE`, `TOKEN_SIGNING_SECRET`, `CLOAK_KEY`, `STORAGE_PATH`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`,
-`AUTH_USERNAME` and `AUTH_PASSWORD`. `/sysadmin` answers 404 until the last two
-are set.
+`mix ecto.seed` puts the two short books on the shelf again.
 
-### The files of books
+## Sign in with Google
 
-`STORAGE_PATH` holds each book's PDF, cover, source text and line map, under
-random names. In production it has to outlive a deploy. Back it up together with
-the database: either is useless without the other. Deleting a book keeps its
-files.
+Google is the only way to sign in. In development you don't need this section: the
+fake Google works without an account. Production has no fake Google, so it needs a
+real client:
 
-An upload can take up to 276 MB in `PLUG_TMPDIR`, or in the system's temporary
-folder without it. If that folder is kept in memory, as `/tmp` is on some
-systems, set `PLUG_TMPDIR` to one on disk. A proxy in front of Folio has to let
-through uploads of that size.
-
-`mix setup` puts two short books on the shelf. To add them again, run
-`mix ecto.seed`.
-
-### Sign in with Google
-
-Google is the only way to sign in: `/auth/user/google`. "Sign in" at the end of
-the bar leads there. Once you are signed in, your picture stands in its place, and
-opens a menu with your name and "Sign out".
-
-In development you need no Google account. Without `GOOGLE_CLIENT_ID`, a fake
-Google at `/fake-google` offers two people to sign in as. Production builds leave
-it out.
-
-To use the real Google, make a client:
-
-1. Open the [Google Cloud console](https://console.cloud.google.com/), and pick
-   or make a project.
-2. Under **Google Auth Platform**, fill in the app's name and a contact address.
-   Choose **External** as the audience, so any Google account can sign in. Folio
-   asks only for `openid`, `email` and `profile`.
-3. Under **Clients**, create a client of the type **Web application**.
-4. Add this as an authorized redirect URI. It has to match letter for letter:
-   - in development: `http://localhost:4000/auth/user/google/callback`
+1. Open the [Google Cloud console](https://console.cloud.google.com/). Pick a
+   project or make one.
+2. Open **Google Auth Platform**. Fill in the app's name and a contact address,
+   and choose **External** as the audience, so that any Google account can sign
+   in. Folio asks only for `openid`, `email` and `profile`.
+3. Under **Clients**, make a client of the type **Web application**.
+4. Add this address under **Authorized redirect URIs**. It has to match letter for
+   letter:
    - in production: `https://<your host>/auth/user/google/callback`
-5. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and
-   `GOOGLE_CLIENT_SECRET`, and the same redirect URI in `GOOGLE_REDIRECT_URI`.
-6. While the app is in testing, only the test users you list can sign in.
-   Publish it to let everyone in.
+   - in development: `http://localhost:4000/auth/user/google/callback`
+5. Google shows an ID and a secret. Set three variables:
+   - `GOOGLE_CLIENT_ID`: the ID
+   - `GOOGLE_CLIENT_SECRET`: the secret
+   - `GOOGLE_REDIRECT_URI`: the address from step 4
+6. While the app is in testing at Google, only the test users that you list there
+   can sign in. Publish it to let everyone in.
 
-In development, open Folio at `localhost`, not `127.0.0.1`: the sign-in's cookie
-belongs to one host name.
+In development, open Folio at `localhost` and not at `127.0.0.1`. The cookie for
+signing in belongs to one host name.
 
-## Development
+## Tests
 
 ```sh
-mix precommit   # format files and run the checks
-mix ci          # run CI's backend and frontend jobs, without changing files
-mix test        # Elixir tests, against a Postgres container started for the run
-mix bun.test    # frontend tests
-mix test.e2e    # browser tests, in test/e2e/
+mix precommit   # format the files and run the checks. Run it before you commit
+mix ci          # what CI's backend and frontend jobs run. Changes no files
+mix test        # the Elixir tests
+mix bun.test    # the frontend tests
+mix test.e2e    # the browser tests, in test/e2e/
 ```
 
-Run `mix precommit` after your last edit. `mix ci` shows what CI will say before
-you push: it also checks `mix hex.audit`, the 70% coverage limit and the
-lockfiles. `mix ci.backend` and `mix ci.frontend` run one job each. CI's third job is
-`mix test.e2e`.
+To run one file, or one test:
 
-The Elixir tests need Docker, but never touch your development database. For
-Docker's startup logs, use `LOG_LEVEL=debug mix test`.
+```sh
+mix test test/folio/library_test.exs:42
+mix bun.test lib/marks.test.ts
+mix test.e2e test/e2e/shelf_test.exs
+```
 
-### Browser tests
+`mix test` and `mix test.e2e` start a Postgres of their own in Docker. They can't
+reach your development database, whatever `DATABASE_URL` says: without a Postgres of
+their own, they stop and say so.
+`LOG_LEVEL=debug mix test` shows what Docker does.
 
-`mix test.e2e` builds the assets, starts a server on port 4002 and drives
-Chromium. Arguments go on to `mix test`, so `mix test.e2e
-test/e2e/shelf_test.exs` runs one file. To look into a failure, `--headed` shows
-the browser, and `--trace` and `--screenshot` write to `tmp/playwright/`.
+`mix test.e2e` builds the page, starts a server on port 4002 and drives Chromium.
+To look into a failure, add `--headed` to see the browser. `--trace` and
+`--screenshot` write to `tmp/playwright/`. The Nix shell brings the browser on
+Linux. Elsewhere, get it once with `mix bun assets x playwright install chromium`.
 
-The Nix shell brings a browser on Linux. Elsewhere, get one once with
-`mix bun assets x playwright install chromium`.
+CI runs three jobs: the two of `mix ci`, and `mix test.e2e`.
 
-### Bun
+## Working on the code
+
+[AGENTS.md](AGENTS.md) says how the code is laid out, and which rules it follows.
 
 Don't run `bun` directly. `mix bun app <command>` and `mix bun assets <command>`
-run the pinned version in the right folder.
+run the right version in the right folder.
 
-### Generated files
+Some files are written by a task. Run it after you change its source, and commit
+what it writes. CI fails when one is out of date.
 
-Run the task after you change its source, and commit the result. CI fails when
-one is out of date.
+| Task | Run it after you change | It writes |
+| --- | --- | --- |
+| `mix ash.codegen <name>` | An Ash resource | A migration, `app/lib/rpc.ts` and `app/lib/types.ts` |
+| `mix usage_rules.sync --yes` | The packages | The end of `AGENTS.md`, and the skills that it names |
 
-| Task                     | Run it after you change | It writes                                           |
-| ------------------------ | ----------------------- | --------------------------------------------------- |
-| `mix ash.codegen <name>` | An Ash resource         | A migration, `app/lib/rpc.ts` and `app/lib/types.ts` |
-| `mix usage_rules.sync`   | The dependencies        | `.claude/skills/` and the end of `AGENTS.md`        |
+Read each new migration, then run it with `mix ash.migrate`.
 
-Read each new migration, then apply it with `mix ash.migrate`.
+## Running it for real
 
-## Admin tools
+### Build it
 
-`/sysadmin` has the tools for running the app: LiveDashboard, Oban Web and
-AshAdmin. In development, sign in with `sysadmin` and `sysadmin`.
+On a computer with the same system as the server:
+
+```sh
+export MIX_ENV=prod
+mix deps.get --only prod
+mix assets.setup
+mix bun.deps.get
+mix compile
+mix assets.deploy
+mix release
+```
+
+If you also develop in that folder, run `mix phx.digest.clean --all` afterwards. It
+removes the copies that the build put beside the files in `priv/static/`.
+
+The result is the folder `_build/prod/rel/folio`. It holds all that it needs,
+Erlang too. Copy it to the server, set the variables below, and run:
+
+```sh
+bin/migrate   # make or update the tables. Run it before each new version starts
+bin/server    # start Folio
+```
+
+The shelf starts empty. You need PostgreSQL 19 and an empty database for it.
+
+### Variables
+
+Folio does not start without these, or when one is empty:
+
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | The database, like `ecto://user:password@host/folio` |
+| `SECRET_KEY_BASE` | Signs the cookies. At least 64 characters. Make one with `mix phx.gen.secret` |
+| `TOKEN_SIGNING_SECRET` | Signs the sessions. At least 64 characters. Make another one with `mix phx.gen.secret` |
+| `CLOAK_KEY` | Encrypts secret fields in the database. 32 bytes in Base64. Make one with `head -c 32 /dev/urandom \| base64` |
+| `STORAGE_PATH` | The folder for the books' files |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | See [Sign in with Google](#sign-in-with-google) |
+
+Keep the secrets somewhere safe, and the same from one version to the next. With
+new signing secrets everyone has to sign in again. No field uses `CLOAK_KEY` yet,
+but once one does, what it holds is lost without the key.
+
+Folio starts without these:
+
+| Variable | Without it |
+| --- | --- |
+| `PHX_HOST` | The host is `example.com`. Set it to your own, or the live pages of `/sysadmin` don't connect |
+| `PHX_SERVER` | Folio starts, but answers no requests. `bin/server` sets it for you |
+| `PORT` | It listens on port 4000, on every network address |
+| `AUTH_USERNAME`, `AUTH_PASSWORD` | `/sysadmin` answers 404. It needs both |
+| `PLUG_TMPDIR` | Uploads wait in the system's folder for temporary files |
+| `LOG_LEVEL` | `info` |
+| `POOL_SIZE` | 10 connections to the database |
+| `ECTO_IPV6` | The database is reached over IPv4. `true` turns IPv6 on |
+| `DNS_CLUSTER_QUERY` | Folio runs alone. With it, copies find each other under this DNS name |
+
+### The files of the books
+
+`STORAGE_PATH` holds the PDF, the cover, the text and the line map of each book,
+under random names. It has to be on a disk that stays when you put up a new
+version, and that is backed up. Back it up together with the database: neither is
+of use without the other.
+
+An upload can take up to 276 MB in `PLUG_TMPDIR` while it is checked. On some
+systems the folder for temporary files is kept in memory. Set `PLUG_TMPDIR` to a
+folder on disk there.
+
+### The proxy
+
+Folio speaks plain HTTP, so put a proxy with HTTPS in front of it. The proxy has to:
+
+- send `X-Forwarded-Proto: https`. Without it, Folio sends the browser to the
+  HTTPS address again and again
+- pass on the `Host` header, and WebSockets for `/sysadmin`
+- let uploads of 277 MB through: the files, and 1 MB for the form around them. In
+  nginx that is `client_max_body_size 277m`
+- keep the bodies of requests out of its logs. They hold people's notes
+
+Keep port 4000 closed to the outside, so nobody gets around the proxy.
+
+### Admin tools
+
+`/sysadmin` has LiveDashboard, Oban Web and AshAdmin, behind `AUTH_USERNAME` and
+`AUTH_PASSWORD`. In development both are `sysadmin`. The tools show the books and
+the people with their email addresses, but no notes.
+
+## Known limits
+
+- There is no upload quota and no limit on how often someone may ask for
+  something. Anyone with a Google account can fill the disk.
+- The files of removed books stay on the disk.
+- Spanish text is not hyphenated.
+- The login has only been tried with the fake Google, never with the real one.
+- A backup, made in the settings, does not hold the whole shelf. It holds only the books that
+  you added, opened or wrote in.

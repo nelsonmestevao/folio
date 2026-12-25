@@ -10,24 +10,37 @@ import Config
 # (README.md lists them). Variables already set in the shell take precedence.
 # Dotenvy is not a prod dependency: releases read the real environment only.
 if config_env() in [:dev, :test] do
+  # Set by `mix test` alone (lib/mix/tasks/with_containers.ex). Read before the
+  # files are, so a line in one of them doesn't count.
+  test_container_url = System.get_env("TEST_CONTAINER_URL")
+
   Dotenvy.source!(
     [".env", ".env.#{config_env()}", ".env.#{config_env()}.local", System.get_env()],
     side_effect: &System.put_env/1
   )
 
-  # Connection to the Postgres started by `bin/dockerw up -d` (.config/docker/compose.dev.yml).
-  # `mix test` runs under `with_containers`, which sets DATABASE_URL instead.
-  if url = System.get_env("DATABASE_URL") do
-    config :folio, Folio.Repo, url: url
-  else
-    config :folio, Folio.Repo,
-      username: System.get_env("DB_USERNAME", "postgres"),
-      password: System.get_env("DB_PASSWORD", "postgres"),
-      # MIX_TEST_PARTITION gives each test partition its own database
-      database:
-        System.get_env("DB_NAME", "folio_#{config_env()}#{System.get_env("MIX_TEST_PARTITION")}"),
-      hostname: System.get_env("DB_HOST", "localhost"),
-      port: String.to_integer(System.get_env("DB_PORT", "5435"))
+  url = System.get_env("DATABASE_URL")
+
+  cond do
+    config_env() == :test and test_container_url not in [nil, ""] ->
+      config :folio, Folio.Repo, url: test_container_url
+
+    # DATABASE_URL and the DB_* variables can name a server with real books on
+    # it, so tests don't look at them. No server has this name.
+    config_env() == :test ->
+      config :folio, Folio.Repo, hostname: "no-test-container.invalid"
+
+    url ->
+      config :folio, Folio.Repo, url: url
+
+    # The Postgres started by `bin/dockerw up -d` (.config/docker/compose.dev.yml)
+    true ->
+      config :folio, Folio.Repo,
+        username: System.get_env("DB_USERNAME", "postgres"),
+        password: System.get_env("DB_PASSWORD", "postgres"),
+        database: System.get_env("DB_NAME", "folio_dev"),
+        hostname: System.get_env("DB_HOST", "localhost"),
+        port: String.to_integer(System.get_env("DB_PORT", "5435"))
   end
 end
 
@@ -190,12 +203,27 @@ if config_env() == :dev do
 end
 
 if config_env() == :prod do
-  database_url =
-    System.get_env("DATABASE_URL") ||
-      raise """
-      environment variable DATABASE_URL is missing.
-      For example: ecto://USER:PASS@HOST/DATABASE
-      """
+  # An empty variable counts as a missing one.
+  needed = fn name, help ->
+    case System.get_env(name, "") do
+      "" -> raise "environment variable #{name} is missing.\n#{help}"
+      value -> value
+    end
+  end
+
+  # As long as what `mix phx.gen.secret` makes. A short one could be guessed.
+  secret = fn name ->
+    value = needed.(name, "You can generate one by calling: mix phx.gen.secret")
+
+    if byte_size(value) < 64 do
+      raise "environment variable #{name} is too short. It needs at least 64 characters.\n" <>
+              "You can generate one by calling: mix phx.gen.secret"
+    end
+
+    value
+  end
+
+  database_url = needed.("DATABASE_URL", "For example: ecto://USER:PASS@HOST/DATABASE")
 
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
@@ -212,12 +240,7 @@ if config_env() == :prod do
   # want to use a different value for prod and you most likely don't want
   # to check this value into version control, so we use an environment
   # variable instead.
-  secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
-      raise """
-      environment variable SECRET_KEY_BASE is missing.
-      You can generate one by calling: mix phx.gen.secret
-      """
+  secret_key_base = secret.("SECRET_KEY_BASE")
 
   host = System.get_env("PHX_HOST") || "example.com"
 
@@ -243,13 +266,7 @@ if config_env() == :prod do
         "ash keyset signing"
       )
 
-  config :folio,
-    token_signing_secret:
-      System.get_env("TOKEN_SIGNING_SECRET") ||
-        raise("""
-        environment variable TOKEN_SIGNING_SECRET is missing.
-        You can generate one by calling: mix phx.gen.secret
-        """)
+  config :folio, token_signing_secret: secret.("TOKEN_SIGNING_SECRET")
 
   # Always the real Google: no variable can point this somewhere else.
   google =
@@ -269,17 +286,17 @@ if config_env() == :prod do
   config :folio, :google, [base_url: "https://accounts.google.com"] ++ google
 
   # Encrypts the attributes that AshCloak marks. Losing this key loses them.
+  cloak_help = "You can generate one by calling: head -c 32 /dev/urandom | base64"
+
   cloak_key =
-    System.get_env("CLOAK_KEY") ||
-      raise """
-      environment variable CLOAK_KEY is missing.
-      It is 32 random bytes in Base64. You can generate one by calling: openssl rand -base64 32
-      """
+    case Base.decode64(needed.("CLOAK_KEY", cloak_help)) do
+      {:ok, <<key::binary-size(32)>>} -> key
+      _ -> raise "environment variable CLOAK_KEY is not 32 bytes in Base64.\n#{cloak_help}"
+    end
 
   config :folio, Folio.Vault,
     ciphers: [
-      default:
-        {Cloak.Ciphers.AES.GCM, tag: "AES.GCM.V1", key: Base.decode64!(cloak_key), iv_length: 12}
+      default: {Cloak.Ciphers.AES.GCM, tag: "AES.GCM.V1", key: cloak_key, iv_length: 12}
     ]
 
   # The basic auth for the tools at /sysadmin (FolioWeb.Plugs.RequireSysadmin).

@@ -1,5 +1,5 @@
 // The patch of light a window throws, as it is this moment: leaves moving in front of the sun, rain running down the
-// glass. The layers are worked out ahead (tools/textures/light.py), each blurred as the sun's own disc blurs a thing at
+// glass. The layers are worked out ahead, each blurred as the sun's own disc blurs a thing at
 // its distance; here the graphics chip moves them and puts them together, a small picture a few times a second.
 
 import * as THREE from "three";

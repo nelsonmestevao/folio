@@ -865,15 +865,6 @@ export class InkLayer {
     return removed;
   }
 
-  clearPage(page: number) {
-    const list = this.marks.get(page);
-    if (!list || !list.length) return;
-    this.did({ type: "remove", page, strokes: list });
-    this.marks.set(page, []);
-    this.invalidate(page);
-    this.save(page);
-  }
-
   /** Something was done that can be undone. */
   did(op: Done) {
     this.undoStack.push(op);

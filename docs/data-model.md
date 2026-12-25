@@ -1,0 +1,85 @@
+# Data model
+
+What Folio keeps, where it keeps it, and who may do what with it.
+
+## Where things are
+
+| Place | What is there |
+| --- | --- |
+| **Postgres** | Books, people, sessions, marks and bookmarks |
+| **The server's disk** (`STORAGE_PATH`) | The files of each book: PDF, cover, source text and line map |
+| **The browser's `localStorage`** | How things look, your shelves, and your place in each book |
+| **The browser's IndexedDB** | Notes that the server does not have yet, and pages that were drawn before |
+
+What is in the browser stays in that browser. The server never sees it, except the
+notes that wait to be sent.
+
+## Resources
+
+```mermaid
+erDiagram
+    User ||--o{ UserIdentity : "signs in with"
+    User ||--o{ Book : uploads
+    User ||--o{ Mark : draws
+    User ||--o{ Bookmark : sets
+    Book ||--o{ Mark : "has, by page"
+    Book ||--o{ Bookmark : "has, by page"
+    Book ||--o{ BookVersion : "had before"
+    Book ||--o{ Attachment : has
+    Attachment }o--|| Blob : "points to"
+```
+
+| Resource | What it is |
+| --- | --- |
+| `Folio.Library.Book` | A book on the shared shelf: its title, author, pages, contents, first look, and how it was typeset |
+| `Folio.Library.Book.Version` | What a change to a book changed, and who made it |
+| `Folio.Storage.Attachment` | Says which file of a book a blob is: `pdf`, `cover`, `source` or `map` |
+| `Folio.Storage.Blob` | A file on the disk: its random name, size and checksum |
+| `Folio.Annotations.Mark` | All that one person drew on one page of a book |
+| `Folio.Annotations.Bookmark` | A page that one person marked, with a name if they gave it one |
+| `Folio.Accounts.User` | A person: email, name and picture, as Google gave them |
+| `Folio.Accounts.UserIdentity` | The Google account that belongs to a person |
+| `Folio.Accounts.Token` | A session, so that it can be ended |
+
+## Who may do what
+
+Ash policies enforce this on the server. The page only hides what would be refused.
+
+| | Not signed in | Signed in | The one who added the book |
+| --- | --- | --- | --- |
+| Read a book and its files | yes | yes | yes |
+| Add a book | no | yes | yes |
+| Rename a book, or take it off the shelf | no | no | yes |
+| Read a book's old versions | no | no | yes |
+| Read and change marks and bookmarks | no | only their own | only their own |
+| Read a person's details | no | only their own | only their own |
+
+Someone with the password of `/sysadmin` sees books and people there, but no notes.
+Someone who can read the database can read the notes too: they are not encrypted.
+
+## Good to know
+
+- **One file, one book.** `fingerprint` is the hash of the file. Someone who adds a
+  file that is on the shelf already gets the book that is there.
+- **Removing a book archives it.** Nobody can reach it or its notes any more, but
+  its row, its notes and its files stay. The same file can be added again, as a new
+  book.
+- **Bookmarks have a page number, not a spread.** Which pages lie side by side
+  depends on how the leaves are laid, and that is up to the browser.
+- **Marks have a version.** A save names the version it was based on. If the page
+  has changed since, the browser gets the newer strokes, joins both, and tries
+  again. `reconcile` in `app/lib/marks.ts` has the rule.
+- **There is a limit to strokes:** 100 MB for each person in each book.
+- **A book's files never change,** so browsers may keep them for a year.
+
+## In the browser
+
+| Where | Name | What |
+| --- | --- | --- |
+| `localStorage` | `folio.book.<id>` | One book: your place, its shelf and order, your paper and look for it, and what was measured on its pages |
+| `localStorage` | other `folio.*` | Settings: the light, the paper, the binding, the tools, the names of your shelves |
+| IndexedDB | `folio-notes` | Marks and bookmarks that wait to be sent |
+| IndexedDB | `folio-pages`, `folio-text` | Drawn pages and their text. They can be made again |
+
+Clearing the site's data loses your settings, your place in each book, and notes
+that have not been sent.

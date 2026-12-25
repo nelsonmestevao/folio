@@ -110,11 +110,6 @@ const flat = (s: string) =>
     .normalize("NFD")
     .replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** What an EPUB says of itself, and its cover: enough for the shelf. */
-export async function readEpubMeta(bytes: Uint8Array<ArrayBuffer>) {
-  return (await openEpub(bytes)).meta;
-}
-
 async function openEpub(bytes: Uint8Array<ArrayBuffer>) {
   const zip = unzip(bytes);
   const box = await zip.text("META-INF/container.xml");

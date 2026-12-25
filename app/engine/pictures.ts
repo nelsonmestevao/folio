@@ -1,5 +1,5 @@
-// The interface's pictures: choices shown as the things themselves. The tools standing in the tray (rendered in Blender,
-// tools/blender/tray.py, and inked here), lights, papers and boards (photographs of this app: tools/ui), and a book's
+// The interface's pictures: choices shown as the things themselves. The tools standing in the tray (rendered in Blender
+// and inked here), lights, papers and boards (photographs of this app), and a book's
 // own cover and spine, stamped by the same dies as the real ones (stamping.ts).
 
 import type { DataTexture } from "three";

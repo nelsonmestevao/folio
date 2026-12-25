@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { zip } from "../zip.ts";
-import { readEpub, readEpubMeta } from "./epub.ts";
+import { readEpub } from "./epub.ts";
 import { I } from "./faces.ts";
 import { said } from "./gather.ts";
 
@@ -44,10 +44,10 @@ const epub = async (files = FILES) => {
 };
 
 test("what an EPUB says about itself", async () => {
-  expect(await readEpubMeta(await epub())).toMatchObject({
+  expect(await readEpub(await epub())).toMatchObject({
     title: "The Long Road",
     author: "Anna Weaver",
-    others: [["trl", "Tom Bell"]],
+    others: ["Tom Bell"],
     lang: "en",
     year: 1901,
     publisher: "Mill & Son",

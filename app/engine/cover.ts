@@ -4,7 +4,7 @@
 // Colour alone doesn't tell: an old scan's first page of text is yellow, brown or grey all over. What tells is whether it is
 // the same paper as the pages after it. A board, a wrapper, marbled paper are not; a title page is. And lines of print, one
 // under the other, make it a page of the book, whatever its colour.
-// (Measured on scans of real books, with their covers and with a leaf from inside in the cover's place: ANALYSIS.md §47.)
+// (Measured on scans of real books, with their covers and with a leaf from inside in the cover's place.)
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { OPS, Util } from "pdfjs-dist/legacy/build/pdf.min.mjs";
