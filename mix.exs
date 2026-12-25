@@ -56,6 +56,7 @@ defmodule Folio.MixProject do
         ci: :test,
         "ci.backend": :test,
         "ci.frontend": :test,
+        "test.e2e": :test,
         "usage_rules.sync": :test
       ]
     ]
@@ -84,6 +85,11 @@ defmodule Folio.MixProject do
               "Use this skill working on the Phoenix web layer: the router, plugs, controllers and HEEx layouts.",
             # The app has no LiveViews of its own, and its data goes through Ash
             usage_rules: [{:phoenix, except: ["liveview", "ecto"]}]
+          ],
+          "e2e-tests": [
+            description:
+              "Use this skill when writing or fixing the browser end-to-end tests in test/e2e/, which use PhoenixTest.Playwright.",
+            usage_rules: [:phoenix_test_playwright]
           ]
         ]
       ]
@@ -175,6 +181,8 @@ defmodule Folio.MixProject do
 
       # testing
       {:lazy_html, ">= 0.1.0", only: :test},
+      {:phoenix_test, "~> 0.12", only: :test, runtime: false},
+      {:phoenix_test_playwright, "~> 0.19", only: :test, runtime: false},
 
       # tools
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

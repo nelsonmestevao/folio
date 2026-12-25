@@ -28,8 +28,16 @@ config :folio, Folio.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 
-# We don't run a server during test. If one is required,
-# you can enable the server option below.
+# Enables the `Phoenix.Ecto.SQL.Sandbox` plug in the endpoint, so the browser
+# tests can share the test process' sandboxed connection with the server.
+config :folio, sql_sandbox: true
+
+config :phoenix_test,
+  otp_app: :folio,
+  endpoint: FolioWeb.Endpoint
+
+# No server runs during a normal test run. `mix test.e2e` changes this to
+# `server: true` in config/runtime.exs.
 config :folio, FolioWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "test-only-not-a-secret-test-only-not-a-secret-test-only-not-a-secret-",
