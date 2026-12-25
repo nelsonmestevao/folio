@@ -21,6 +21,11 @@ defmodule FolioWeb.AuthControllerTest do
     answer(conn, params)
   end
 
+  defp claims(token) do
+    [_, claims, _] = String.split(token, ".")
+    claims |> Base.url_decode64!(padding: false) |> Jason.decode!()
+  end
+
   defp current_user(conn), do: get(conn, ~p"/").assigns.current_user
 
   # Opens the page, whose session belongs with the token.
@@ -73,6 +78,13 @@ defmodule FolioWeb.AuthControllerTest do
 
       assert redirected_to(conn) == "/"
       assert %User{email: "ada@example.com"} = current_user(conn)
+    end
+
+    test "the cookie lasts as long as the token in it", %{conn: conn} do
+      conn = log_in(conn, google_person())
+      %{"exp" => ends, "iat" => begins} = conn |> get_session("user_token") |> claims()
+
+      assert conn.resp_cookies["_folio_key"].max_age == ends - begins
     end
 
     test "an unverified email is refused", %{conn: conn} do

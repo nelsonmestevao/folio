@@ -89,7 +89,9 @@ config :spark,
 config :folio,
   ecto_repos: [Folio.Repo],
   generators: [timestamp_type: :utc_datetime],
-  ash_domains: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage]
+  ash_domains: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage],
+  # How long someone stays signed in: the token, and the cookie that holds it
+  session_days: 14
 
 # Configure the endpoint
 config :folio, FolioWeb.Endpoint,
