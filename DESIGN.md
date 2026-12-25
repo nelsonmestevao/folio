@@ -58,6 +58,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
 - They make room at once when a stroke begins.
 - While a note is typed they stay away. The page comes closer and a small card stands beside the note.
+- Page turns, typing and post-its make a sound only when Book sounds is on in Settings. This choice stays in the browser.
 
 ## Typed notes
 

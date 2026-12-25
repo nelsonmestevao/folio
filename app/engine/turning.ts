@@ -401,6 +401,7 @@ export class Turning {
   ): Aloft & Turns;
   flight(k: number, dir: number, mode: "drag", more: Fresh & Omit<Held, "mode">): Aloft & Held;
   flight(k: number, dir: number, mode: Flight["mode"], more: Fresh): Aloft & { mode: string } {
+    if (mode === "auto" || mode === "drag") this.app.sounds.play("turn");
     return {
       k,
       dir,

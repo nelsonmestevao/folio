@@ -89,6 +89,10 @@ export function actionsOf(app: App): EngineActions {
       app.setLibraryPaper(paper, { final });
       ui.syncPanel();
     },
+    setSounds(on) {
+      app.sounds.set(on);
+      ui.syncPanel();
+    },
     setWears(on) {
       app.setLivingWear(on);
       ui.syncPanel();

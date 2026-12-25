@@ -54,6 +54,12 @@ function Settings({ settings }: { settings: SettingsView }) {
           on={strong}
           onTurn={(on) => act().setStrongThrough(on)}
         />
+        <Switch
+          name="Book sounds"
+          label="Page turns, typing and post-its"
+          on={settings.sounds}
+          onTurn={(on) => act().setSounds(on)}
+        />
       </section>
       <section>
         <h3>New books</h3>

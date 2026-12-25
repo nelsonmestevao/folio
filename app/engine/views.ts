@@ -119,6 +119,7 @@ export type SettingsView = {
   part: SettingsPart;
   /** The library's paper: every book's without its own */
   paper: PaperChoice;
+  sounds: boolean;
   wears: boolean;
   strong: boolean;
   /** What new books are bound in */
@@ -208,6 +209,7 @@ export function shelfView(app: App, id: string | null, label: string): ShelfView
 export const settingsView = (app: App, part: SettingsPart): SettingsView => ({
   part,
   paper: app.libraryPaper,
+  sounds: app.sounds.enabled,
   wears: app.livingWear,
   strong: app.strongThrough,
   binding: defaultBinding(),
