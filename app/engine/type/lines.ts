@@ -201,7 +201,9 @@ export function fill(items: Item[], widthOf: WidthOf): Lines {
         if (b === i && w > len) break; // (longer than the line, whatever is done: at least only that)
         continue;
       }
-      if (it.s && i > a && (w <= len || b < 0)) b = i;
+      // The stretch before a forced break belongs to it. Breaking there
+      // would put the forced break on a line of its own.
+      if (it.s && !it.f && i > a && (w <= len || b < 0)) b = i;
       if (b === i && w > len) break;
       w += it.w;
       if (w > len && b >= 0) break;
