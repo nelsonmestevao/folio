@@ -22,7 +22,17 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_has("#typed-note[aria-label='Note in the margin']")
     |> evaluate("document.activeElement.matches('#{@words}')", &assert/1)
     |> type(@words, "See p. 12")
-    |> wait_until("folio.reader.ink.typing.now.t === 'See p. 12'")
+    |> let_it_play()
+    |> wait_until("folio.reader.ink.typing.selection?.join() === '9,9'")
+    |> wait_until("Math.abs(folio.camera.zoom - folio.reader.zoomTarget) < 0.001")
+    |> evaluate("folio.reader.ink.typing.now.pts.slice(0, 2)", &send(self(), {:start, &1}))
+
+    assert_received {:start, [u, v]}
+
+    # Click between the first two letters of the note on the paper.
+    conn
+    |> tap(u + 0.01, v + 0.006)
+    |> wait_until("folio.reader.ink.typing?.selection?.join() === '1,1'")
     |> press(@words, "Escape")
     |> refute_there("#typed-note")
     |> assert_strokes(1)
@@ -58,11 +68,11 @@ defmodule FolioWeb.E2E.TypedTest do
     |> press(@words, "Control+b")
     |> press(@words, "Control+i")
     |> press(@words, "Control+u")
-    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> assert_formatted()
     |> click("#typed-note [aria-label=Italic]")
-    |> refute_has("#typed-note .note-input em")
+    |> wait_until("!folio.reader.ink.typing.now.italic")
     |> click("#typed-note [aria-label=Italic]")
-    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> assert_formatted()
     |> press("#typed-note select", "ArrowDown")
     |> click("#typed-note [aria-label='Larger letters']")
     |> click("#typed-note [data-value=green]")
@@ -77,7 +87,7 @@ defmodule FolioWeb.E2E.TypedTest do
     conn
     |> open()
     |> press("body", "n")
-    |> assert_has("#typed-note .note-input u em strong", text: "See")
+    |> assert_formatted()
     |> click("#typed-note .btn", "Back to page")
     |> assert_has("#typed-note[aria-label='Note in the margin']")
     |> click("#typed-note [data-act=done]")
@@ -98,6 +108,70 @@ defmodule FolioWeb.E2E.TypedTest do
 
       refute note["paper"]
       refute note["origin"]
+    end)
+  end
+
+  test "the pointer previews a post-it on print and a caret in the margin", %{conn: conn} do
+    conn = conn |> open() |> press("body", "t")
+    {x, y} = spot(conn, 0.5, 0.5)
+    {mx, my} = spot(conn, 0.95, 0.4)
+
+    conn
+    |> unwrap(fn %{page_id: page} ->
+      {:ok, _} = PlaywrightEx.Page.mouse_move(page, x: x, y: y, timeout: 10_000)
+    end)
+    |> wait_until("folio.reader.ink.papers(1).length === 1")
+    |> unwrap(fn %{page_id: page} ->
+      {:ok, _} = PlaywrightEx.Page.mouse_move(page, x: mx, y: my, timeout: 10_000)
+    end)
+    |> wait_until("folio.reader.aim?.u > 0.9 && folio.reader.ink.papers(1).length === 0")
+    |> refute_there("#typed-note")
+    |> assert_strokes(0)
+  end
+
+  test "a drag previews the final note as it crosses print and blank paper", context do
+    %{conn: conn, user: user, book: book} = context
+
+    conn =
+      conn
+      |> open()
+      |> press("body", "t")
+      |> tap(0.95, 0.4)
+      |> type(@words, "See p. 12")
+      |> press(@words, "Escape")
+      |> let_it_play()
+      |> wait_until("Math.abs(folio.camera.zoom - folio.reader.zoomTarget) < 0.001")
+
+    assert [%{"pts" => [u, v, _, _]}] = saved(user, book, 1)
+    {x, y} = spot(conn, u + 0.005, v + 0.005)
+    {px, py} = spot(conn, 0.505, 0.505)
+    {mx, my} = spot(conn, 0.95, 0.65)
+
+    conn
+    |> unwrap(fn %{page_id: page} ->
+      alias PlaywrightEx.Page
+      move = &({:ok, _} = Page.mouse_move(page, x: &1, y: &2, timeout: 10_000))
+      move.(x, y)
+      {:ok, _} = Page.mouse_down(page, timeout: 10_000)
+      move.(px, py)
+    end)
+    |> wait_until("!!folio.reader.ink.typing?.preview?.paper")
+    |> evaluate("!folio.reader.ink.marks.get(1)[0].paper", &assert/1)
+    |> unwrap(fn %{page_id: page} ->
+      {:ok, _} = PlaywrightEx.Page.mouse_move(page, x: mx, y: my, timeout: 10_000)
+    end)
+    |> wait_until("!folio.reader.ink.typing.preview.paper")
+    |> evaluate("folio.reader.ink.typing.preview.pts", &send(self(), {:preview, &1}))
+    |> unwrap(fn %{page_id: page} ->
+      {:ok, _} = PlaywrightEx.Page.mouse_up(page, timeout: 10_000)
+    end)
+
+    assert_received {:preview, pts}
+    assert Enum.at(pts, 1) > v + 0.2
+
+    eventually(fn ->
+      assert [%{"pts" => ^pts, "t" => "See p. 12"} = note] = saved(user, book, 1)
+      refute note["paper"]
     end)
   end
 
@@ -191,7 +265,7 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_has("#typed-note")
     |> press(@words, "Control+b")
     |> type(@words, "By key")
-    |> assert_has("#typed-note .note-input strong", text: "By key")
+    |> assert_has("#typed-note [aria-label=Bold][aria-pressed=true]")
     |> press("#typed-note [data-act=move]", "ArrowDown")
     |> press("#typed-note [data-act=move]", "ArrowDown")
     |> press("#typed-note [data-act=move]", "Escape")
@@ -234,6 +308,12 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_strokes(1)
 
     eventually(fn -> assert [%{"t" => "Half a th"}] = saved(user, book, 1) end)
+  end
+
+  defp assert_formatted(conn) do
+    wait_until(conn, """
+    ["bold", "italic", "under"].every(style => folio.reader.ink.typing?.now[style] === '111000000')
+    """)
   end
 
   defp open(conn) do

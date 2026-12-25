@@ -4,12 +4,14 @@ import { whiteAt } from "./note-space.ts";
 import {
   begun,
   boxOf,
+  caretLine,
   isOn,
   linesOf,
   marginAt,
   MOST,
   onPaper,
   papersOf,
+  rowsOf,
   runsOf,
   settled,
   toggleStyle,
@@ -33,6 +35,26 @@ test("lines break between words, and a long word where it has to", () => {
   expect(linesOf("nevermore", 4)).toEqual(["neve", "rmor", "e"]);
   expect(linesOf("one\n\ntwo", 9)).toEqual(["one", "", "two"]);
   expect(linesOf("", 9)).toEqual([""]);
+});
+
+test("a caret follows wrapped words, spaces, whole graphemes and empty lines", () => {
+  expect(rowsOf("abc  de\n\n👩‍🚀ab ", 4)).toEqual([
+    { text: "abc", start: 0 },
+    { text: "de", start: 5 },
+    { text: "", start: 8 },
+    { text: "👩‍🚀ab", start: 9 },
+    { text: "", start: 17 },
+  ]);
+});
+
+test("the caret moves down on a new line, including an empty one", () => {
+  const note = { ...at(0.5, 0.5), t: "See\n\nHere" };
+  const top = caretLine(note, 0, ASPECT);
+  const mid = caretLine(note, 4, ASPECT);
+  const last = caretLine(note, 5, ASPECT);
+  expect(top).toBeGreaterThan(note.pts[1]!);
+  expect(mid).toBeGreaterThan(top);
+  expect(last - mid).toBeCloseTo(mid - top);
 });
 
 test("a Chinese sign and a picture are as wide as two letters, and stay whole", () => {

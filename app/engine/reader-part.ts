@@ -300,6 +300,7 @@ export interface ReaderPart {
   holdView: View["holdView"];
   lookAt: View["lookAt"];
   clampPan: View["clampPan"];
+  pageAt: View["pageAt"];
   pageHere: View["pageHere"];
   returning: View["returning"];
   seen: View["seen"];
@@ -350,6 +351,7 @@ export interface ReaderPart {
   finishTyping: Typing["finishTyping"];
   newNote: Typing["newNote"];
   noteUnder: Typing["noteUnder"];
+  pointTypewriter: Typing["pointTypewriter"];
   takeNote: Typing["takeNote"];
   unfold: Typing["unfold"];
 

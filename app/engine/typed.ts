@@ -43,12 +43,19 @@ const WIDE =
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const cells = (letter: string) => (WIDE.test(letter) ? 2 : 1);
 
-/** The words in lines of at most `cols` letters. A word that is longer is broken. */
-export function linesOf(text: string, cols: number): string[] {
-  const out: string[] = [];
+/** Keep the offsets used by the text field, including spaces lost at a line break. */
+export function rowsOf(text: string, cols: number) {
+  const out: { text: string; start: number }[] = [];
+  let start = 0;
   for (const paragraph of text.split("\n")) {
     let line = "";
     let n = 0;
+    const finish = () => {
+      out.push({ text: line, start });
+      start += line.length;
+      line = "";
+      n = 0;
+    };
     for (const word of paragraph.match(/\s+|\S+/gu) ?? []) {
       const all = [...letters.segment(word)].map((x) => x.segment);
       const wide = all.reduce((sum, x) => sum + cells(x), 0);
@@ -57,25 +64,27 @@ export function linesOf(text: string, cols: number): string[] {
         n += wide;
         continue;
       }
-      // (the space at which a line breaks is not seen)
-      const space = !word.trim();
-      if (n && (space || wide <= cols)) {
-        out.push(line.trimEnd());
-        [line, n] = space ? ["", 0] : [word, wide];
+      if (n && !word.trim()) {
+        finish();
+        start += word.length;
         continue;
       }
+      if (n && wide <= cols) finish();
       for (const x of all) {
-        if (n && n + cells(x) > cols) {
-          out.push(line.trimEnd());
-          [line, n] = ["", 0];
-        }
+        if (n && n + cells(x) > cols) finish();
         line += x;
         n += cells(x);
       }
     }
-    out.push(line.trimEnd());
+    finish();
+    start++;
   }
   return out;
+}
+
+/** The words in lines of at most `cols` letters. A word that is longer is broken. */
+export function linesOf(text: string, cols: number): string[] {
+  return rowsOf(text, cols).map((row) => row.text.trimEnd());
 }
 
 const STYLES = ["bold", "italic", "under"] as const;
@@ -152,12 +161,29 @@ export function runsOf(s: Emphasis, text: string, offset = 0) {
 const padOf = (s: Stroke) => (s.paper ? PAD * s.w : 0);
 const colsOf = (s: Stroke) =>
   Math.max(1, Math.floor((s.pts[2]! - s.pts[0]! - 2 * padOf(s)) / (ADVANCE * s.w)));
+
+/** Vertical centre of the line containing the caret, in page coordinates. */
+export function caretLine(s: TypedNote, offset: number, aspect: number) {
+  const rows = rowsOf(s.t, colsOf(s));
+  const line = rows.findLastIndex((row) => row.start <= offset);
+  return s.pts[1]! + (padOf(s) + (line + 0.5) * LEAD * s.w) * aspect;
+}
+
+/** The native field measures in em. Its box scales with the page on screen. */
+export function fieldOf(s: TypedNote) {
+  return {
+    width: (s.pts[2]! - s.pts[0]!) / s.w,
+    pad: padOf(s) / s.w,
+    lead: LEAD,
+  };
+}
+
 /** (half a letter wider, so that rounding never takes one off) */
 const widthFor = (cols: number, w: number, pad: number) => (cols + 0.5) * ADVANCE * w + 2 * pad;
 
 /** How high its words make it, as a part of the page's height. `aspect`: the page's width over its height. */
 function heightOf(s: TypedNote, aspect: number) {
-  const n = linesOf(s.t, colsOf(s)).length;
+  const n = rowsOf(s.t, colsOf(s)).length;
   return ((s.paper ? Math.max(LEAST, n) : n) * LEAD * s.w + 2 * padOf(s)) * aspect;
 }
 
@@ -292,7 +318,7 @@ export const papersOf = (strokes: Stroke[], aspect: number) =>
 const RIGHT_TO_LEFT = /^[^\p{L}]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
 
 /** Draw it into a page of W × H pixels. */
-export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
+export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number, selection?: [number, number]) {
   const aspect = W / H;
   const b = boxOf(s, aspect);
   const size = s.w * W;
@@ -334,16 +360,15 @@ export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
   ctx.lineJoin = "round";
   const cols = colsOf(s);
   const wide = (cols + 0.5) * ADVANCE * size;
-  let offset = 0;
-  const text = s.t ?? "";
-  linesOf(text, cols).forEach((line, i) => {
+  const rows = rowsOf(s.t ?? "", cols);
+  rows.forEach(({ text, start }, i) => {
+    const line = selection ? text : text.trimEnd();
     const back = RIGHT_TO_LEFT.test(line);
     ctx.direction = back ? "rtl" : "ltr";
     ctx.textAlign = back ? "right" : "left";
     const [left, base] = [back ? x + w - pad : x + pad, y + pad + (i * LEAD + 0.94) * size];
-    if (!line) return;
-    offset = text.indexOf(line, offset);
-    const runs = runsOf(s, line, offset).map((run) => {
+    if (!line && !selection) return;
+    const runs = runsOf(s, line, start).map((run) => {
       const font = (run.italic ? "italic " : "") + (run.bold ? "bold " : "") + face;
       ctx.font = font;
       return { ...run, font, width: ctx.measureText(run.text).width };
@@ -351,7 +376,33 @@ export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
     const total = runs.reduce((width, run) => width + run.width, 0);
     ctx.save();
     ctx.translate(left, base);
-    ctx.scale(Math.min(1, wide / total), 1);
+    ctx.scale(total > wide ? wide / total : 1, 1);
+    // Use the very same lettering for the caret and selection, including handwriting.
+    if (selection) {
+      const [from, to] = selection;
+      const next = rows[i + 1]?.start ?? Infinity;
+      const distance = (offset: number) => {
+        let n = offset - start;
+        let width = 0;
+        for (const run of runs) {
+          if (n <= 0) break;
+          ctx.font = run.font;
+          width += n >= run.text.length ? run.width : ctx.measureText(run.text.slice(0, n)).width;
+          n -= run.text.length;
+        }
+        return back ? -width : width;
+      };
+      if (from === to && from >= start && from < next) {
+        const caret = Math.max(2, 0.1 * size);
+        ctx.fillRect(distance(from) - caret / 2, -size * 0.88, caret, size * 1.1);
+      } else if (from !== to && to > start && from < next) {
+        const a = distance(from);
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.fillRect(a, -size * 0.94, distance(to) - a, size * LEAD);
+        ctx.restore();
+      }
+    }
     let at = 0;
     for (const run of runs) {
       ctx.font = run.font;
@@ -362,7 +413,6 @@ export function drawTyped(ctx: Ctx, s: Stroke, W: number, H: number) {
       at += advance;
     }
     ctx.restore();
-    offset += line.length;
   });
   ctx.restore();
 }

@@ -304,7 +304,7 @@ export class Gestures {
     if (!p) {
       // hover (mouse)
       if (e.pointerType === "mouse" && this.phase === "reading")
-        this.mouseHover(e.clientX, e.clientY);
+        this.mouseHover(e.clientX, e.clientY, e.target === this.app.canvas);
       return;
     }
     const now = e.timeStamp || performance.now();
@@ -613,15 +613,18 @@ export class Gestures {
   }
 
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
-  mouseHover(x: number, y: number) {
+  mouseHover(x: number, y: number, onPage = true) {
     const h = this.hover;
-    if (this.pickFlag(x, y)) {
+    const flag = this.pickFlag(x, y);
+    const hit = onPage && !flag && (!this.tool || this.tool === "type") ? this.hitPage(x, y) : null;
+    if (this.tool === "type") this.pointTypewriter(hit);
+    if (flag) {
       h.target = 0;
       this.app.canvas.style.cursor = "pointer";
       return;
     }
     if (this.tool === "type" || !this.tool) {
-      const note = this.noteUnder(this.hitPage(x, y));
+      const note = this.noteUnder(hit);
       if (note && (this.tool || note.paper)) {
         h.target = 0;
         this.app.canvas.style.cursor = "pointer";

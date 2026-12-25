@@ -802,53 +802,30 @@ input[type="range"]::-moz-range-thumb {
 
 /* ------------------------------------------------------------------ a typed note */
 #typed-note {
-  width: 332px;
-  padding: 12px;
+  position: fixed;
   z-index: 13;
+  container-type: inline-size;
+}
+#typed-note .pop {
+  width: 332px;
+  padding: 8px 12px;
   --from: 5px;
 }
-#typed-note .note-input {
-  position: relative;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--fill2);
-  line-height: 1.4;
-  border-radius: 12px;
+#typed-note .pop:has([data-act="move"]:active) {
+  opacity: 0;
+  cursor: grabbing;
 }
-#typed-note .note-input > * {
+/* The page texture draws the ink, the caret and the selection. */
+#typed-note textarea {
   display: block;
   width: 100%;
+  height: 100%;
   margin: 0;
-  padding: 10px 12px;
   border: 0;
-  font: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  border-radius: inherit;
-  scrollbar-width: none;
-}
-#typed-note .note-input > div {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
-  pointer-events: none;
-}
-body:is([data-theme="dark"], [data-theme="color"], [data-night]) #typed-note .note-input > div {
-  color: color-mix(in srgb, currentColor 35%, var(--fg));
-}
-/* Keep the handwriting the same width as the letters under the caret. */
-#typed-note .note-input[data-hand] strong {
-  font-weight: inherit;
-  -webkit-text-stroke: 0.045em;
-}
-#typed-note textarea {
-  background: transparent;
-  position: relative;
-  color: transparent;
-  caret-color: var(--fg);
   resize: none;
-}
-#typed-note textarea::selection {
-  background: var(--fill2);
+  opacity: 0;
+  cursor: text;
 }
 #typed-note p {
   margin: 0 0 4px;

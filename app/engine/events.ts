@@ -203,6 +203,7 @@ export type TypingView = Emphasis & {
   /** Another for each note */
   note: number;
   text: string;
+  field: { width: number; pad: number; lead: number };
   /** Its ink and its post-it's colour (TYPE_COLORS and MARKER_COLORS in ink.ts) */
   ink: string | null;
   paper: string | null;
@@ -349,6 +350,7 @@ export type EngineActions = {
   goToFlag(): void;
   // the typed note that is open
   typeWords(text: string): void;
+  selectNote(start: number, end: number): void;
   convertNote(): void;
   styleNote(hand: boolean, points: number): void;
   formatNote(style: NoteStyle, start: number, end: number): void;
@@ -359,7 +361,7 @@ export type EngineActions = {
   /** Take hold of it at a place on the screen, carry it along, and lay it down */
   grabNote(x: number, y: number): void;
   carryNote(x: number, y: number): void;
-  layNote(): void;
+  layNote(cancel?: boolean): void;
   foldNote(): void;
   deleteNote(): void;
   closeNote(): void;
