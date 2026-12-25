@@ -839,6 +839,23 @@ input[type="range"]::-moz-range-thumb {
 #typed-note p:not(:empty) {
   padding-top: 6px;
 }
+#typed-note .ask {
+  padding: 6px 4px;
+}
+#typed-note .ask h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+#typed-note .ask p {
+  margin-bottom: 12px;
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+#typed-note .ask .btn {
+  padding: 0 10px;
+}
+
 #typed-note .line {
   min-height: 50px;
   gap: 0;

@@ -298,9 +298,68 @@ defmodule FolioWeb.E2E.TypedTest do
     |> refute_there("#typed-note")
     |> tap(u + 0.05, v + 0.05)
     |> click("#typed-note [aria-label='Delete this note']")
+    |> click("#typed-note [data-act=delete]", "Delete note")
     |> assert_strokes(0)
 
     eventually(fn -> assert [] = Folio.Annotations.list_marks!(book.id, actor: user) end)
+  end
+
+  test "the bin asks first, and Undo brings back the words just typed", context do
+    %{conn: conn, user: user, book: book} = context
+    focused = "document.activeElement.matches"
+
+    conn =
+      conn
+      |> open()
+      |> press("body", "t")
+      |> tap(0.95, 0.4)
+      |> type(@words, "See p. 12")
+      |> press("#typed-note [aria-label='Delete this note']", "Enter")
+      |> assert_has("#typed-note h2", text: "Delete this note?")
+      |> assert_has("#note-words", text: "“See p. 12”")
+      |> wait_until("#{focused}('#typed-note [data-act=keep]')")
+      # Tab stays with the question.
+      |> press("#typed-note [data-act=keep]", "Tab")
+      |> wait_until("#{focused}('#typed-note [data-act=delete]')")
+      |> press("#typed-note [data-act=delete]", "Tab")
+      |> wait_until("#{focused}('#typed-note [data-act=keep]')")
+      # Escape answers the question, and leaves the note open.
+      |> press("#typed-note [data-act=keep]", "Escape")
+      |> refute_there("#typed-note .ask")
+      |> wait_until("#{focused}('#typed-note [aria-label=\"Delete this note\"]')")
+      |> click("#typed-note [aria-label='Delete this note']")
+      |> click("#typed-note [data-act=keep]", "Keep note")
+      |> refute_there("#typed-note .ask")
+      |> press(@words, "Escape")
+      |> refute_there("#typed-note")
+      |> assert_strokes(1)
+
+    assert [%{"t" => "See p. 12"}] = saved(user, book, 1)
+
+    conn
+    |> press("body", "n")
+    |> press(@words, "End")
+    |> type(@words, " and 13")
+    |> evaluate("document.querySelector('#{@words}').value", &send(self(), {:words, &1}))
+
+    assert_received {:words, words}
+    assert words =~ "and 13"
+
+    conn
+    |> click("#typed-note [aria-label='Delete this note']")
+    |> click("#typed-note [data-act=delete]", "Delete note")
+    |> refute_there("#typed-note")
+    |> assert_strokes(0)
+    |> assert_has("#toast.on", text: "Note deleted")
+
+    eventually(fn -> assert [] = Folio.Annotations.list_marks!(book.id, actor: user) end)
+
+    conn
+    |> click("#toast button", "Undo")
+    |> assert_strokes(1)
+    |> refute_there("#toast button")
+
+    eventually(fn -> assert [%{"t" => ^words}] = saved(user, book, 1) end)
   end
 
   test "the keyboard selects words for a Post-it and the mouse resizes it", %{conn: conn} do

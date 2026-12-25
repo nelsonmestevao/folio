@@ -289,6 +289,7 @@ export interface ReaderPart {
   leafWith: Reader["leafWith"];
   spreadPages: Reader["spreadPages"];
   syncFlags: Reader["syncFlags"];
+  undo: Reader["undo"];
   mayWrite: Reader["mayWrite"];
   updateBar: Reader["updateBar"];
 
