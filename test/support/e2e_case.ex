@@ -320,7 +320,7 @@ defmodule FolioWeb.E2ECase do
     {:ok, _} =
       PlaywrightEx.BrowserContext.add_init_script(conn.context_id,
         source: @record_violations,
-        timeout: 5_000
+        timeout: 30_000
       )
 
     # Runs before the browser closes: on_exit callbacks run last-registered first.
@@ -330,7 +330,7 @@ defmodule FolioWeb.E2ECase do
   @doc "What the Content-Security-Policy has blocked so far."
   def csp_violations(conn) do
     {:ok, violations} =
-      PlaywrightEx.Frame.evaluate(conn.frame_id, expression: @read_violations, timeout: 5_000)
+      PlaywrightEx.Frame.evaluate(conn.frame_id, expression: @read_violations, timeout: 30_000)
 
     Enum.uniq(violations)
   end

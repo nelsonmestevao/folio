@@ -146,8 +146,14 @@ jobs:
   e2e:
     name: End-to-End Tests
     runs-on: ubuntu-24.04
-    # A test module may wait 10 minutes for a browser, so a run that hangs shows it late.
-    timeout-minutes: 30
+    timeout-minutes: 20
+
+    # Drawing the shelf takes all of a small machine, so each part has one to
+    # itself and runs one browser at a time.
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
 
     steps:
       - name: ☁️ Checkout repository
@@ -189,12 +195,15 @@ jobs:
         run: mix bun assets x playwright install --only-shell chromium
 
       - name: 🔬 Run the E2E tests
-        run: mix test.e2e --trace
+        env:
+          MIX_TEST_PARTITION: ${{ matrix.partition }}
+        run: mix test.e2e --screenshot --max-cases 1 --partitions 4
 
-      - name: 📤 Upload Playwright traces
+      # Not --trace: recording every step makes a slow machine slower still.
+      - name: 📤 Upload screenshots
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces
+          name: screenshots-${{ matrix.partition }}
           path: tmp/playwright/
           retention-days: 7

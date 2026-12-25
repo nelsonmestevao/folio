@@ -147,7 +147,8 @@ To look into a failure, add `--headed` to see the browser. `--trace` and
 `--screenshot` write to `tmp/playwright/`. The Nix shell brings the browser on
 Linux. Elsewhere, get it once with `mix bun assets x playwright install chromium`.
 
-CI runs three jobs: the two of `mix ci`, and `mix test.e2e`.
+CI runs three jobs: the two of `mix ci`, and `mix test.e2e`, which it splits over
+four machines.
 
 ## Working on the code
 
