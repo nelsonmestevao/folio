@@ -1,0 +1,224 @@
+{
+  "lib/*.ex": {
+    "alternate": "test/{}_test.exs"
+  },
+  "lib/folio/*.ex": {
+    "type": "lib",
+    "template": [
+      "defmodule Folio.{camelcase|capitalize|dot} do",
+      "end"
+    ]
+  },
+  "lib/folio/**/changes/*.ex": {
+    "type": "change",
+    "alternate": "lib/folio/{dirname}.ex",
+    "template": [
+      "defmodule Folio.{dirname|camelcase|capitalize|dot}.Changes.{basename|camelcase|capitalize} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use Ash.Resource.Change",
+      "",
+      "  @impl true",
+      "  def change(changeset, _opts, _context) do",
+      "    changeset",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/folio/**/validations/*.ex": {
+    "type": "validation",
+    "alternate": "lib/folio/{dirname}.ex",
+    "template": [
+      "defmodule Folio.{dirname|camelcase|capitalize|dot}.Validations.{basename|camelcase|capitalize} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use Ash.Resource.Validation",
+      "",
+      "  @impl true",
+      "  def validate(_changeset, _opts, _context) do",
+      "    :ok",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/folio/**/calculations/*.ex": {
+    "type": "calculation",
+    "alternate": "lib/folio/{dirname}.ex",
+    "template": [
+      "defmodule Folio.{dirname|camelcase|capitalize|dot}.Calculations.{basename|camelcase|capitalize} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use Ash.Resource.Calculation",
+      "",
+      "  @impl true",
+      "  def load(_query, _opts, _context), do: []",
+      "",
+      "  @impl true",
+      "  def calculate(records, _opts, _context) do",
+      "    Enum.map(records, fn _record -> nil end)",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/folio/**/preparations/*.ex": {
+    "type": "preparation",
+    "alternate": "lib/folio/{dirname}.ex",
+    "template": [
+      "defmodule Folio.{dirname|camelcase|capitalize|dot}.Preparations.{basename|camelcase|capitalize} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use Ash.Resource.Preparation",
+      "",
+      "  @impl true",
+      "  def prepare(query, _opts, _context) do",
+      "    query",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/folio/**/actions/*.ex": {
+    "type": "action",
+    "alternate": "lib/folio/{dirname}.ex",
+    "template": [
+      "defmodule Folio.{dirname|camelcase|capitalize|dot}.Actions.{basename|camelcase|capitalize} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use Ash.Resource.Actions.Implementation",
+      "",
+      "  @impl true",
+      "  def run(_input, _opts, _context) do",
+      "    :ok",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/folio_web/*.ex": {
+    "type": "web",
+    "template": [
+      "defmodule FolioWeb.{camelcase|capitalize|dot} do",
+      "end"
+    ]
+  },
+  "lib/folio_web/router.ex": {
+    "type": "router"
+  },
+  "lib/folio_web/controllers/*_controller.ex": {
+    "type": "controller",
+    "template": [
+      "defmodule FolioWeb.{camelcase|capitalize|dot}Controller do",
+      "  use FolioWeb, :controller",
+      "end"
+    ]
+  },
+  "lib/folio_web/plugs/*.ex": {
+    "type": "plug",
+    "template": [
+      "defmodule FolioWeb.Plugs.{camelcase|capitalize|dot} do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "",
+      "  import Plug.Conn",
+      "",
+      "  def init(opts), do: opts",
+      "",
+      "  def call(conn, _opts) do",
+      "    conn",
+      "  end",
+      "end"
+    ]
+  },
+  "lib/mix/tasks/*.ex": {
+    "type": "task"
+  },
+  "test/*_test.exs": {
+    "type": "test",
+    "alternate": "lib/{}.ex"
+  },
+  "test/folio/*_test.exs": {
+    "template": [
+      "defmodule Folio.{camelcase|capitalize|dot}Test do",
+      "  use Folio.DataCase, async: true",
+      "end"
+    ]
+  },
+  "test/folio_web/*_test.exs": {
+    "template": [
+      "defmodule FolioWeb.{camelcase|capitalize|dot}Test do",
+      "  use FolioWeb.ConnCase, async: true",
+      "end"
+    ]
+  },
+  "test/folio_web/controllers/*_controller_test.exs": {
+    "template": [
+      "defmodule FolioWeb.{camelcase|capitalize|dot}ControllerTest do",
+      "  use FolioWeb.ConnCase, async: true",
+      "end"
+    ]
+  },
+  "test/support/*.ex": {
+    "type": "support"
+  },
+  "priv/repo/migrations/*.exs": {
+    "type": "migration"
+  },
+  "config/*.exs": {
+    "type": "config"
+  },
+  "config/config.exs": {
+    "type": "config"
+  },
+  "test/e2e/*_test.exs": {
+    "type": "e2e",
+    "template": [
+      "defmodule FolioWeb.E2E.{camelcase|capitalize|dot}Test do",
+      "  @moduledoc \"\"\"",
+      "  \"\"\"",
+      "  use FolioWeb.E2ECase, async: true",
+      "end"
+    ]
+  },
+  "app/components/*.tsx": {
+    "type": "component",
+    "template": [
+      "export function {camelcase|capitalize}() {",
+      "  return null;",
+      "}"
+    ]
+  },
+  "app/hooks/*.ts": {
+    "type": "hook",
+    "template": [
+      "export function {camelcase}() {",
+      "}"
+    ]
+  },
+  "app/engine/*.ts": {
+    "type": "engine",
+    "alternate": "app/engine/{}.test.ts"
+  },
+  "app/engine/*.test.ts": {
+    "type": "test",
+    "alternate": "app/engine/{}.ts",
+    "template": [
+      "import {open} expect, test {close} from \"bun:test\";",
+      "",
+      "import {open}{close} from \"./{basename}.ts\";"
+    ]
+  },
+  "app/lib/*.ts": {
+    "type": "util",
+    "alternate": "app/lib/{}.test.ts"
+  },
+  "app/lib/*.test.ts": {
+    "type": "test",
+    "alternate": "app/lib/{}.ts",
+    "template": [
+      "import {open} expect, test {close} from \"bun:test\";",
+      "",
+      "import {open}{close} from \"./{basename}\";"
+    ]
+  },
+  "assets/css/*.css": {
+    "type": "css"
+  }
+}

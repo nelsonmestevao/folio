@@ -10,6 +10,10 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - `assets/`: the CSS, and the packages for Tailwind and Playwright.
 - `test/`: the Elixir tests. `test/e2e/` has the browser tests.
 
+## Design
+
+- **Follow [DESIGN.md](DESIGN.md) for every change to the interface.** It holds the look, the words and how things behave. Use the colours named in `assets/css/engine.css`, never new ones.
+
 ## Project guidelines
 
 - While you edit, run only the tests you affect: `mix test test/folio/library_test.exs:42`, `mix bun.test lib/marks.test.ts` or `mix test.e2e test/e2e/shelf_test.exs:42`. Use `mix test --failed` to run failed Elixir tests again.
@@ -55,7 +59,7 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 ## Writing
 
 - Write docs, comments, commits and UI text in plain, short English.
-- Start a commit or a pull request's title with `feat:`, `fix:`, `chore:`, `refactor:`, `test:` or `docs:`.
+- Give a commit or a pull request a title that is one plain sentence in the imperative, such as "Keep the session cookie for as long as the token in it". No `feat:` or `fix:` in front. Make one commit for each topic
 
 <!-- usage-rules-start -->
 <!-- ash-start -->

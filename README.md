@@ -152,6 +152,7 @@ CI runs three jobs: the two of `mix ci`, and `mix test.e2e`.
 ## Working on the code
 
 [AGENTS.md](AGENTS.md) says how the code is laid out, and which rules it follows.
+[DESIGN.md](DESIGN.md) says how the app looks and behaves.
 
 Don't run `bun` directly. `mix bun app <command>` and `mix bun assets <command>`
 run the right version in the right folder.
