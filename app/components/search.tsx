@@ -1,10 +1,10 @@
-import type { KeyboardEvent, Ref } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 
 import { Icon } from "@/components/icon";
 import { enterPressed } from "@/hooks/use-focus-inside";
 
 type SearchProps = {
-  ref?: Ref<HTMLInputElement>;
+  ref: RefObject<HTMLInputElement | null>;
   id: string;
   label: string;
   value: string;
@@ -23,8 +23,10 @@ export function Search({ ref, id, label, value, found, onChange, onEnter }: Sear
   }
 
   return (
-    <label className="find">
-      <Icon name="loupe" />
+    <div className="find">
+      <label htmlFor={id}>
+        <Icon name="loupe" />
+      </label>
       <input
         ref={ref}
         type="search"
@@ -42,6 +44,19 @@ export function Search({ ref, id, label, value, found, onChange, onEnter }: Sear
       <span className="n" aria-live="polite">
         {found}
       </span>
-    </label>
+      {value ? (
+        <button
+          type="button"
+          className="ib clear-search"
+          aria-label="Clear search"
+          onClick={() => {
+            onChange("");
+            ref.current?.focus();
+          }}
+        >
+          Clear
+        </button>
+      ) : null}
+    </div>
   );
 }

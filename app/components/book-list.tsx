@@ -20,15 +20,41 @@ export function BookList() {
   // null: a tap goes to a book, and ticks none
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const scroll = useRef<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const several = useRef<HTMLButtonElement>(null);
   const shown = useMemo(() => matching(books, query), [books, query]);
   const yours = shown.filter((b) => b.canEdit);
-  const count = ticked?.size ?? 0;
+  const selected = yours.filter((b) => ticked?.has(b.id));
+  const count = selected.length;
+  const all = count > 0 && count === yours.length;
+  const filter = query.trim();
+  const confirm = asking && count > 0;
+  const remove = `Delete ${count} ${count === 1 ? "book" : "books"}`;
+  const bin = useRef<HTMLButtonElement>(null);
+
+  // If the books are kept, return to the same part of the list.
+  useLayoutEffect(() => {
+    if (confirm || scroll.current === null) return;
+    bin.current?.focus({ preventScroll: true });
+    if (list.current) list.current.scrollTop = scroll.current;
+    scroll.current = null;
+  }, [confirm]);
+
+  // Once, when the list opens. Clearing a filter should not jump to this book again.
+  useLayoutEffect(() => {
+    list.current?.querySelector(".here")?.scrollIntoView({ block: "center" });
+  }, []);
 
   useLayoutEffect(() => {
     if (searched) field.current?.focus();
   }, [searched]);
+
+  function clear() {
+    setQuery("");
+    (ticked ? several : field).current?.focus();
+  }
 
   function go(id: string) {
     // (you are at the shelf now, where Enter opens the book)
@@ -40,39 +66,35 @@ export function BookList() {
     if (!book.canEdit) return;
     const next = new Set(ticked);
     if (!next.delete(book.id)) next.add(book.id);
+    setAsking(false);
     setTicked(next);
-  }
-
-  function tickAll() {
-    const all = yours.map((b) => b.id);
-    setTicked(new Set(all.length === count ? [] : all));
   }
 
   const tools = (
     <>
-      {ticked ? null : (
+      {!ticked ? (
         <Search
           ref={field}
           id="f-books"
           label="Search your books"
           value={query}
-          found={query.trim() ? shown.length : null}
+          found={filter ? shown.length : null}
           onChange={setQuery}
           onEnter={() => (shown[0] ? go(shown[0].id) : field.current && leave(field.current))}
         />
-      )}
-      {count ? (
+      ) : count && !confirm ? (
         <IconButton
           icon="trash"
-          name="Delete the ticked books"
+          ref={bin}
+          name={remove}
           data-act="delete"
-          onClick={() => setAsking(true)}
-        >
-          <b className="count">{count}</b>
-        </IconButton>
+          onClick={() => {
+            scroll.current = list.current?.scrollTop ?? 0;
+            setAsking(true);
+          }}
+        />
       ) : null}
-      {ticked ? <IconButton icon="all" name="Tick all" onClick={tickAll} /> : null}
-      {books.some((b) => b.canEdit) ? (
+      {ticked || yours.length ? (
         <IconButton
           ref={several}
           icon="select"
@@ -92,34 +114,76 @@ export function BookList() {
       id="book-list"
       side="left"
       label="All books"
-      title={`${books.length} ${books.length === 1 ? "book" : "books"}`}
+      title={`${count} selected`}
       titleHidden={!ticked}
       tools={tools}
       back="now-btn"
     >
-      {asking && count ? (
+      {confirm ? (
         <Ask
-          sure="Delete them, for everyone"
-          keep="Keep them"
-          count={count}
-          onYes={() => act().removeBooks([...ticked!])}
-          onNo={() => {
-            setAsking(false);
-            several.current?.focus();
-          }}
+          sure={remove}
+          keep={count === 1 ? "Keep book" : "Keep books"}
+          onYes={() => act().removeBooks(selected.map((b) => b.id))}
+          onNo={() => setAsking(false)}
         >
           Everyone loses {count === 1 ? "this book" : "these books"}. Notes in{" "}
           {count === 1 ? "it" : "them"} can no longer be reached.
         </Ask>
+      ) : ticked ? (
+        <>
+          <div className="line filter">
+            {filter ? (
+              <button
+                type="button"
+                className="btn"
+                aria-label={`Clear filter “${filter}”`}
+                onClick={clear}
+              >
+                <span>{filter}</span>
+                <Icon name="close" />
+              </button>
+            ) : null}
+            <small className="quiet">
+              {shown.length} of {books.length} {books.length === 1 ? "book" : "books"}
+            </small>
+          </div>
+          <div className="line filter">
+            <button
+              type="button"
+              className="btn"
+              disabled={!yours.length}
+              onClick={() => {
+                setAsking(false);
+                setTicked(new Set(all ? [] : yours.map((b) => b.id)));
+              }}
+            >
+              <Icon name="all" />
+              {all
+                ? "Clear selection"
+                : `Select ${yours.length} ${yours.length === 1 ? "book" : "books"}`}
+            </button>
+            {shown.length > yours.length ? <small className="quiet">Only your books</small> : null}
+          </div>
+        </>
       ) : null}
-      <ul className={ticked ? "rows books selecting" : "rows books"}>
-        {shown.map((book) => (
+      {!shown.length && filter ? (
+        <div className="no-books">
+          <Icon name="loupe" />
+          <h3 role="status">No books match “{filter}”</h3>
+          <p className="quiet">Try a different title or author.</p>
+          <button type="button" className="btn main" onClick={clear}>
+            Show all books
+          </button>
+        </div>
+      ) : null}
+      <ul ref={list} className={ticked ? "rows books selecting" : "rows books"}>
+        {(confirm ? selected : shown).map((book) => (
           <Row
             key={book.id}
             book={book}
             here={book.id === here}
             ticked={ticked ? ticked.has(book.id) : null}
-            onTap={() => (ticked ? tick(book) : go(book.id))}
+            onTap={confirm ? undefined : () => (ticked ? tick(book) : go(book.id))}
           />
         ))}
       </ul>
@@ -132,20 +196,14 @@ type RowProps = {
   here: boolean;
   /** null: nothing is ticked now */
   ticked: boolean | null;
-  onTap: () => void;
+  onTap: (() => void) | undefined;
 };
 
 function Row({ book, here, ticked, onTap }: RowProps) {
-  const row = useRef<HTMLLIElement>(null);
   const { spine } = book;
 
-  // (the book you are at, once: when the list opens)
-  useLayoutEffect(() => {
-    if (row.current?.querySelector(".here")) row.current.scrollIntoView({ block: "center" });
-  }, []);
-
   return (
-    <li ref={row} className={ticked ? "picked" : undefined}>
+    <li className={ticked ? "picked" : undefined}>
       <button
         type="button"
         data-id={book.id}
@@ -153,6 +211,7 @@ function Row({ book, here, ticked, onTap }: RowProps) {
         aria-current={here || undefined}
         aria-pressed={ticked ?? undefined}
         aria-disabled={(ticked !== null && !book.canEdit) || undefined}
+        disabled={!onTap}
         onClick={onTap}
       >
         <span className="tick" aria-hidden="true">
@@ -167,7 +226,9 @@ function Row({ book, here, ticked, onTap }: RowProps) {
         </span>
         <span className="w">
           <b>{book.title}</b>
-          {book.author ? <small>{book.author}</small> : null}
+          {book.author || book.shelf ? (
+            <small>{[book.author, book.shelf].filter(Boolean).join(" · ")}</small>
+          ) : null}
         </span>
         {book.read ? (
           <span

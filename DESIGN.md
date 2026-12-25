@@ -46,6 +46,11 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - **Deleting asks first,** in the same place (`confirm.tsx`). The red button names what goes, and the focus starts on the button that keeps it.
 - A field saves when you leave it. There is no button for saving.
 
+## On the shelf
+
+- A search can be cleared in one tap. If nothing matches, show what was typed and a way back to all books.
+- While choosing several books, keep the filter and the number of matches in view. Say how many books you can select. Before deletion, list the chosen books and say who loses them.
+
 ## Toasts
 
 - A toast (`toast.tsx`) says what just happened, in a sentence or two that wrap, so all of it can be read. Only the name beside a progress line is cut short. There is one at a time, and it never takes the focus.

@@ -31,6 +31,7 @@ export type BookRow = {
   id: string;
   title: string;
   author: string;
+  shelf: string | null;
   /** Percent */
   read: number;
   canEdit: boolean;

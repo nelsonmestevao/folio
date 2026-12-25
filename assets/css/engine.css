@@ -1009,6 +1009,22 @@ input[type="range"]::-moz-range-thumb {
 .find[hidden] {
   display: none;
 }
+.find .clear-search {
+  color: var(--fg);
+  font-size: 14px;
+  padding: 0 8px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0 -12px 0 -6px;
+}
+.find label {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding-inline: 11px 8px;
+  margin-inline: -11px -8px;
+  cursor: text;
+}
 .find svg {
   width: 20px;
   height: 20px;
@@ -1435,7 +1451,12 @@ input[type="range"]::-moz-range-thumb {
 .rows.books .here {
   font-weight: 400;
 }
-.books b {
+.books .w b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 500;
 }
 .books small {
@@ -1507,10 +1528,67 @@ input[type="range"]::-moz-range-thumb {
 .confirm .btn {
   flex: 1;
 }
-[data-act="delete"] .count {
-  font-variant-numeric: tabular-nums;
-  margin: 0 10px 0 4px;
-  font-weight: 500;
+.ask .btn {
+  flex: auto;
+  min-height: 44px;
+  height: auto;
+  padding: 6px 12px;
+}
+#book-list .panel-tools .ib {
+  min-width: 44px;
+}
+#book-list .filter {
+  padding: 0 0 8px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#book-list .filter .btn {
+  max-width: 100%;
+  padding: 0 12px;
+}
+#book-list .filter span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#book-list .filter svg {
+  flex: none;
+  width: 18px;
+}
+#book-list .panel-body:has(.selecting) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+}
+#book-list .selecting {
+  overflow-y: auto;
+  min-height: 60px;
+  padding: 2px;
+}
+#book-list .ask {
+  flex: none;
+  margin-bottom: 12px;
+}
+#book-list .selecting button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#book-list .no-books {
+  margin: 20% auto 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.no-books > svg {
+  margin: 0 auto;
+  width: 40px;
+  height: 40px;
+  color: var(--text2);
+}
+#book-list .no-books h3 {
+  margin: 12px 0 6px;
+}
+.no-books p {
+  margin: 0 0 20px;
 }
 .panel-tools [data-act="delete"] {
   color: var(--flag);

@@ -147,10 +147,10 @@ defmodule FolioWeb.E2E.MenusTest do
     |> click("#now-btn")
     |> click("#book-list button[aria-label='Tick several']")
     |> assert_has("#book-list li button[aria-disabled=true]", text: "Theirs")
-    |> click("#book-list button[aria-label='Tick all']")
+    |> click("#book-list .filter button", "Select 1 book")
     |> assert_has("#book-list li.picked", count: 1)
     |> click("#book-list [data-act=delete]")
-    |> click("#book-list button[aria-label='Delete them, for everyone']")
+    |> click("#book-list .ask button", "Delete 1 book")
     |> let_it_play()
     |> wait_until("folio.metas.length === 1")
 
@@ -201,8 +201,39 @@ defmodule FolioWeb.E2E.MenusTest do
     |> open_shelf(1)
     |> press("body", "/")
     |> type("#f-books", "nothing like it")
+    |> assert_has("#book-list [role=status]", text: "No books match “nothing like it”")
     |> press("#f-books", "Enter")
     |> assert_focus("book-list")
+    |> click("#book-list button", "Show all books")
+    |> assert_focus("f-books")
+    |> assert_has("#book-list li", count: 1)
+    |> type("#f-books", "zzz")
+    |> click("#book-list [aria-label='Clear search']")
+    |> assert_focus("f-books")
+    |> assert_has("#book-list li", count: 1)
+  end
+
+  test "selecting matches keeps the filter and clearing it keeps the selection", context do
+    %{conn: conn, user: user} = context
+    for title <- ["Harbour", "The harbour at dusk", "The tide"], do: real_book(user, title: title)
+
+    conn
+    |> open_shelf(3)
+    |> press("body", "/")
+    |> type("#f-books", "harbour")
+    |> click("#book-list [aria-label='Tick several']")
+    |> assert_has("#book-list .filter", text: "2 of 3 books")
+    |> click("#book-list .filter button", "Select 2 books")
+    |> assert_has("#panel-name", text: "2 selected")
+    |> click("#book-list [data-act=delete]")
+    |> assert_has("#book-list .ask button:focus", text: "Keep books")
+    |> assert_has("#book-list .ask button", text: "Delete 2 books")
+    |> click("#book-list .ask button", "Keep books")
+    |> click("#book-list .filter button", "harbour")
+    |> assert_has("#book-list li", count: 3)
+    |> assert_has("#book-list li.picked", count: 2)
+    |> click("#book-list .filter button", "Select 3 books")
+    |> assert_has("#book-list li.picked", count: 3)
   end
 
   test "keys in an open menu don't reach the shelf behind it", %{conn: conn, user: user} do

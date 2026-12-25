@@ -178,6 +178,7 @@ export class UI {
         id: m.id,
         title: m.title,
         author: m.author || "",
+        shelf: m.shelfName ?? null,
         read: share(m),
         canEdit: !!m.canEdit,
         spine: { ...spineSize(app, m), cloth: m.look.cloth, kind: bindingKind(m.look) },
