@@ -18,8 +18,9 @@ defmodule Folio.MixProject do
       consolidate_protocols: Mix.env() != :dev,
       test_coverage: [
         summary: [threshold: 70],
-        # It starts the tests, so it has run before coverage begins
-        ignore_modules: [Mix.Tasks.WithContainers]
+        # The first two start the tests, so they have run before coverage begins.
+        # The third is for the browser tests, which run without coverage.
+        ignore_modules: [Mix.Tasks.WithContainers, Mix.Tasks.Test.E2e, FolioWeb.E2ECase]
       ],
       hex: [
         # Known advisories that don't reach this app. `mix hex.audit` fails on

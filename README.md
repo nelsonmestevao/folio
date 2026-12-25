@@ -7,11 +7,12 @@ sees the same books, and your notes stay yours.
 - **Backend:** [Phoenix](https://www.phoenixframework.org) and
   [Ash](https://ash-hq.org), on PostgreSQL.
 - **Frontend:** React and TypeScript in `app/`, built with Bun and esbuild.
-  Phoenix serves one page, and React draws the rest.
+  Phoenix serves one page, and React starts the engine in `app/engine/`, which
+  draws the shelf and the books with three.js and reads PDFs with pdf.js.
 - **Styling:** Tailwind CSS, in `assets/css/app.css`.
 
-The files at the root of the repo (`index.html`, `js/`, `css/`, `vendor/` and
-the rest) are the old app. They still work on their own until they move over.
+Books still live in one browser, in IndexedDB. The pictures, fonts and typefaces
+that the engine loads are in `priv/static/`.
 
 ## Getting started
 
@@ -61,14 +62,26 @@ mix precommit   # format files and run the checks
 mix ci          # run CI's backend and frontend jobs, without changing files
 mix test        # Elixir tests, against a Postgres container started for the run
 mix bun.test    # frontend tests
+mix test.e2e    # browser tests, in test/e2e/
 ```
 
 Run `mix precommit` after your last edit. `mix ci` shows what CI will say before
 you push: it also checks `mix hex.audit`, the 70% coverage limit and the
-lockfiles. `mix ci.backend` and `mix ci.frontend` run one job each.
+lockfiles. `mix ci.backend` and `mix ci.frontend` run one job each. CI's third job is
+`mix test.e2e`.
 
 The Elixir tests need Docker, but never touch your development database. For
 Docker's startup logs, use `LOG_LEVEL=debug mix test`.
+
+### Browser tests
+
+`mix test.e2e` builds the assets, starts a server on port 4002 and drives
+Chromium. Arguments go on to `mix test`, so `mix test.e2e
+test/e2e/shelf_test.exs` runs one file. To look into a failure, `--headed` shows
+the browser, and `--trace` and `--screenshot` write to `tmp/playwright/`.
+
+The Nix shell brings a browser on Linux. Elsewhere, get one once with
+`mix bun assets x playwright install chromium`.
 
 ### Bun
 

@@ -5,7 +5,7 @@ defmodule FolioWeb do
   # every controller, component and so on. Keep them to imports, uses and
   # aliases. Put a helper function in its own module and import it here.
 
-  def static_paths, do: ~w(assets robots.txt)
+  def static_paths, do: ~w(assets fonts icons manifest.webmanifest media pdfjs robots.txt sw.js)
 
   def router do
     quote do

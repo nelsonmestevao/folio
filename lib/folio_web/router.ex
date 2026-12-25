@@ -9,11 +9,18 @@ defmodule FolioWeb.Router do
   import Oban.Web.Router
   import Phoenix.LiveDashboard.Router
 
-  # Where a page may load content from: only our own server.
+  # Where a page may load content from: only our own server, and what the engine
+  # in app/engine/ needs besides:
+  #
+  # - `style-src-attr 'unsafe-inline'`: its menus and panels are HTML with
+  #   `style` attributes in it. A `<style>` element is still refused.
+  # - `img-src blob:`: the small pictures of a book's pages, and the pictures
+  #   in an EPUB, are images made in the browser.
+  #
   # One literal string, so Sobelow can read it.
   @app_headers %{
     "content-security-policy" =>
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+      "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
   }
 
   # The same, except that LiveDashboard, Oban Web and AshAdmin put inline

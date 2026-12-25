@@ -2,14 +2,15 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 
 ## Project guidelines
 
-- While you edit, run the tests you affect with `mix test path/to/file_test.exs:line` or `mix bun.test components/library.test.tsx`. Use `mix test --failed` to run failed Elixir tests again.
+- While you edit, run the tests you affect with `mix test path/to/file_test.exs:line` or `mix bun.test sw.test.ts`. Use `mix test --failed` to run failed Elixir tests again.
 - Run `mix precommit` after the last edit and fix what it finds. It formats files in place. Claude's Stop hook runs it when files changed since the prompt or the last `mix precommit` that passed. Use `mix ci` to check without changing files.
-- `mix ci` runs the commands of `.github/workflows/ci.yml`. When you add or change a CI step, change it in `ci.yml` and in the alias in `mix.exs`: `test/mix/ci_alias_test.exs` fails when the two differ.
+- `mix ci` runs the commands of the backend and frontend jobs in `.github/workflows/ci.yml`; the third job is `mix test.e2e`. When you add or change a CI step, change it in `ci.yml` and in the alias in `mix.exs`: `test/mix/ci_alias_test.exs` fails when the two differ.
+- Browser tests live in `test/e2e/` and run only with `mix test.e2e`. Start each with `use FolioWeb.E2ECase`, which fails a test when the Content-Security-Policy blocks something.
 - `mix credo` lints the Elixir code with the settings in `.credo.exs`. Fix what it finds; don't turn a check off to get a change through.
 - `mix sobelow --config` looks for security problems. When a finding is a false alarm, put `# sobelow_skip ["Check.Name"]` above the function, with a comment that says why it's safe.
 - Use `Req` for HTTP requests, not `:httpoison`, `:tesla` or `:httpc`.
 - **Never** run `bun` directly. Use `mix bun app` for `app/` and `mix bun assets` for `assets/`, or the `bun.*` aliases in `mix.exs`.
-- Skills in `.claude/skills/` are kept in git. `mix usage_rules.sync` writes `ash-framework` and `phoenix-framework`, and the usage rules at the end of this file, from our dependencies. Run it with `--yes` after you update dependencies. To add to a generated skill, write between its front matter and the `<!-- usage-rules-skill-start -->` line; in this file, write above `<!-- usage-rules-start -->`.
+- Skills in `.claude/skills/` are kept in git. `mix usage_rules.sync` writes `ash-framework`, `phoenix-framework` and `e2e-tests`, and the usage rules at the end of this file, from our dependencies. Run it with `--yes` after you update dependencies. To add to a generated skill, write between its front matter and the `<!-- usage-rules-skill-start -->` line; in this file, write above `<!-- usage-rules-start -->`.
 - The `playwright` npm package in `assets/` is pinned to the version of `playwright-driver` in the nixpkgs that `flake.lock` holds, so the driver and the Nix browser match. Move it only together with nixpkgs. The dev shell shows the version in `PLAYWRIGHT_VERSION`.
 
 ## Backend
@@ -18,12 +19,16 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - Enforce who may read or change something with Ash policies, never only in the UI.
 - `mix ash.codegen` writes the migrations, `app/lib/rpc.ts` and `app/lib/types.ts`. Never edit those two files by hand.
 - `/sysadmin` has LiveDashboard, Oban Web and AshAdmin behind the username and password in `AUTH_USERNAME` and `AUTH_PASSWORD`. It answers 404 while either is missing.
-- The Content-Security-Policy at the top of `FolioWeb.Router` allows only our own server, and no inline scripts or styles. Something a page needs from elsewhere has to be added there.
+- The Content-Security-Policy at the top of `FolioWeb.Router` allows only our own server, no inline scripts and no `<style>` elements. When a page needs more, add it there with a comment that says why.
 
 ## Frontend
 
 - Text from a book (its title, author, outline, file name or look) comes from a stranger. Never build HTML or CSS from it.
 - Tailwind reads its setup from `assets/css/app.css`. Keep the `source(none)` and the `@source` lines, and add one when you put classes in a new folder.
+- `app/engine/` draws the scene. React mounts it once, with `mount` from `app/engine/mount.js`, and leaves its elements alone.
+- `assets/css/engine.css` holds the look of the shelf and the reader. Tailwind's preflight is left out, because it would change that look.
+- esbuild builds three files, set in `config/config.exs`: the app, the typesetting worker and the pdf.js worker. Code finds files in `priv/static/` by a path from the root, like `/media/oak.webp`, so it works after `mix phx.digest` too.
+- `priv/static/pdfjs/` comes from the `pdfjs-dist` package. Copy its `cmaps` and `standard_fonts` again when you update the package.
 - Load code and styles through `app/app.tsx` and `app.css`, never with a `<script>` or `<link>` tag in a template.
 - Tests sit next to the code, as `*.test.ts` or `*.test.tsx`.
 
@@ -263,6 +268,12 @@ _A code generation and project patching framework_
 ## phoenix:phoenix usage
 [phoenix:phoenix usage rules](deps/phoenix/usage-rules/phoenix.md)
 <!-- phoenix:phoenix-end -->
+<!-- phoenix_test_playwright-start -->
+## phoenix_test_playwright usage
+_Execute PhoenixTest cases in an actual browser via Playwright._
+
+[phoenix_test_playwright usage rules](deps/phoenix_test_playwright/usage-rules.md)
+<!-- phoenix_test_playwright-end -->
 <!-- sobelow-start -->
 ## sobelow usage
 _Security-focused static analysis for Elixir & the Phoenix framework_
