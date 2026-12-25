@@ -1,6 +1,6 @@
 // What the page asks the server for, and under which key the answers are kept.
 
-import { queryOptions } from "@tanstack/react-query";
+import type { DataTag, QueryKey, QueryObserverOptions } from "@tanstack/query-core";
 
 import type { AshRpcError } from "./rpc";
 import { buildCSRFHeaders, currentUser, getBook, listBooks } from "./rpc";
@@ -12,6 +12,11 @@ export const keys = {
   outline: (id: string) => ["outline", id] as const,
   file: (id: string, name: FileName) => ["files", id, name] as const,
 };
+
+/** Ties the type of the answer to the key, as React Query's own `queryOptions` does. The engine reads this file too. */
+const queryOptions = <T, const K extends QueryKey>(
+  options: QueryObserverOptions<T, Error, T, T, K> & { queryKey: K; queryFn: () => Promise<T> },
+) => options as typeof options & { queryKey: DataTag<K, T, Error> };
 
 export type FileName = "pdf" | "cover" | "source" | "map";
 

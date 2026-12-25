@@ -42,7 +42,7 @@ config :ash,
   disable_async?: true
 
 # Configure your database. The connection settings are in config/runtime.exs;
-# `mix test` points DATABASE_URL at a throwaway container.
+# `mix test` names a throwaway container in TEST_CONTAINER_URL.
 config :folio, Folio.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2

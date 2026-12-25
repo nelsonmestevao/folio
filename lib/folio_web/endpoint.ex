@@ -30,6 +30,9 @@ defmodule FolioWeb.Endpoint do
     from: :folio,
     gzip: not code_reloading?,
     only: FolioWeb.static_paths(),
+    # `mix phx.digest` puts a hash in the manifest's name. The other files that a
+    # page links to are in folders, which `only` lets through whole.
+    only_matching: ["manifest-"],
     raise_on_missing_only: code_reloading?
 
   # Lets the browser tests share the test process' sandboxed database

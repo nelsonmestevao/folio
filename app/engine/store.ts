@@ -2,7 +2,7 @@
 // only this browser knows of a book is laid over them (lib/local-books.ts). The answers are kept in the query client,
 // which React has too.
 
-import { QueryObserver } from "@tanstack/react-query";
+import { QueryObserver } from "@tanstack/query-core";
 
 import type { Bookmark } from "../lib/bookmarks.ts";
 import {

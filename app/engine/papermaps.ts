@@ -1,10 +1,10 @@
-// The paper itself: each type's sheet as the mill made it, fibre by fibre (tools/textures/paper.py), kept as one grey
+// The paper itself: each type's sheet as the mill made it, fibre by fibre in a simulation, kept as one grey
 // picture of heights. The graphics chip turns that into the maps the pages read (bookmats.ts), once, when a type is
 // first wanted:
 //   near    the fibres, a 6.4 cm square: which way the surface tilts (RG), how high it stands (B)
 //   far     what is broader than a millimetre, 20.5 cm: its tilt (RG), how thick the pulp lies (B), flecks (A: 1 none)
 //   cockle  the slow waves a sheet dries into, 19 cm: their tilt (RG)
-// What was written on before paper, and by whom paper wasn't left white (tools/blender/skins.py), has two pictures: a finer
+// What was written on before paper, and by whom paper wasn't left white, was modelled in Blender and has two pictures: a finer
 // one of its height, and one of its colour (`skin`).
 // What age and hands do to it is in years.ts.
 
@@ -74,7 +74,7 @@ void main() {
   vec2 u = gl_FragCoord.xy / 256.0;
   const float e = 1.0 / 256.0;
   vec2 s = vec2(h(u + vec2(e, 0.0)) - h(u - vec2(e, 0.0)), h(u + vec2(0.0, e)) - h(u - vec2(0.0, e))) / (2.0 * e);
-  gl_FragColor = vec4(0.5 + s * 0.021, 1.0, 0.0); // (B, A: a whole edge, no creases, as years.js has them)
+  gl_FragColor = vec4(0.5 + s * 0.021, 1.0, 0.0); // (B, A: a whole edge, no creases, as years.ts has them)
 }`;
 
 export class PaperMaps {

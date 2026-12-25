@@ -1,4 +1,4 @@
-import { focusManager, QueryClient } from "@tanstack/react-query";
+import { focusManager, QueryClient } from "@tanstack/query-core";
 
 import { retry } from "./queries";
 

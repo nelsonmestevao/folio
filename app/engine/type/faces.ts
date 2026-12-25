@@ -1,4 +1,4 @@
-// A case of type: a face file (tools/type/fonts.py) opened, and words set from it. A word is a row of sorts, each with its
+// A case of type: a face file (/media/type) opened, and words set from it. A word is a row of sorts, each with its
 // place: ligatures made, pairs kerned, small capitals and old-style figures taken where they are asked for. (That ink
 // spreads on paper, and no two letters are alike, is seen to when a page is drawn, as for any PDF: press.ts.)
 

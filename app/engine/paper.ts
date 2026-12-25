@@ -1,7 +1,7 @@
 // Paper: what a book is printed on, and the state it is in.
 //
 // A paper is a type (book wove, bright offset, antique, laid, Bible, newsprint, coated): its own sheet, made fibre by
-// fibre (tools/textures/paper.py, papermaps.ts), and its physical properties from mill data (docs/ANALYSIS.md §16–17).
+// fibre in a simulation (papermaps.ts), and its physical properties from mill data.
 // The settings then move it anywhere: weight (20–300 gsm), surface (glass … very rough), sheen (matte … gloss), shade (brilliant
 // white … deep buff), and the book's condition: age and wear (what they leave on
 // leaves, page block and binding: years.ts; a worn leaf is also softer). A type's own values sit inside those ranges, where the real paper is; the ends are for anything else.
@@ -30,7 +30,7 @@ const BASE = {
 const RELIEF = 0.533;
 
 /**
- * The types, calibrated from measurements (docs/ANALYSIS.md §18). gsm: default weight; bulk: cm³/g (caliper µm =
+ * The types, calibrated from measurements. gsm: default weight; bulk: cm³/g (caliper µm =
  * gsm × bulk); opacity at the default weight; E, m: how stiff it is for its thickness and how heavy, against book wove, when
  * it turns; tint: the sheet's colour,
  * from CIELAB paper whites relative to book wove; tooth: its relief (from roughness: coated ≈ 1 µm PPS, newsprint
@@ -209,8 +209,8 @@ export const PAPER_TYPES: Record<string, PaperType> = {
 };
 
 /**
- * What a book set in an old manner is written on (type/styles.ts), built in Blender from what it is made of
- * (tools/blender/skins.py): besides its relief it has a picture of its own colour, which differs from place to place.
+ * What a book set in an old manner is written on (type/styles.ts), built in Blender from what it is made of:
+ * besides its relief it has a picture of its own colour, which differs from place to place.
  * turned: the back is the lower of two crossed layers (papyrus); flesh: how much plainer a skin is on its inner side;
  * metal: it is dark, and what is on it is gold; bare: nothing shows through from the back.
  */
@@ -348,7 +348,7 @@ function scattering(pile: number, opacity: number) {
 }
 /**
  * How opaque a type is at a weight, and how much a black print on the far side takes from the near one: more through
- * a thin sheet, and more again where the ink has sunk into it (Larsson and Trollsås 1973; docs/ANALYSIS.md §49).
+ * a thin sheet, and more again where the ink has sunk into it (Larsson and Trollsås 1973).
  */
 export function seenThrough(type: string, gsm: number) {
   const T = PAPER_TYPES[type];
@@ -373,7 +373,7 @@ export function fromType(
   return !years || Math.min(...years.map(Number)) <= 1960;
 }
 
-/** What the mill measured on each sheet (tools/textures/paper.py pack): what a full picture's value is worth, in um of height (near, far) and in share of the mass (cloud); how steep the relief is, one standard deviation (slopeNear, slopeFar). */
+/** What was measured on each simulated sheet: what a full picture's value is worth, in um of height (near, far) and in share of the mass (cloud); how steep the relief is, one standard deviation (slopeNear, slopeFar). */
 export type Relief = {
   near: number;
   far: number;
@@ -434,7 +434,7 @@ const SHEETS: Record<string, Relief> = {
     flecks: false,
   },
 };
-// (and what Blender's were: as above, with the mean colour of each, tools/blender/skins_pack.py)
+// (and on the ones made in Blender: as above, with the mean colour of each)
 const SKIN_SHEETS: Record<string, Relief & { mean: string }> = {
   papyrus: {
     near: 13.59,
@@ -745,11 +745,6 @@ export function applyPaper(u: PaperUniforms, r: Paper, pageW: number, pageH: num
   u.paperRough.value = r.roughness;
   u.skinK.value.fromArray(r.skin || [0, 0, 0, 0]);
   u.skinMean.value.set(r.skinMean);
-}
-
-/** Weight label: "80 gsm · 0.16 mm · 95 % opaque". */
-export function describeWeight(r: Paper) {
-  return `${Math.round(r.settings.gsm)} gsm · ${(r.caliper / 1000).toFixed(2)} mm · ${Math.round(r.opacity * 100)} % opaque`;
 }
 
 function num(v: unknown, d: number) {

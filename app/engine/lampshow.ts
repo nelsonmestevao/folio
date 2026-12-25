@@ -1,5 +1,5 @@
 // The lamps themselves: the candle in its chamberstick, the oil lamp, the banker's lamp. They were modelled to size and
-// path-traced in Blender (tools/blender/lamps.py), seen from before the shelf and from over the open book, each once in the
+// path-traced in Blender, seen from before the shelf and from over the open book, each once in the
 // room's light by day and once in nothing but its own; here the two are added, each as strong as it is this moment.
 //
 // The flame is drawn live: a small body of glowing gas that your look passes through, leaning and shivering with the air
@@ -62,7 +62,7 @@ type CardMesh = THREE.Mesh<THREE.BufferGeometry, Shader<CardUniforms>>;
 /** What it needs of the app. */
 type LampApp = { lighting: Lighting; invalidate(): void };
 
-// ------------------------------------------------------------------ how the pictures were taken (lamps.py)
+// ------------------------------------------------------------------ how the pictures were taken
 // In the lamp's own space: x to the right, y away from you (or up the page), z up; centimetres, its foot at 0.
 const TILT = (22 * Math.PI) / 180;
 const VIEWS: Record<"front" | "table", View> = {
@@ -89,7 +89,7 @@ const FRAMES: Record<string, Four> = {
   "oil-table": [-6.2, 7.0, -6.4, 14.4],
   "desk-front": [-10.0, 10.0, -1.4, 23.6],
 };
-// what each file holds, one under the other; side by side: by day, by its flame, how much it hides (lamps_pack.py)
+// what each file holds, one under the other; side by side: by day, by its flame, how much it hides
 const FILES: Record<string, string[]> = {
   "candle-front": ["holder-front", "candle-front"],
   "candle-table": ["holder-table", "candle-table"],

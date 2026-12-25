@@ -1,7 +1,7 @@
 THE TYPEFACES AND WORD-DIVISION TABLES IN THIS FOLDER
 
-Folio's typesetter (js/type) reads these files. Each typeface was cut down to the letters a book needs, brought to one size
-and packed (tools/type/fonts.py, han.py); they carry names of their own ("Folio ...") and are not the original fonts.
+Folio's typesetter (app/engine/type) reads these files. Each typeface was cut down to the letters a book needs, brought to one size
+and packed with a script; they carry names of their own ("Folio ...") and are not the original fonts.
 
 Under the SIL Open Font License 1.1 (below):
   garamond-*        from EB Garamond. Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
@@ -31,7 +31,7 @@ Under the Arphic Public License (below):
                     another size and renamed for Folio in December 2026. They may be used, changed and given on under the
                     same licence, and come without any warranty.
 
-Drawn for Folio (tools/type/hands.py with caps.py, hand.py, kurrent.py, school.py):
+Drawn for Folio with scripts:
   roll-r, minuscule-r, kurrent-r, school-r
 
 Where words may be divided (hyph-*.txt): the pattern files of the TeX users' hyph-utf8 collection (https://github.com/hyphenation/tex-hyphen),

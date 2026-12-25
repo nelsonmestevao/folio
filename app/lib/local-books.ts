@@ -86,17 +86,8 @@ export function loadLocal(id: string): LocalBook {
   }
 }
 
-/** Change some of it. `undefined` takes a field away. */
-export function saveLocal(id: string, patch: LocalBook) {
-  keep(id, { ...loadLocal(id), ...patch });
-}
-
 /** Keep exactly this. */
 export function replaceLocal(id: string, local: LocalBook) {
-  keep(id, local);
-}
-
-function keep(id: string, local: LocalBook) {
   const small = { ...local };
   for (const field of FOUND_AGAIN) delete small[field];
   for (const what of [local, small]) {

@@ -495,5 +495,3 @@ export function createOutbox(deps: OutboxDeps) {
     pending: (bookId?: string) => entriesOf(deps.user(), bookId).length,
   };
 }
-
-export type Outbox = ReturnType<typeof createOutbox>;

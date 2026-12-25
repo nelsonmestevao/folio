@@ -218,7 +218,7 @@ defmodule Folio.MixProject do
       "ecto.seed": ["run priv/repo/seeds.exs"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "ecto.seed"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      "test.run": ["ash.setup --quiet", "test"],
+      "test.run": [&check_test_database/1, "ash.setup --quiet", "test"],
       test: ["with_containers test.run"],
       "bun.deps.get": ["bun assets install", "bun app install"],
       "bun.deps.audit": ["bun assets audit --prod", "bun app audit --prod"],
@@ -252,8 +252,8 @@ defmodule Folio.MixProject do
       ],
       ci: ["ci.frontend", "ci.backend"],
       # The commands of .github/workflows/ci.yml, in the same order. `cmd` runs
-      # a step in its own `mix`. In this one, `ash.codegen` would make the tests
-      # use the dev database, and Mix would not find `hex.audit`.
+      # a step in its own `mix`. In this one, `ash.codegen` would read the config
+      # before the tests have a database, and Mix would not find `hex.audit`.
       "ci.backend": [
         "deps.unlock --check-unused",
         "format --check-formatted",
@@ -263,6 +263,7 @@ defmodule Folio.MixProject do
         "cmd env MIX_ENV=test mix hex.audit",
         "deps.audit",
         "sobelow --config",
+        "cmd env MIX_ENV=prod mix compile --warnings-as-errors",
         "test --cover --all-warnings --warnings-as-errors"
       ],
       "ci.frontend": [
@@ -275,5 +276,20 @@ defmodule Folio.MixProject do
         "bun app test --coverage --coverage-reporter=text"
       ]
     ]
+  end
+
+  # `mix test` starts a database for the run and names it in TEST_CONTAINER_URL,
+  # which config/runtime.exs reads once. This stops a run that has none.
+  defp check_test_database(_args) do
+    Mix.Task.run("app.config")
+
+    unless Application.fetch_env!(:folio, Folio.Repo)[:url] do
+      Mix.raise("""
+      The tests have no database, and never use the one in DATABASE_URL.
+      Run the tests with `mix test`, on its own. It starts one in Docker for the run.
+      """)
+    end
+
+    :ok
   end
 end

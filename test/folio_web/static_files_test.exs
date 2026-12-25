@@ -20,4 +20,14 @@ defmodule FolioWeb.StaticFilesTest do
       assert conn |> recycle() |> get(src) |> response(200)
     end
   end
+
+  # `mix phx.digest` puts a hash in the names of files, and `~p` then links to those.
+  test "a file at the top is there with a hash in its name too", %{conn: conn} do
+    name = "manifest-#{String.duplicate("0", 32)}.webmanifest"
+    path = Application.app_dir(:folio, "priv/static/#{name}")
+    File.write!(path, "{}")
+    on_exit(fn -> File.rm!(path) end)
+
+    assert conn |> get("/#{name}?vsn=d") |> response(200) == "{}"
+  end
 end

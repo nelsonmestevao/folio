@@ -41,21 +41,26 @@ defmodule Mix.CiAliasTest do
   defp alias_commands(name), do: Enum.map(aliases()[name], &as_ci_writes_it/1)
 
   defp as_ci_writes_it("cmd env MIX_ENV=test " <> command), do: command
+  defp as_ci_writes_it("cmd env " <> command), do: command
   defp as_ci_writes_it("bun app " <> args), do: "bun " <> args
   defp as_ci_writes_it("bun assets " <> args), do: "bun #{args} --cwd ../assets"
   defp as_ci_writes_it(task), do: "mix " <> task
 
+  defp env_of(step),
+    do: Enum.map_join(step["env"] || %{}, fn {name, value} -> "#{name}=#{value} " end)
+
   defp jobs, do: YamlElixir.read_from_file!(@workflow)["jobs"]
 
   # Drops what only CI needs: `< /dev/null`, `2>&1` and `| tee coverage.log`.
-  # Leaves out a step with an `if:`, which CI can skip and an alias never does.
+  # Puts a step's own `env:` in front, as the aliases do. Leaves out a step with
+  # an `if:`, which CI can skip and an alias never does.
   defp job_commands(job) do
     for %{"run" => script} = step <- jobs()[job]["steps"],
         not is_map_key(step, "if"),
         line <- String.split(script, "\n", trim: true),
         command = line |> String.split(~r/ (2>&1|\||<)( |$)/) |> hd() |> String.trim(),
         String.starts_with?(command, ["mix ", "bun "]) do
-      command
+      env_of(step) <> command
     end
   end
 end

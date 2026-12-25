@@ -54,6 +54,62 @@ defmodule Folio.RuntimeConfigTest do
     end
   end
 
+  # Each needed variable, and the values that production refuses
+  for {name, values} <- %{
+        "DATABASE_URL" => [nil, ""],
+        "SECRET_KEY_BASE" => [nil, "", String.duplicate("x", 63)],
+        "TOKEN_SIGNING_SECRET" => [nil, "", String.duplicate("x", 63)],
+        "CLOAK_KEY" => [
+          nil,
+          "",
+          "not Base64!",
+          Base.encode64(String.duplicate("x", 16)),
+          Base.encode64(String.duplicate("x", 33))
+        ]
+      },
+      value <- values do
+    test "production does not start when #{name} is #{inspect(value)}" do
+      set(%{unquote(name) => unquote(value)})
+
+      error = assert_raise RuntimeError, fn -> config(:prod) end
+      assert error.message =~ unquote(name)
+      # The message can end up in a log
+      if unquote(value) not in [nil, ""], do: refute(error.message =~ unquote(value))
+    end
+  end
+
+  test "tests have no server to talk to unless mix test started one, whatever else is set" do
+    set(%{
+      "TEST_CONTAINER_URL" => nil,
+      "DATABASE_URL" => "ecto://u:p@localhost/folio_dev",
+      "DB_HOST" => "localhost",
+      "DB_PORT" => "5435"
+    })
+
+    repo = config(:test)[Folio.Repo]
+
+    assert repo[:url] == nil
+    assert repo[:hostname] =~ ~r/\.invalid$/
+    assert_raise Mix.Error, ~r/Run the tests with `mix test`/, fn -> check_database(repo) end
+  end
+
+  test "tests use the database that mix test started" do
+    set(%{"TEST_CONTAINER_URL" => "ecto://u:p@localhost/container"})
+    repo = config(:test)[Folio.Repo]
+
+    assert repo[:url] == "ecto://u:p@localhost/container"
+    assert check_database(repo) == :ok
+  end
+
+  # The first step of the alias that `mix test` ends in
+  defp check_database(repo) do
+    [check | _] = Mix.Project.config()[:aliases][:"test.run"]
+    old = Application.fetch_env!(:folio, Folio.Repo)
+    Application.put_env(:folio, Folio.Repo, repo)
+    on_exit(fn -> Application.put_env(:folio, Folio.Repo, old) end)
+    check.([])
+  end
+
   test "a test run never uses STORAGE_PATH, so it can't touch real files" do
     assert config(:test)[Folio.Storage.Service] == nil
     assert Folio.Storage.Service.root() =~ "tmp/storage/test-"

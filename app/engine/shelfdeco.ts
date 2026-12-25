@@ -25,7 +25,7 @@ function canvas(w: number, h: number) {
 }
 
 // ------------------------------------------------------------------ the boards
-const OAK_LONG = 44; // the oak repeats along the board after so much, and is this deep (tools/textures/oak.py)
+const OAK_LONG = 44; // the oak repeats along the board after so much, and is this deep
 const EDGE = 64 / 576; // the share of its picture that shows the front edge
 let oak: THREE.Texture | null = null;
 function oakPicture(arrived: () => void) {

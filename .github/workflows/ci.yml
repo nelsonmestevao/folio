@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# No job writes to the repository, or needs a secret.
+permissions:
+  contents: read
+
 env:
   MIX_ENV: test
 
@@ -12,6 +16,8 @@ jobs:
   backend:
     name: Backend Tests and Checks
     runs-on: ubuntu-24.04
+    # The first run compiles every package twice, for tests and for production.
+    timeout-minutes: 30
 
     steps:
       - name: ☁️ Checkout repository
@@ -43,6 +49,20 @@ jobs:
       - name: 🕵️ Search security problems
         run: mix sobelow --config
 
+      # The setup above only keeps the build for tests.
+      - name: 🧊 Restore production build cache
+        uses: actions/cache@v5
+        with:
+          path: _build/prod
+          key: prod-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'mix.lock', 'config/config.exs', 'config/prod.exs') }}
+
+      # Production leaves out the packages for development and tests, so code that
+      # still needs one of them only shows here.
+      - name: 🏭 Compile for production
+        env:
+          MIX_ENV: prod
+        run: mix compile --warnings-as-errors
+
       - name: 🔬 Run the tests
         shell: bash # enables pipefail, so failing tests still fail the step
         run: mix test --cover --all-warnings --warnings-as-errors | tee coverage.log
@@ -56,6 +76,7 @@ jobs:
   frontend:
     name: Frontend Tests and Checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     defaults:
       run:
