@@ -76,7 +76,8 @@ export function rowsOf(text: string, cols: number) {
         n += cells(x);
       }
     }
-    finish();
+    // A space that wrapped just before a manual break already ended the line.
+    if (line || !paragraph || start === text.length) finish();
     start++;
   }
   return out;
@@ -181,6 +182,18 @@ export function fieldOf(s: TypedNote) {
 /** (half a letter wider, so that rounding never takes one off) */
 const widthFor = (cols: number, w: number, pad: number) => (cols + 0.5) * ADVANCE * w + 2 * pad;
 
+/** On the page, grow up to the longest line the writer asked for. */
+export function lineWidth(text: string, w: number) {
+  let longest = 0,
+    used = 0;
+  for (const { segment } of letters.segment(plain(text))) {
+    if (segment === "\n") used = 0;
+    else used += cells(segment);
+    longest = Math.max(longest, used);
+  }
+  return Math.max(4 * w, widthFor(longest, w, 0));
+}
+
 /** How high its words make it, as a part of the page's height. `aspect`: the page's width over its height. */
 export function heightOf(s: TypedNote, aspect: number) {
   const n = rowsOf(s.t, colsOf(s)).length;
@@ -279,7 +292,13 @@ const plain = (text: string) =>
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\ufeff]/g, "");
 
 /** The note with these words, or with as many of them as `room` takes. */
-export function withWords(s: TypedNote, text: string, room: Box, aspect: number) {
+export function withWords(original: TypedNote, text: string, room: Box, aspect: number) {
+  const s = original.paper
+    ? original
+    : {
+        ...original,
+        pts: [round4(room.x0), original.pts[1], round4(room.x1), original.pts[3]],
+      };
   const all = [...letters.segment(plain(text))].map((x) => x.segment);
   const fits = (n: number) => {
     const t = all.slice(0, n).join("");
@@ -299,7 +318,7 @@ export function withWords(s: TypedNote, text: string, room: Box, aspect: number)
     }
     n = low;
   }
-  if (!n && !fits(0)) return { note: s, full: true };
+  if (!n && !fits(0)) return { note: original, full: true };
   const note = settled(edited(s, all.slice(0, n).join("")), room, aspect);
   return { note, full: n < all.length };
 }

@@ -5,21 +5,22 @@ import { clamp } from "./anim.ts";
 import { engineState, spots } from "./events.ts";
 import type { PageHit } from "./gestures.ts";
 import { inkSettings, MARKER_COLORS, TYPE_COLORS } from "./ink.ts";
-import { fitNote, whiteAt } from "./note-space.ts";
+import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
 import type { ReaderPart } from "./reader-part.ts";
 import {
   anchorOf,
   begun,
-  type Box,
   boxOf,
   caretLine,
   fieldOf,
   isTyped,
+  lineWidth,
   MOST,
   type NoteStyle,
   postIt,
   resizePostIt,
   settled,
+  SIZE,
   toggleStyle,
   type TypedNote,
   wholePage,
@@ -63,16 +64,11 @@ export class Typing {
     return [...areas, ...(lines ?? []), ...notes.map((n) => boxOf(n, this.ink.aspect))];
   }
 
-  roomFor(page: number, s: TypedNote): Box {
+  written(page: number, s: TypedNote, text: string) {
     const { aspect } = this.ink;
-    if (s.paper) return wholePage(aspect);
-    const b = boxOf(s, aspect);
-    const areas = this.printOf(page);
-    const room =
-      areas && whiteAt(areas, b.x0, b.y0 + s.w * aspect * 0.64, aspect, s.w, b.x1 - b.x0);
-    // Opening a note on a newly set page must never cut off its existing text.
-    if (!room) return b;
-    return { ...room, y0: Math.min(room.y0, b.y0), y1: Math.max(room.y1, b.y1) };
+    return s.paper
+      ? withWords(s, text, wholePage(aspect), aspect)
+      : writeOnPage(this.printOf(page), s, text, aspect);
   }
 
   noteUnder(hit: PageHit | null, near = 0) {
@@ -88,7 +84,12 @@ export class Typing {
     const room = whiteAt(areas, u, v, aspect);
     const ink = inkSettings.typeColor().rgb;
     if (room) return begun(room, v, ink, aspect);
-    const caret = begun({ x0: u, x1: u + 0.52, y0: 0, y1: 1 }, v, ink, aspect);
+    const caret = begun(
+      { x0: u, x1: u + lineWidth("", SIZE.margin), y0: 0, y1: 1 },
+      v,
+      ink,
+      aspect,
+    );
     return fitNote(areas, caret, aspect);
   }
 
@@ -269,11 +270,10 @@ export class Typing {
   }
 
   typeWords(text: string) {
-    const { typing, aspect } = this.ink;
+    const { typing } = this.ink;
     if (!typing) return;
     if (text !== typing.now.t) this.app.sounds.play("key");
-    const room = this.roomFor(typing.page, typing.now);
-    const { note, full } = withWords(typing.now, text, room, aspect);
+    const { note, full } = this.written(typing.page, typing.now, text);
     if (!full || note.t.startsWith(typing.now.t)) this.ink.retype(note);
     this.tellTyping(false, full);
   }
@@ -286,11 +286,11 @@ export class Typing {
   }
 
   styleNote(hand: boolean, points: number) {
-    const { typing, aspect } = this.ink;
+    const { typing } = this.ink;
     if (!typing) return;
     const { now, page } = typing;
     const changed = { ...now, hand, w: +(clamp(points, 5, 18) / 432).toFixed(5) };
-    const { note, full } = withWords(changed, now.t, this.roomFor(page, now), aspect);
+    const { note, full } = this.written(page, changed, now.t);
     if (!full) this.ink.retype(note);
     this.tellTyping(false, full);
   }
@@ -317,12 +317,7 @@ export class Typing {
     }
     const t = now.t.trimEnd();
     if (t !== now.t) {
-      const { note, full } = withWords(
-        now,
-        t,
-        this.roomFor(this.ink.typing.page, now),
-        this.ink.aspect,
-      );
+      const { note, full } = this.written(this.ink.typing.page, now, t);
       if (!full) this.ink.retype(note);
     }
     this.held = null;

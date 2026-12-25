@@ -56,6 +56,32 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_strokes(0)
   end
 
+  test "a long line fills the blank margin until Shift+Enter", context do
+    %{conn: conn, user: user, book: book} = context
+    line = "one two three four five six seven eight nine ten eleven twelve thirteen"
+
+    conn
+    |> open()
+    |> press("body", "t")
+    |> tap(0.08, 0.05)
+    |> type(@words, line)
+    |> wait_until("""
+    (() => {
+      const {pts: [x,y,right,bottom], w} = folio.reader.ink.typing.now;
+      return right - x > 0.65 && bottom - y < w;
+    })()
+    """)
+    |> press(@words, "Shift+Enter")
+    |> type(@words, "Next line")
+    |> assert_clear("folio.reader.ink.typing.now")
+    |> press(@words, "Escape")
+    |> assert_strokes(1)
+
+    assert [%{"t" => text, "pts" => [_, y, _, bottom], "w" => w}] = saved(user, book, 1)
+    assert text == line <> "\nNext line"
+    assert_in_delta bottom - y, 2 * 1.28 * w * book.aspect, 0.0001
+  end
+
   test "a typewriter note keeps its ink, hand, size and formatting on the page", context do
     %{conn: conn, user: user, book: book} = context
 
