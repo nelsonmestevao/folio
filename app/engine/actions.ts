@@ -103,6 +103,7 @@ export function actionsOf(app: App): EngineActions {
     },
     saveBackup: () => void app.backUp(),
     pickBackup: () => app.pickBackup(),
+    answerRestore: (answer) => app.answerRestore?.(answer),
 
     tapLight: (id) => ui.lamp.tap(id),
     setLight(id, key, value) {

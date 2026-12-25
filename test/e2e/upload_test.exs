@@ -194,11 +194,119 @@ defmodule FolioWeb.E2E.UploadTest do
     |> back_up()
     |> close_and_remove()
     |> evaluate("void folio.bringBack(window.kept)")
+    |> click("#restore .main", "Add 1 book")
 
     eventually(fn -> wait_until(conn, "!window.kept && folio.metas.length === 1") end)
+    # The settings came along, so the page loaded anew. It still says what came back.
+    assert_has(conn, "#toast.on", text: "1 added")
     new = with_notes(user, 1)
     assert new.id != old.id
     assert new.fingerprint == old.fingerprint
+  end
+
+  describe "before a backup's books are added for everyone" do
+    setup %{conn: conn, user: user} do
+      mine = own_text()
+
+      conn
+      |> add_file(mine)
+      |> assert_has("#toast.on", text: "1 added")
+      |> evaluate("localStorage.setItem('folio.trial', 'mine')")
+
+      other = user()
+      theirs = real_book(other, title: "Not mine")
+
+      conn
+      |> visit(~p"/")
+      |> stop_drawing()
+      |> wait_until("folio.metas.length === 2")
+      |> evaluate("void (folio.metas.find((m) => !m.canEdit).openedAt = Date.now())")
+
+      backup = backup_of(conn)
+      [book] = Enum.filter(Folio.Library.list_books!(), &(&1.uploader_id == user.id))
+      %{backup: backup, mine: book, theirs: theirs, other: other}
+    end
+
+    # As if it were another browser
+    defp forget_all(conn) do
+      conn
+      |> evaluate("localStorage.clear()")
+      |> visit(~p"/")
+      |> stop_drawing()
+      |> wait_until("folio.metas")
+    end
+
+    test "it asks, and says how many and whose", context do
+      %{conn: conn, user: user, backup: backup, mine: mine, theirs: theirs, other: other} =
+        context
+
+      Folio.Library.delete_book!(mine, actor: user)
+      Folio.Library.delete_book!(theirs, actor: other)
+
+      conn
+      |> forget_all()
+      |> bring_back(backup)
+      |> assert_has("#restore", text: "Everyone who opens Folio will see 2 books")
+      |> assert_has("#restore", text: "Your notes stay yours")
+      |> assert_has("#restore", text: "1 of them was added by someone else")
+
+      assert [] = Folio.Library.list_books!()
+
+      conn |> click("#restore .main", "Add 2 books") |> assert_has("#toast.on", text: "2 added")
+      assert [_, _] = Folio.Library.list_books!()
+    end
+
+    test "someone who says no still gets the rest", context do
+      %{conn: conn, user: user, backup: backup, mine: mine} = context
+      Folio.Library.delete_book!(mine, actor: user)
+
+      conn
+      |> forget_all()
+      |> bring_back(backup)
+      |> assert_has("#restore", text: "1 book")
+      |> refute_has("#restore", text: "someone else")
+      |> click("#restore .btn", "Only what is mine")
+      |> assert_has("#toast.on", text: "1 not added")
+      |> evaluate("localStorage.getItem('folio.trial')", &assert(&1 == "mine"))
+      |> wait_until("folio.metas.length === 1 && folio.metas[0].openedAt > 0")
+
+      assert [%{title: "Not mine"}] = Folio.Library.list_books!()
+    end
+
+    test "someone who closes the question gets nothing", context do
+      %{conn: conn, user: user, backup: backup, mine: mine} = context
+      Folio.Library.delete_book!(mine, actor: user)
+
+      conn
+      |> forget_all()
+      |> bring_back(backup)
+      |> assert_has("#restore")
+      |> press("#restore", "Escape")
+      |> refute_there("#restore")
+      |> evaluate("localStorage.getItem('folio.trial')", &assert(&1 == nil))
+      # (the next one has its turn)
+      |> bring_back(backup)
+      |> assert_has("#restore")
+
+      assert [_] = Folio.Library.list_books!()
+    end
+
+    test "it asks nothing when all of them are here", %{conn: conn, backup: backup} do
+      conn
+      |> forget_all()
+      |> bring_back(backup)
+      |> assert_has("#toast.on", text: "2 already here", timeout: 10_000)
+      |> refute_there("#restore")
+    end
+  end
+
+  test "bringing a backup back asks to sign in before it asks for the file", %{conn: conn} do
+    conn
+    |> clear_cookies()
+    |> visit(~p"/")
+    |> assert_has("#account a")
+    |> evaluate("folio.pickBackup()")
+    |> assert_has("#toast.on a", text: "Sign in")
   end
 
   describe "a text that is set in another way" do
@@ -270,6 +378,7 @@ defmodule FolioWeb.E2E.UploadTest do
       |> close_and_remove()
       |> evaluate("void (window.kept = true)")
       |> bring_back(broken)
+      |> click("#restore .main", "Add 1 book")
 
       # (the settings come along, and the page loads anew)
       eventually(fn -> wait_until(conn, "!window.kept && folio.metas.length === 1") end)
@@ -296,6 +405,7 @@ defmodule FolioWeb.E2E.UploadTest do
     # (a shelf of your own: the page doesn't load anew for the settings)
     |> evaluate("void folio.shelves.push({ id: 'x', name: 'X' })")
     |> bring_back(bad)
+    |> click("#restore .main", "Add 1 book")
     |> assert_has("#toast.on", text: "1 added")
     |> evaluate("void folio.ui.openDetails(folio.metas[0])")
     |> assert_has("#d-outline li", text: "One")
@@ -348,6 +458,7 @@ defmodule FolioWeb.E2E.UploadTest do
       conn
       |> evaluate("folio.metas.length", &assert(&1 == 0))
       |> bring_back(backup)
+      |> click("#restore .main", "Add 1 book")
       |> assert_has("#toast.on", text: "already here")
       |> wait_until("folio.metas[0].text.style === 'typescript'")
 
@@ -368,6 +479,7 @@ defmodule FolioWeb.E2E.UploadTest do
       conn
       |> evaluate("void (window.cut = true)")
       |> bring_back(backup)
+      |> click("#restore .main", "Add 1 book")
       |> assert_has("#toast.on", text: "The list of books could not be read")
 
       assert [book] = Folio.Library.list_books!()
@@ -391,6 +503,7 @@ defmodule FolioWeb.E2E.UploadTest do
     |> assert_has("#toast.on", text: "1 book saved")
     |> evaluate("folio.ui.openSettings()")
     |> assert_has("#panel", text: "the books that you added, opened here or wrote in")
+    |> assert_has("#st-keep", text: "notes that wait to be sent")
   end
 
   describe "without the server" do
@@ -443,6 +556,7 @@ defmodule FolioWeb.E2E.UploadTest do
       |> wait_until("folio.metas.length === 0")
       |> evaluate(@one_upload)
       |> evaluate("void folio.bringBack(window.kept)")
+      |> click("#restore .main", "Add 2 books")
       |> assert_has("#toast.on", text: "The server could not be reached")
       |> wait_until("folio.shelf.entries.length === 1")
     end

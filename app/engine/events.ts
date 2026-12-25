@@ -82,6 +82,19 @@ export type UploadsState = {
   items: UploadItem[];
 };
 
+/** A backup is to be brought back, and would add books for everyone: is that all right? */
+export type RestoreAsk = {
+  adds: number;
+  /** … of these, how many someone else had added */
+  others: number;
+  /** Books in it that are on the shelf already */
+  here: number;
+  /** The settings and the shelves come along */
+  fresh: boolean;
+};
+/** null: nothing comes back */
+export type RestoreAnswer = "all" | "mine" | null;
+
 /** The first page of a text, set in one way. */
 export type Sample = {
   canvas: HTMLCanvasElement;
@@ -232,6 +245,7 @@ export type EngineState = {
   /** What was looked for in the open book, to step through while its panel is shut (`at`: -1 before the first step) */
   finder: { q: string; at: number; count: number } | null;
   uploads: UploadsState;
+  restore: RestoreAsk | null;
   notes: NotesState;
 };
 
@@ -368,6 +382,7 @@ export type EngineActions = {
   dropUpload(id: number): void;
   startUploads(choice: TextChoice): void;
   retryUploads(): void;
+  answerRestore(answer: RestoreAnswer): void;
   /** How texts were set the last time */
   lastChoice(): TextChoice;
   sample(id: number, choice: TextChoice): Promise<Sample>;
@@ -465,6 +480,7 @@ export const engineState = createState<EngineState>({
   dropping: false,
   finder: null,
   uploads: { open: false, running: false, signedOut: false, items: [] },
+  restore: null,
   notes: { waiting: 0, late: false, signedOut: false, refused: [] },
 });
 

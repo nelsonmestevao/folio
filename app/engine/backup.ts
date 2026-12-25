@@ -2,6 +2,7 @@
 // opened without Folio, too), the texts and EPUBs books were made from here, and library.json with everything Folio knows about them: titles, covers, shelves, where
 // you were, bookmarks, all you marked and wrote, and the settings. Bringing one back never takes anything away.
 import { bookmarksOf, isColour, safeLook } from "../lib/local-books.ts";
+import { shorten } from "../lib/messages.ts";
 import { tooFull } from "../lib/notes.ts";
 import { fingerprintOf, mapFrom, mapToJson, outlineFor } from "../lib/upload.ts";
 import { loadShelves, saveShelves, type Shelf } from "./arrange.ts";
@@ -15,7 +16,8 @@ import { unzip, zip } from "./zip.ts";
 
 /** What a book was made from, as paths in the file. */
 type MadePaths = { src: string; srcName: string; map?: string };
-type BackedUp = BookMeta & { file: string; made?: MadePaths };
+/** by: who added it, as the server knows them. Older backups don't say. */
+type BackedUp = BookMeta & { file: string; made?: MadePaths; by?: string | null };
 /** library.json. (Whoever brings a file back may have changed it.) */
 type Library = {
   folio: number;
@@ -69,7 +71,7 @@ export async function makeBackup(metas: BookMeta[], step: Step = () => {}) {
     // (what the server says of a book for whoever asks is no part of it)
     const { canEdit: _, markedPages: _1, bookmarkCount: _2, ...meta } = m;
     const outline = m.outline ?? (await store.getOutline(m.id));
-    const book: BackedUp = { ...meta, outline, file: `PDFs/${name}.pdf` };
+    const book: BackedUp = { ...meta, outline, file: `PDFs/${name}.pdf`, by: store.addedBy(m.id) };
     if (kept.src) {
       // (what it was made from, and where each line of it stands: to be set again in another way)
       const ext = (kept.srcName.match(/\.\w+$/) || [".txt"])[0].toLowerCase();
@@ -122,9 +124,52 @@ export async function openBackup(file: Blob): Promise<Backup | null> {
   }
 }
 
+/** What bringing a backup back would do. */
+export type Plan = {
+  /** For each book: what tells its files from others */
+  prints: (string | null | undefined)[][];
+  /** How many books would be added to the shelf, for everyone */
+  adds: number;
+  /** … of these, how many someone else had added */
+  others: number;
+  /** How many are on the shelf already */
+  here: number;
+};
+
+const byPrint = (metas: BookMeta[]) =>
+  new Map(metas.flatMap((m): [string, BookMeta][] => (m.fingerprint ? [[m.fingerprint, m]] : [])));
+
+/** Look before anything is sent. (The fingerprint in a backup is of another kind, or anyone's word: the files are asked.) */
+export async function planRestore(
+  { parts, lib }: Backup,
+  metas: BookMeta[],
+  step: Step = () => {},
+): Promise<Plan> {
+  const plan: Plan = { prints: [], adds: 0, others: 0, here: 0 };
+  const here = byPrint(metas);
+  const seen = new Set<string>();
+  for (const [i, { file, made, title, by }] of lib.books.entries()) {
+    step(i, lib.books.length, title);
+    const pdf = parts.get(file);
+    const text = made && parts.get(made.src);
+    const prints = pdf ? await Promise.all([text, pdf].map((x) => x && fingerprintOf(x))) : [];
+    plan.prints.push(prints);
+    if (!pdf || prints.some((p) => p && seen.has(p))) continue;
+    for (const p of prints) if (p) seen.add(p);
+    if (prints.some((p) => p && here.has(p))) plan.here++;
+    else {
+      plan.adds++;
+      if (by && by !== store.me()) plan.others++;
+    }
+  }
+  return plan;
+}
+
 type Restored = {
   added: BookMeta[];
   joined: number;
+  /** Books that were not added, because you said so */
+  left: number;
   /** Titles of books whose PDF is missing from the file */
   lost: string[];
   /** What else did not come back, and why */
@@ -138,18 +183,21 @@ type Restored = {
 /**
  * Bring a backup back. A book is known by its file: one that is on the shelf already keeps what it has, and gets what is
  * only in the backup: your marks on pages without any, your bookmarks and their names; your place is the one you read at
- * last. The others are added. `fresh`: you have nothing of your own in this browser yet, so the settings come along.
+ * last. The others are added, unless `add` is false. `fresh`: you have nothing of your own in this browser yet, so the
+ * settings come along.
  * `metas` are changed in place.
  */
 export async function restoreBackup(
   { parts, lib }: Backup,
   metas: BookMeta[],
+  { prints: all }: Plan,
+  { add, fresh }: { add: boolean; fresh: boolean },
   step: Step = () => {},
-  fresh = false,
 ): Promise<Restored> {
   const res: Restored = {
     added: [],
     joined: 0,
+    left: 0,
     lost: [],
     problems: [],
     settings: false,
@@ -167,16 +215,20 @@ export async function restoreBackup(
     return shelfOf.get(id)!;
   };
   if (fresh) for (const s of lib.shelves || []) if (s && s.id) shelfFor(s.id, s.name);
-  const here = new Map(
-    metas.flatMap((m): [string, BookMeta][] => (m.fingerprint ? [[m.fingerprint, m]] : [])),
-  );
+  const here = byPrint(metas);
   let i = 0;
-  for (const { file, made, ...kept } of lib.books) {
+  for (const { file, made, by: _, ...kept } of lib.books) {
     const at = i++;
     step(at, lib.books.length, kept.title);
     const pdf = parts.get(file);
     if (!pdf) {
       res.lost.push(kept.title);
+      continue;
+    }
+    const prints = all[at];
+    let mine = prints.map((p) => p && here.get(p)).find((m) => !!m);
+    if (!mine && !add) {
+      res.left++;
       continue;
     }
     const s = shelfFor(kept.shelf, kept.shelfName);
@@ -192,9 +244,6 @@ export async function restoreBackup(
     const marks: Marks = new Map((lib.marks || {})[was.id] || []);
     const text = made && parts.get(made.src);
     const map = await mapIn(parts, made);
-    // (the fingerprint in the backup is of another kind, or anyone's word: the files themselves are asked)
-    const prints = await Promise.all([text, pdf].map((x) => x && fingerprintOf(x)));
-    let mine = prints.map((p) => p && here.get(p)).find((m) => !!m);
     try {
       if (!mine) {
         // (copies: slices of the chosen file would be gone with it)
@@ -224,10 +273,10 @@ export async function restoreBackup(
         throw err;
       }
       console.error("restore", was.title, err);
-      res.problems.push(`${was.title}: ${(err as Error).message}`);
+      res.problems.push(`${shorten(was.title)}: ${(err as Error).message.replace(/\.$/, "")}`);
     }
   }
-  if (fresh && res.added.length + res.joined) {
+  if (fresh && (res.added.length + res.joined || !add)) {
     for (const [k, v] of Object.entries(lib.settings || {}))
       if (k.startsWith("folio.") && !NOT_KEPT.test(k)) localStorage.setItem(k, v);
     res.settings = true;
@@ -252,7 +301,7 @@ async function sendNotes(mine: BookMeta, was: BookMeta, marks: Marks, res: Resto
   const full = pages.filter(tooFull).length;
   if (full)
     res.problems.push(
-      `${mine.title}: ${full} ${full === 1 ? "page has" : "pages have"} too many marks`,
+      `${shorten(mine.title)}: ${full} ${full === 1 ? "page has" : "pages have"} too many marks`,
     );
 }
 
@@ -270,7 +319,9 @@ async function join(
     if (!own?.map || !theirs.map) {
       // (on these pages they would stand beside other words)
       if (marks.size || was.bookmarks?.length)
-        res.problems.push(`${mine.title}: it is set in another way here, so its notes don’t fit`);
+        res.problems.push(
+          `${shorten(mine.title)}: it is set in another way here, so its notes don’t fit`,
+        );
       return;
     }
     const doc = await openPdf(await own.blob.arrayBuffer());

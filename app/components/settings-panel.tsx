@@ -121,7 +121,8 @@ function Storage({ hasBooks }: { hasBooks: boolean }) {
       {/* (the browser may clear it all unless the app is on the Home Screen) */}
       {kept === false ? (
         <p className="quiet" id="st-keep">
-          Add Folio to the Home Screen to keep your books safe.
+          This browser may forget your shelves, your place in each book, and notes that wait to be
+          sent. It is less likely to if you add Folio to the Home Screen.
         </p>
       ) : null}
     </section>
