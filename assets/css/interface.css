@@ -4,7 +4,7 @@
 /* (these take the focus so that the keyboard is in the right place, not because they do something) */
 .panel:focus,
 .pop:focus,
-#uploads-title:focus {
+.sheet h2:focus {
   outline: none;
 }
 
@@ -123,8 +123,8 @@
   margin-top: 14px;
 }
 
-/* ------------------------------------------------------------------ adding books */
-#uploads {
+/* ------------------------------------------------------------------ adding books, and bringing a backup back */
+.sheet {
   width: min(600px, calc(100vw - 20px));
   max-width: none;
   max-height: calc(100dvh - var(--t) - var(--b) - 20px);
@@ -136,12 +136,12 @@
   box-shadow: var(--lift);
   overflow: hidden;
 }
-#uploads[open] {
+.sheet[open] {
   display: flex;
   flex-direction: column;
   animation: pop 0.2s ease-out;
 }
-#uploads::backdrop {
+.sheet::backdrop {
   background: rgba(0, 0, 0, 0.32);
 }
 .sheet-body {
@@ -153,6 +153,9 @@
 }
 .sheet-body > p {
   margin: 0;
+}
+#restore p + p {
+  margin-top: 12px;
 }
 .sheet-body > .summary {
   margin: 4px 0;
@@ -352,7 +355,7 @@
 /* ------------------------------------------------------------------ for a finger: 44 px each way */
 @media (pointer: coarse) {
   #account .ib,
-  #uploads .ib,
+  .sheet .ib,
   #ap-shelves .move {
     min-width: 44px;
     min-height: 44px;

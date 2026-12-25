@@ -8,6 +8,7 @@ import { FlagTip } from "@/components/flag-tip";
 import { GoToPage } from "@/components/go-to-page";
 import { InkTools } from "@/components/ink-tools";
 import { PickedWords } from "@/components/picked-words";
+import { RestoreDialog } from "@/components/restore-dialog";
 import { RoomPanel } from "@/components/room-panel";
 import { SettingsPanel } from "@/components/settings-panel";
 import { AddMenu, ArrangeMenu } from "@/components/shelf-menu";
@@ -19,11 +20,12 @@ import { useEngine } from "@/hooks/use-engine";
 
 /** Whatever is open over the room now. The engine says what (engine/events.ts); each part asks for the rest itself. */
 export function Interface() {
-  const { menu, panel, empty, uploading, dropping } = useEngine((s) => ({
+  const { menu, panel, empty, uploading, restore, dropping } = useEngine((s) => ({
     menu: s.menu,
     panel: s.panel,
     empty: s.count === 0 && s.mode === "shelf",
     uploading: s.uploads.open,
+    restore: s.restore,
     dropping: s.dropping,
   }));
 
@@ -46,6 +48,7 @@ export function Interface() {
       <FlagTip />
       {empty ? <EmptyShelf /> : null}
       {uploading ? <UploadDialog /> : null}
+      {restore ? <RestoreDialog ask={restore} /> : null}
       {dropping ? <DropHint /> : null}
       <Toast />
     </>

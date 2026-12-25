@@ -3,6 +3,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as THREE from "three";
 
+import { shorten } from "../lib/messages.ts";
 import { signedOut } from "../lib/queries.ts";
 import { actionsOf } from "./actions.ts";
 import {
@@ -18,14 +19,14 @@ import {
   sortBooks,
 } from "./arrange.ts";
 import type { GroupKey, OrderKey, Shelf as OwnShelf } from "./arrange.ts";
-import { makeBackup, openBackup, restoreBackup, yoursOf } from "./backup.ts";
+import { makeBackup, openBackup, planRestore, restoreBackup, yoursOf } from "./backup.ts";
 import { loadBindings, setDefaultBinding } from "./binding.ts";
 import type { BindingKind } from "./binding.ts";
 import { restyleBookMaterials } from "./book3d.ts";
 import { edgesPicture } from "./bookmats.ts";
 import { COVER_V, coverCut, judgeCover } from "./cover.ts";
 import { engineState, giveActions } from "./events.ts";
-import type { RefusedNote } from "./events.ts";
+import type { RefusedNote, RestoreAnswer, RestoreAsk } from "./events.ts";
 import { loadFonts } from "./fonts.ts";
 import { UI } from "./interface.ts";
 import { isField, isForControl, isPressed, MENUS, TYPED } from "./keys.ts";
@@ -155,6 +156,17 @@ const READING_KEYS = new Set([
 /** The first two of a list, and how many more there are */
 const some = (all: string[]) =>
   all.length > 2 ? [...all.slice(0, 2), `and ${all.length - 2} more`] : all;
+
+/** Something to say once the page has loaded again */
+const SAY = "folio.say";
+function keepForReload(words: string, ms: number) {
+  try {
+    sessionStorage.setItem(SAY, JSON.stringify({ words, ms }));
+  } catch {
+    // (it is not said then)
+  }
+}
+
 /** The largest file (bytes) that is fetched only to see the colour of its pages */
 const FETCHED_TO_MEASURE = 20e6;
 /** An error in words. */
@@ -221,6 +233,8 @@ export class App {
   paperPrepT?: Timer;
   backing?: boolean;
   importing?: number;
+  /** Answers the question before a backup is brought back, while it is open */
+  answerRestore?: ((answer: RestoreAnswer) => void) | null;
   imports?: Promise<void>;
   importT?: Timer | 0;
   uploads: Uploads;
@@ -338,6 +352,7 @@ export class App {
     engineState.set({ ready: true });
     await this.loadLibrary();
     this.openAsked();
+    this.sayKept();
     store.watchBooks((what) => this.onBooks(what));
     this.lighting.restore(); // the room light left on last time
     this.ui.syncLight();
@@ -500,6 +515,19 @@ export class App {
     this.openBookById(id);
   }
 
+  /** What was still to say when the page loaded anew */
+  sayKept() {
+    try {
+      const kept = sessionStorage.getItem(SAY);
+      sessionStorage.removeItem(SAY);
+      if (!kept) return;
+      const { words, ms } = JSON.parse(kept);
+      this.ui.toast(words, ms);
+    } catch {
+      // (a browser that keeps nothing has nothing to say)
+    }
+  }
+
   /** Something did not work: say why, or ask to sign in if that is why. */
   failed(what: string, err: unknown) {
     if (signedOut(err)) this.ui.askSignIn(`${what} Sign in again`);
@@ -508,7 +536,7 @@ export class App {
 
   noteRefused(what: string, why: string, bookId: string) {
     const title = this.metas.find((m) => m.id === bookId)?.title ?? "a book that is gone";
-    this.ui.toast(`Your ${what} in “${title}” could not be saved. ${why}`, 9000);
+    this.ui.toast(`Your ${what} in “${shorten(title)}” could not be saved. ${why}`, 9000);
   }
 
   /** What waits to be sent, and what will not go: the account menu shows it. */
@@ -1350,30 +1378,48 @@ export class App {
       this.saveNow();
       // (the shelf is everyone's: the settings come along only where you have nothing of your own yet)
       const fresh = !this.shelves.length && !this.metas.some((m) => m.openedAt);
-      const res = await restoreBackup(
-        back,
-        this.metas,
-        (i, n, title) => this.ui.toast(title, 60000, (i + 0.5) / n),
-        fresh,
-      );
-      if (res.settings && !res.problems.length) {
+      const step = (i: number, n: number, title: string) =>
+        this.ui.toast(title, 60000, (i + 0.5) / n);
+      const plan = await planRestore(back, this.metas, step);
+      this.ui.hideToast();
+      const { adds, others, here } = plan;
+      const answer = adds ? await this.askRestore({ adds, others, here, fresh }) : "all";
+      if (!answer) return;
+      const add = answer === "all";
+      const res = await restoreBackup(back, this.metas, plan, { add, fresh }, step);
+      const counts = [
+        add && `${res.added.length} added`,
+        res.joined && `${res.joined} already here`,
+        res.left && `${res.left} not added`,
+        res.lost.length && `missing: ${some(res.lost.map((title) => shorten(title))).join(", ")}`,
+      ].filter(Boolean);
+      const words = [counts.join(", "), ...some(res.problems)].join(". ");
+      const ms = res.lost.length || res.problems.length ? 12000 : 3000;
+      if (res.settings) {
+        keepForReload(words, ms);
         location.reload(); // (the settings came along: they count from the start)
         return;
       }
       this.shelves = loadShelves();
-      const parts = [`${res.added.length} added`];
-      if (res.joined) parts.push(`${res.joined} already here`);
-      if (res.lost.length)
-        parts.push(
-          `missing: ${res.lost.slice(0, 2).join(", ")}${res.lost.length > 2 ? ` and ${res.lost.length - 2} more` : ""}`,
-        );
-      parts.push(...some(res.problems));
-      this.ui.toast(parts.join(", "), res.lost.length || res.problems.length ? 12000 : 3000);
+      this.ui.toast(words, ms);
       if (this.reader.isOpen) {
         this.metas = await store.listBooks();
         this.libraryDirty = true;
         if (res.marked.includes(this.reader.meta.id)) await this.reader.loadNotes();
       } else await this.loadLibrary(res.added.length ? res.added[res.added.length - 1].id : null);
+    });
+  }
+
+  /** Its books would be on everyone's shelf: nothing is sent before you say so (restore-dialog.tsx). */
+  askRestore(ask: RestoreAsk) {
+    this.ui.closePopovers();
+    engineState.set({ restore: ask });
+    return new Promise<RestoreAnswer>((done) => {
+      this.answerRestore = (answer) => {
+        this.answerRestore = null;
+        engineState.set({ restore: null });
+        done(answer);
+      };
     });
   }
 
@@ -1392,6 +1438,7 @@ export class App {
   }
 
   pickBackup() {
+    if (store.me() === null) return this.ui.askSignIn("Sign in to bring a backup back");
     (document.getElementById("backup-input") as HTMLInputElement).click();
   }
 

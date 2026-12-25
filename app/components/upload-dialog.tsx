@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Icon, IconButton } from "@/components/icon";
+import { Sheet } from "@/components/sheet";
 import { SignInPrompt } from "@/components/sign-in-prompt";
 import { TypeChoice } from "@/components/type-choice";
 import { act, type UploadItem, type UploadStage } from "@/engine/events.ts";
@@ -12,36 +13,13 @@ import { sizeOf, summaryOf } from "@/lib/uploads";
 export function UploadDialog() {
   const { items, running, signedOut } = useEngine((s) => s.uploads);
   const [choice, setChoice] = useState<TextChoice>(() => act().lastChoice());
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const chosen = items.filter((x) => x.stage === "chosen");
   const text = chosen.find((x) => x.text);
   const failed = items.some((x) => x.stage === "failed");
   const summary = summaryOf(items);
 
-  useLayoutEffect(() => {
-    const at = dialog.current;
-    at?.showModal();
-    title.current?.focus();
-    return () => at?.close(); // (this puts the focus back to where it was)
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      id="uploads"
-      aria-labelledby="uploads-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        act().closeUploads();
-      }}
-    >
-      <div className="panel-head">
-        <h2 ref={title} id="uploads-title" tabIndex={-1}>
-          Add books
-        </h2>
-        <IconButton icon="close" name="Close" onClick={() => act().closeUploads()} />
-      </div>
+    <Sheet id="uploads" title="Add books" onClose={() => act().closeUploads()}>
       <div className="sheet-body">
         {chosen.length ? (
           <p className="everyone">
@@ -93,7 +71,7 @@ export function UploadDialog() {
               : "Done"}
         </button>
       </div>
-    </dialog>
+    </Sheet>
   );
 }
 
