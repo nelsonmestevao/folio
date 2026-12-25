@@ -7,6 +7,8 @@ defmodule Folio.Application do
 
   @impl true
   def start(_type, _args) do
+    Folio.Annotations.LogFilter.add()
+
     children = [
       FolioWeb.Telemetry,
       Folio.Vault,

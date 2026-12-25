@@ -19,6 +19,8 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - Enforce who may read or change something with Ash policies, never only in the UI.
 - A book's files go through `Folio.Library.upload_book/2` and `Folio.Library.book_file/2`. Never read one into memory: a PDF can be 200 MB.
 - The endpoint does not parse `multipart/form-data`. A route that takes files checks who sent them first, and then reads them itself, like `FolioWeb.BookUpload`.
+- Notes belong to one person. Don't give another resource a relationship to `Folio.Annotations`: AshAdmin shows every relationship, and can turn the policies off. Keep strokes out of the logs.
+- Calls with strokes in them go to `POST /rpc/notes` (`FolioWeb.NotesController`), which reads a large body only for someone who is signed in. Everything else goes to `/rpc/run`, with strict limits.
 - `mix ash.codegen` writes the migrations, `app/lib/rpc.ts` and `app/lib/types.ts`. Never edit those two files by hand.
 - `/sysadmin` has LiveDashboard, Oban Web and AshAdmin behind the username and password in `AUTH_USERNAME` and `AUTH_PASSWORD`. It answers 404 while either is missing.
 - The Content-Security-Policy at the top of `FolioWeb.Router` allows only our own server, no inline scripts and no `<style>` elements. When a page needs more, add it there with a comment that says why.

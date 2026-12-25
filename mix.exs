@@ -104,10 +104,11 @@ defmodule Folio.MixProject do
       # A module goes in the first group it matches
       groups_for_modules: [
         Accounts: ~r/^Folio\.Accounts/,
+        Annotations: ~r/^Folio\.Annotations/,
         Library: ~r"^Folio\.(Library|Storage)",
         Web: ~r/^FolioWeb/
       ],
-      nest_modules_by_prefix: [Folio.Accounts, Folio.Library, Folio.Storage]
+      nest_modules_by_prefix: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage]
     ]
   end
 

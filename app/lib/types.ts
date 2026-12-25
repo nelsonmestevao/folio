@@ -28,12 +28,57 @@ export type UserAttributesOnlySchema = {
 };
 
 
+// Bookmark Schema
+export type BookmarkResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "name" | "page";
+  id: UUID;
+  name: string | null;
+  page: number;
+};
+
+
+
+export type BookmarkAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "name" | "page";
+  id: UUID;
+  name: string | null;
+  page: number;
+};
+
+
+// Mark Schema
+export type MarkResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "page" | "strokes" | "updatedAt" | "version";
+  id: UUID;
+  page: number;
+  strokes: Record<string, any>;
+  updatedAt: UtcDateTimeUsec;
+  version: UUID;
+};
+
+
+
+export type MarkAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "page" | "strokes" | "updatedAt" | "version";
+  id: UUID;
+  page: number;
+  strokes: Record<string, any>;
+  updatedAt: UtcDateTimeUsec;
+  version: UUID;
+};
+
+
 // Book Schema
 export type BookResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "aspect" | "author" | "canEdit" | "coverV" | "cut" | "fileName" | "fingerprint" | "from" | "id" | "insertedAt" | "pageH" | "pageW" | "pages" | "rtl" | "size" | "title" | "uploaderId";
+  __primitiveFields: "aspect" | "author" | "bookmarkCount" | "canEdit" | "coverV" | "cut" | "fileName" | "fingerprint" | "from" | "id" | "insertedAt" | "markedPages" | "pageH" | "pageW" | "pages" | "rtl" | "size" | "title" | "uploaderId";
   aspect: number;
   author: string;
+  bookmarkCount: number;
   canEdit: boolean;
   coverV: number | null;
   cut: number | null;
@@ -42,6 +87,7 @@ export type BookResourceSchema = {
   from: number | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
+  markedPages: number;
   pageH: number | null;
   pageW: number | null;
   pages: number;
@@ -337,6 +383,94 @@ export type UserFilterInput = {
 
 
 };
+export type BookmarkFilterInput = {
+  and?: Array<BookmarkFilterInput>;
+  or?: Array<BookmarkFilterInput>;
+  not?: Array<BookmarkFilterInput>;
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  name?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  page?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+
+};
+export type MarkFilterInput = {
+  and?: Array<MarkFilterInput>;
+  or?: Array<MarkFilterInput>;
+  not?: Array<MarkFilterInput>;
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  page?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  updatedAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  version?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+
+};
 export type BookFilterInput = {
   and?: Array<BookFilterInput>;
   or?: Array<BookFilterInput>;
@@ -363,6 +497,16 @@ export type BookFilterInput = {
     contains?: string;
     stringEndsWith?: string;
     stringStartsWith?: string;
+  };
+
+  bookmarkCount?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
   };
 
   canEdit?: {
@@ -452,6 +596,16 @@ export type BookFilterInput = {
 
   look?: {
 
+  };
+
+  markedPages?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
   };
 
   outline?: {
@@ -964,7 +1118,13 @@ export type BookTextSheetFilterInput = {
 export const userFilterFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserFilterField = (typeof userFilterFields)[number];
 
-export const bookFilterFields = ["aspect", "author", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
+export const bookmarkFilterFields = ["id", "name", "page"] as const;
+export type BookmarkFilterField = (typeof bookmarkFilterFields)[number];
+
+export const markFilterFields = ["id", "page", "updatedAt", "version"] as const;
+export type MarkFilterField = (typeof markFilterFields)[number];
+
+export const bookFilterFields = ["aspect", "author", "bookmarkCount", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "markedPages", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
 export type BookFilterField = (typeof bookFilterFields)[number];
 
 export const bookLookFilterFields = ["accent", "cloth", "coverMode", "ink", "material", "motif", "spineStyle", "type"] as const;
@@ -986,7 +1146,13 @@ export type BookTextSheetFilterField = (typeof bookTextSheetFilterFields)[number
 export const userSortFields = ["avatarUrl", "email", "id", "name"] as const;
 export type UserSortField = (typeof userSortFields)[number];
 
-export const bookSortFields = ["aspect", "author", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
+export const bookmarkSortFields = ["id", "name", "page"] as const;
+export type BookmarkSortField = (typeof bookmarkSortFields)[number];
+
+export const markSortFields = ["id", "page", "updatedAt", "version"] as const;
+export type MarkSortField = (typeof markSortFields)[number];
+
+export const bookSortFields = ["aspect", "author", "bookmarkCount", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "markedPages", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
 export type BookSortField = (typeof bookSortFields)[number];
 
 export const bookLookSortFields = ["accent", "cloth", "coverMode", "ink", "material", "motif", "spineStyle", "type"] as const;

@@ -81,6 +81,13 @@ defmodule Folio.Library do
     end
   end
 
+  @doc "How many pages the books on the shelf among `ids` have, by id."
+  def page_counts(ids) do
+    [query: [filter: [id: [in: ids]], select: [:id, :pages]]]
+    |> list_books!()
+    |> Map.new(&{&1.id, &1.pages})
+  end
+
   # Only a file that was uploaded is read. What is wrong with another one, the
   # `:upload` action says.
   defp fingerprint(attrs) do

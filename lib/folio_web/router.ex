@@ -64,6 +64,17 @@ defmodule FolioWeb.Router do
     plug :load_from_session, otp_app: :folio
   end
 
+  # Saving notes. As for an upload, the CSRF token has to be in a header, and a
+  # wrong one gives the 401 of someone who is signed out.
+  pipeline :notes do
+    plug :accepts, ["json"]
+    plug :fetch_session
+    plug :protect_from_forgery, with: :clear_session
+    plug :put_secure_browser_headers, @file_headers
+    plug :load_from_session, otp_app: :folio
+    plug :set_actor, :user
+  end
+
   # The files of books are public, so no session: any cache may keep them.
   pipeline :book_files do
     plug :put_secure_browser_headers, @file_headers
@@ -100,6 +111,13 @@ defmodule FolioWeb.Router do
 
     # Not a GET, so it needs the CSRF token
     delete "/sign-out", AuthController, :sign_out
+  end
+
+  scope "/rpc", FolioWeb do
+    pipe_through :notes
+
+    # The client sends the two calls with strokes in them here (config/config.exs)
+    post "/notes", NotesController, :run
   end
 
   scope "/books", FolioWeb do

@@ -64,15 +64,25 @@ defmodule FolioWeb.Endpoint do
 
   # No :multipart: it would write anyone's files to disk before we know who sent
   # them. The one route that takes files reads them itself (FolioWeb.BookUpload).
-  plug Plug.Parsers,
-    parsers: [:urlencoded, :json],
-    pass: ["*/*"],
-    json_decoder: Phoenix.json_library()
+  @parsers Plug.Parsers.init(
+             parsers: [:urlencoded, :json],
+             pass: ["*/*"],
+             json_decoder: Phoenix.json_library()
+           )
+
+  plug :parse_body
 
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
   plug FolioWeb.Router
+
+  # A page of strokes is larger than a body may be here. FolioWeb.NotesController
+  # reads it itself, once it knows who sent it.
+  defp parse_body(%{path_info: ["rpc", "notes"]} = conn, _opts),
+    do: Plug.Parsers.call(%{conn | body_params: %{}}, @parsers)
+
+  defp parse_body(conn, _opts), do: Plug.Parsers.call(conn, @parsers)
 
   if code_reloading? do
     # The live reloader adds its tag before the last </body> it finds. In

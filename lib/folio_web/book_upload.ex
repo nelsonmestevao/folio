@@ -11,6 +11,7 @@ defmodule FolioWeb.BookUpload do
   import Plug.Conn
 
   alias Folio.Library.BookFile
+  alias FolioWeb.RequestBody
 
   require Logger
 
@@ -22,9 +23,7 @@ defmodule FolioWeb.BookUpload do
   @max_body Enum.sum(Map.values(@limits)) + 1024 * 1024
   @max_parts 10
 
-  # The server gives up on a sender who takes longer than 15 seconds for one
-  # `read_length`. With this one, 5 KB a second is enough.
-  @read_opts [length: 1024 * 1024, read_length: 65_536]
+  @read_opts RequestBody.read_opts()
   @header_opts [length: 16_384, read_length: 16_384, read_timeout: 15_000]
 
   @doc """
@@ -49,28 +48,13 @@ defmodule FolioWeb.BookUpload do
     end
   end
 
-  @doc """
-  Reads the body and throws it away. A browser that is still sending when the
-  answer comes shows a network error and not the answer.
-  """
-  def discard(conn) do
-    if too_long?(conn), do: close(conn), else: discard(conn, @max_body)
-  end
-
-  defp discard(conn, left) when left < 0, do: close(conn)
-
-  defp discard(conn, left) do
-    case read_body(conn, @read_opts) do
-      {:more, data, conn} -> discard(conn, left - byte_size(data))
-      {:ok, _data, conn} -> conn
-      {:error, _reason} -> close(conn)
-    end
-  end
+  @doc "Reads the body and throws it away, for an answer that doesn't need it."
+  def discard(conn), do: RequestBody.discard(conn, @max_body)
 
   defp read_form(conn, paths) do
     cond do
-      too_long?(conn) ->
-        {close(conn), {:error, 413, [error(nil, "The upload is too large.")]}}
+      RequestBody.too_long?(conn, @max_body) ->
+        {RequestBody.close(conn), {:error, 413, [error(nil, "The upload is too large.")]}}
 
       not form?(conn) ->
         {discard(conn), {:error, 422, [error(nil, "Send the book as multipart/form-data.")]}}
@@ -98,20 +82,20 @@ defmodule FolioWeb.BookUpload do
         {conn, state} = read_part(conn, name(headers), state)
 
         if state.left < 0 or state.parts > @max_parts,
-          do: {close(conn), {:error, 413, [error(nil, "The upload is too large.")]}},
+          do: {RequestBody.close(conn), {:error, 413, [error(nil, "The upload is too large.")]}},
           else: read_parts(conn, state)
 
       {:done, conn} ->
         {conn, result(state)}
 
       {:error, :too_large, conn} ->
-        {close(conn), {:error, 413, [error(nil, "The upload is too large.")]}}
+        {RequestBody.close(conn), {:error, 413, [error(nil, "The upload is too large.")]}}
     end
   rescue
     # What Plug.Conn raises for a form that stops halfway, or isn't one.
     e in [RuntimeError, MatchError] ->
       Logger.info("Could not read an upload: #{Exception.message(e)}")
-      {close(conn), {:error, 422, [error(nil, "The upload was cut short.")]}}
+      {RequestBody.close(conn), {:error, 422, [error(nil, "The upload was cut short.")]}}
   end
 
   defp read_part(conn, name, %{error: nil} = state) do
@@ -186,16 +170,4 @@ defmodule FolioWeb.BookUpload do
 
   defp headers_size(headers),
     do: Enum.sum_by(headers, fn {key, value} -> byte_size(key) + byte_size(value) end)
-
-  defp too_long?(conn) do
-    with [length] <- get_req_header(conn, "content-length"),
-         {length, ""} <- Integer.parse(length) do
-      length > @max_body
-    else
-      _ -> false
-    end
-  end
-
-  # What is left of the body would be read as the next request.
-  defp close(conn), do: put_resp_header(conn, "connection", "close")
 end
