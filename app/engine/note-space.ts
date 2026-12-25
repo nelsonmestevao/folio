@@ -16,6 +16,7 @@ import {
 
 const GAP = 0.005;
 const COLUMNS = 160;
+const MIN_WIDTH = 1.25; // em
 
 export function printedAreas(page: HTMLCanvasElement): Box[] {
   const small = document.createElement("canvas");
@@ -77,15 +78,19 @@ export function whiteAt(
   // Start close to the pointer, keeping enough space for a short word near the edge.
   const min = Math.min(w * 4, room.x1 - room.x0);
   const left = maxWidth === undefined ? clamp(u, room.x0, room.x1 - min) : Math.max(u, room.x0);
-  if (room.x1 - left < w * 1.25) return null;
+  if (room.x1 - left < w * MIN_WIDTH) return null;
   const right = Math.min(left + (maxWidth ?? 1), room.x1);
   for (const a of areas) {
     if (a.x1 + gap <= left || a.x0 - gap >= right) continue;
-    if (a.y1 <= y) room.y0 = Math.max(room.y0, a.y1 + gap * aspect);
-    else if (a.y0 >= y) room.y1 = Math.min(room.y1, a.y0 - gap * aspect);
+    limitHeight(room, a, y, aspect);
   }
   if (room.y1 - room.y0 < line) return null;
   return { ...room, x0: left, x1: right };
+}
+
+function limitHeight(room: Box, a: Box, y: number, aspect: number) {
+  if (a.y1 <= y) room.y0 = Math.max(room.y0, a.y1 + GAP * aspect);
+  else if (a.y0 >= y) room.y1 = Math.min(room.y1, a.y0 - GAP * aspect);
 }
 
 /** Use the space ahead of the caret without reserving the rest of the line. */
@@ -95,12 +100,36 @@ export function writeOnPage(areas: Box[] | null, s: TypedNote, text: string, asp
   const y = box.y0 + s.w * aspect * 0.64;
   const room = whiteAt(areas, box.x0, y, aspect, s.w, lineWidth(text, s.w));
   if (!room) return withWords(s, text, box, aspect);
-  const result = withWords(s, text, room, aspect);
-  // A wider first line can run above print that leaves no room for the next one.
-  if (!result.full || room.x1 <= box.x1) return result;
-  const narrow = whiteAt(areas, box.x0, y, aspect, s.w, box.x1 - box.x0);
-  const wrapped = withWords(s, text, narrow ?? box, aspect);
-  return wrapped.note.t.length > result.note.t.length ? wrapped : result;
+  let best = withWords(s, text, room, aspect);
+  if (!best.full) return best;
+
+  // A paste has no previous line width to fall back on. Try wrapping just
+  // before each block of print that would leave fewer lines for the note.
+  const narrower = roomsBeside(areas, room, y, aspect, s.w);
+  for (const candidate of narrower.reverse()) {
+    const wrapped = withWords(s, text, candidate, aspect);
+    if (!wrapped.full) return wrapped;
+    if (wrapped.note.t.length > best.note.t.length) best = wrapped;
+  }
+  return best;
+}
+
+function roomsBeside(areas: Box[], room: Box, y: number, aspect: number, w: number) {
+  const across = areas
+    .filter((a) => a.x1 + GAP > room.x0 && a.x0 - GAP < room.x1)
+    .sort((a, b) => a.x0 - b.x0);
+  const rooms: Box[] = [];
+  const space = wholePage(aspect);
+  for (const a of across) {
+    const { y0, y1 } = space;
+    limitHeight(space, a, y, aspect);
+    if (space.y0 === y0 && space.y1 === y1) continue;
+    const right = a.x0 - GAP;
+    if (right - room.x0 >= MIN_WIDTH * w && rooms.at(-1)?.x1 !== right)
+      rooms.push({ x0: room.x0, x1: right, y0, y1 });
+    if (space.y0 === room.y0 && space.y1 === room.y1) break;
+  }
+  return rooms;
 }
 
 /** Sweep down the print. Each column remembers the last ink above it.

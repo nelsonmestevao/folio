@@ -111,6 +111,44 @@ test("a second line can keep going beside the print below a wide first line", ()
   expect(next.note.pts[2]).toBeLessThan(obstacle.x0);
 });
 
+test("pasting several lines beside print keeps as many words as typing them", () => {
+  const areas = [{ x0: 0.15, x1: 0.9, y0: 0.03, y1: 0.4 }];
+  const start = begun(whiteAt(areas, 0.06, 0.017, ASPECT)!, 0.017, INK, ASPECT);
+  const text = "one two\nthree four";
+  let typed = start;
+  for (const letter of text) typed = writeOnPage(areas, typed, typed.t + letter, ASPECT).note;
+
+  const pasted = writeOnPage(areas, start, text, ASPECT);
+  expect(typed.t).toBe(text);
+  expect(pasted.note.t).toBe(typed.t);
+  expect(pasted.full).toBe(false);
+  expect(pasted.note.pts[0]).toBe(start.pts[0]);
+  expect(pasted.note.pts[2]).toBeLessThan(areas[0].x0);
+});
+
+test("a paste keeps the longest prefix that fits between two blocks of print", () => {
+  const areas = [
+    { x0: 0.15, x1: 0.9, y0: 0.03, y1: 0.4 },
+    { ...PAGE, y0: 0.06 },
+  ];
+  const start = begun(whiteAt(areas, 0.06, 0.017, ASPECT)!, 0.017, INK, ASPECT);
+  const { note, full } = writeOnPage(areas, start, "one two\nthree four\nfive", ASPECT);
+  expect(full).toBe(true);
+  expect(note.t).toBe("one two\nthree four");
+  expect(note.pts[3]).toBeLessThan(areas[1].y0);
+});
+
+test("a paste can grow up beside print near the foot of the page", () => {
+  const areas = [{ x0: 0.15, x1: 0.9, y0: 0.5, y1: 0.97 }];
+  const start = begun(whiteAt(areas, 0.06, 0.983, ASPECT)!, 0.983, INK, ASPECT);
+  const text = "one two\nthree four";
+  const { note, full } = writeOnPage(areas, start, text, ASPECT);
+  expect(full).toBe(false);
+  expect(note.t).toBe(text);
+  expect(note.pts[2]).toBeLessThan(areas[0].x0);
+  expect(note.pts[3]).toBeLessThanOrEqual(PAGE.y1);
+});
+
 test("moving out of a narrow margin undoes only automatic breaks", () => {
   const t = "one two three four\nfive six";
   const narrow = { ...at(0.9, 0.4), t };
