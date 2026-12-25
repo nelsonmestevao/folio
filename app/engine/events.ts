@@ -203,9 +203,13 @@ export type GotoView = {
   at: number;
   first: number;
   pages: number;
+  /** The book uses ordinary PDF page numbers */
+  plain: boolean;
   /** What the last page is called */
   last: string;
-  /** Where the bookmarks are on the slider, in percent */
+  loaded: boolean;
+  shape: number;
+  /** Pages with bookmarks */
   flags: number[];
   /** Another when the pages are called something else */
   named: number;
@@ -355,7 +359,8 @@ export type EngineActions = {
   resetInk(tool: Tool): void;
   /** What a page is called, and which page is called that (null: none) */
   pageName(page: number): string;
-  pageCalled(name: string, near: number): number | null;
+  chapterAt(page: number): string | undefined;
+  pageCalled(name: string, near: number, first: number): number | null;
   /** Close the slider and go there */
   jumpTo(page: number): void;
   /** This number is printed on a page; null: forget what was said about it */

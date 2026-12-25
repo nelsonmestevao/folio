@@ -826,32 +826,29 @@ export class Numbers {
     return o == null || n - o < 1 ? `(${n})` : String(n - o);
   }
   get plain() {
-    return this.name(1) === "1" && this.name(this.N) === String(this.N);
+    const { nums, own } = this.meta;
+    return !nums?.labels && !nums?.runs?.length && !own?.length;
   }
   /** The page called that, nearest to `at` if there are several; null when there is none. */
-  page(name: string | number, at = 1) {
-    const s = String(name).trim().toLowerCase();
+  page(name: string, at: number, first = 1) {
+    const s = name.trim().toLowerCase();
+    if (!s) return null;
+    // A number in brackets always refers to the PDF page, whatever is printed on it.
+    const raw = s.match(/^\((\d+)\)$/);
+    if (raw || this.plain) {
+      const digits = raw?.[1] ?? s;
+      if (!/^\d+$/.test(digits)) return null;
+      const page = Number(digits);
+      return page >= first && page <= this.N ? page : null;
+    }
     let best: number | null = null;
-    for (let n = 1; n <= this.N; n++)
+    for (let n = first; n <= this.N; n++)
       if (
         this.name(n).toLowerCase() === s &&
         (best == null || Math.abs(n - at) < Math.abs(best - at))
       )
         best = n;
-    if (best != null) return best;
-    const bare = s.match(/^\(?(\d+)\)?$/);
-    if (!bare) return null;
-    if (s.startsWith("(")) return Math.min(this.N, Math.max(1, +bare[1]));
-    // (a number past the last, or one that isn't printed: the nearest there is)
-    let far = Infinity;
-    for (let n = 1; n <= this.N; n++) {
-      const v = parseInt(this.name(n), 10);
-      if (Number.isFinite(v) && Math.abs(v - +bare[1]) < far) {
-        far = Math.abs(v - +bare[1]);
-        best = n;
-      }
-    }
-    return best ?? Math.min(this.N, Math.max(1, +bare[1]));
+    return best;
   }
   /** Page n is printed `v`: from there on they count from that. null: as it was. */
   set(n: number, v: number | null) {

@@ -51,12 +51,65 @@ defmodule FolioWeb.E2E.ToolsTest do
       )
     end
 
+    test "an invalid page never turns to the last valid choice", %{conn: conn} do
+      conn
+      |> evaluate("document.querySelector('#rb-pages').click()")
+      |> type("#goto-num", "4x")
+      |> press("#goto-num", "Enter")
+      |> assert_has("#goto-num[aria-invalid=true]")
+      |> assert_has("#goto-error", text: "1 to 12")
+      |> refute_there(".goto-preview")
+      |> assert_has("#goto button[disabled]")
+      |> press("#goto-num", "Control+a")
+      |> type("#goto-num", "13")
+      |> press("#goto-num", "Enter")
+      |> assert_has("#goto-error")
+      |> press("#goto-num", "Control+a")
+      |> type("#goto-num", "4")
+      |> refute_there("#goto-error")
+      |> click("#goto button", "Go")
+      |> refute_there("#goto")
+      |> let_it_play()
+      |> assert_has("#rb-left", text: "4", exact: true)
+    end
+
+    test "changing a printed label keeps the chosen PDF page", %{conn: conn} do
+      conn
+      |> evaluate("document.querySelector('#rb-pages').click()")
+      |> press("#goto-num", "Tab")
+      |> assert_has("#goto button:focus", text: "Go")
+      |> type("#goto-num", "5")
+      |> press("#goto-own", "Control+a")
+      |> type("#goto-own", "1")
+      |> press("#goto-own", "Enter")
+      |> wait_until("folio.reader.pageName(5) === '1'")
+      |> evaluate("document.querySelector('#goto-range').value", &assert(&1 == "5"))
+      |> evaluate("document.querySelector('#goto-num').value", &assert(&1 == "1"))
+    end
+
+    test "the preview follows the slider before turning the page", %{conn: conn} do
+      conn
+      |> evaluate("document.querySelector('#rb-bookmark').click()")
+      |> evaluate("document.querySelector('#rb-pages').click()")
+      |> assert_has(".goto-preview", text: "Bookmarked")
+      |> press("#goto-range", "End")
+      |> assert_has(".goto-preview", text: "Page 12")
+      |> refute_there(".goto-preview .flagged")
+      |> press("#goto-range", "Escape")
+      |> assert_has("#rb-bookmark[aria-pressed=true]")
+    end
+
     test "leads to a page, and back", %{conn: conn} do
       conn
       |> evaluate("document.querySelector('#rb-next').click()")
       |> let_it_play()
       |> evaluate("document.querySelector('#rb-pages').click()")
       |> type("#goto-num", "7")
+      |> assert_has(".goto-preview", text: "Page 7")
+      |> assert_has(".goto-preview", text: "The storm")
+      |> wait_until(
+        "document.querySelector('.goto-preview i').style.backgroundImage.includes('blob:')"
+      )
       |> evaluate("document.querySelector('#goto-range').value", &assert(&1 == "7"))
       |> press("#goto-num", "Enter")
       |> refute_there("#goto")

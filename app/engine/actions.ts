@@ -148,7 +148,8 @@ export function actionsOf(app: App): EngineActions {
     setInk: (tool, key, value) => inkSettings.set(tool, key, value),
     resetInk: (tool) => inkSettings.reset(tool),
     pageName: (page) => reader.pageName(page),
-    pageCalled: (name, near) => (name.trim() && reader.nums?.page(name, near)) || null,
+    chapterAt: (page) => ui.contents.chapterAt(page),
+    pageCalled: (name, near, first) => reader.nums?.page(name, near, first) ?? null,
     jumpTo(page) {
       ui.toggleGoto(false);
       reader.goToPage(page);
