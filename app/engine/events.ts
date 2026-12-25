@@ -76,6 +76,8 @@ export type UploadItem = {
   /** The folder it came in, which becomes a shelf, and the folders in there, which become a section */
   shelf: string | null;
   section: string | null;
+  /** It came in no folder: it goes to the shelf that is picked for all of these */
+  loose: boolean;
   size: number;
   /** It is a text or an EPUB, which is set as a book first */
   text: boolean;
@@ -89,6 +91,8 @@ export type UploadsState = {
   running: boolean;
   /** They stopped because the session has ended */
   signedOut: boolean;
+  /** Which of your shelves the loose files go to; null: none */
+  place: string | null;
   items: UploadItem[];
 };
 
@@ -432,6 +436,8 @@ export type EngineActions = {
   openUploads(): void;
   closeUploads(): void;
   dropUpload(id: number): void;
+  /** Put the chosen loose files on one of your shelves; null: on none */
+  placeUploads(shelf: string | null): void;
   startUploads(choice: TextChoice): void;
   retryUploads(): void;
   answerRestore(answer: RestoreAnswer): void;
@@ -533,7 +539,7 @@ export const engineState = createState<EngineState>({
   toast: { on: false, text: "", done: null, action: null },
   dropping: false,
   finder: null,
-  uploads: { open: false, running: false, signedOut: false, items: [] },
+  uploads: { open: false, running: false, signedOut: false, place: null, items: [] },
   restore: null,
   notes: { waiting: 0, late: false, signedOut: false, refused: [] },
 });

@@ -1462,10 +1462,14 @@ export class App {
     const back = files.filter((f) => /\.zip$/i.test(f.name));
     for (const f of back) this.bringBack(f);
     files = files.filter((f) => !back.includes(f));
-    // in the bookcase, new books go onto the shelf you are looking at (now, not when their turn comes)
+    const place = this.shelfInView();
+    if (files.length) return this.choose(files.map((file) => ({ file, place })));
+  }
+
+  /** In the bookcase, new books go onto the shelf you are looking at, unless you pick another. */
+  shelfInView() {
     const id = this.shelf.mode === "case" ? this.shelf.row.shelfId : null;
-    const shelf = this.shelves.find((x) => x.id === id)?.name ?? null;
-    if (files.length) return this.choose(files.map((file) => ({ file, shelf })));
+    return this.shelves.find((x) => x.id === id) ?? null;
   }
 
   /**
@@ -1479,8 +1483,10 @@ export class App {
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
     // folders are added the ordinary way
     const only = groups.length === 1;
+    const place = this.shelfInView();
     return this.choose(
-      groups.flatMap(({ name, files: all, sectionOf }) => {
+      groups.flatMap(({ name, files: all, sectionOf }): Lot[] => {
+        if (!name && !only) return all.map((file) => ({ file, place }));
         const shelf = name.trim().slice(0, 40) || (only ? "New shelf" : null);
         return all.map((file) => ({ file, shelf, section: sectionOf.get(file) }));
       }),
@@ -1490,14 +1496,20 @@ export class App {
   openUploads() {
     this.ui.closePopovers();
     this.ui.hideToast();
+    this.syncArrangement(); // (the dialog lists your shelves)
     this.tellUploads(true);
   }
 
   /** What was only chosen is left out, and what is on its way goes on. What failed stays, to be tried again. */
   closeUploads() {
+    this.uploads.place = undefined;
     this.tellUploads(false);
     this.uploads.sweep("chosen", "unfit");
     if (!this.uploads.running) this.uploads.sweep("added", "known");
+  }
+
+  placeUploads(id: string | null) {
+    this.uploads.putAt(this.shelves.find((x) => x.id === id) ?? null);
   }
 
   startUploads(choice: TextChoice) {
@@ -1506,8 +1518,10 @@ export class App {
   }
 
   tellUploads(open = engineState.get().uploads.open) {
-    const { items, running, signedOut, lot } = this.uploads;
-    engineState.set({ uploads: { open, items, running: !!running, signedOut } });
+    const { items, running, signedOut, lot, place } = this.uploads;
+    engineState.set({
+      uploads: { open, items, running: !!running, signedOut, place: place?.id ?? null },
+    });
     // (with the dialog closed, the foot of the screen says how far they are)
     const now = !open && items.find((x) => x.stage === "going");
     if (!now) return;
@@ -1516,9 +1530,10 @@ export class App {
   }
 
   /** One of the files: a book on the server, and on your shelf for it. */
-  async sendBook({ file, shelf, section }: Wanted, choice: TextChoice, step: (x: number) => void) {
+  async sendBook(wanted: Wanted, choice: TextChoice, step: (x: number) => void) {
+    const { file, shelf, shelfId, section } = wanted;
     const { brought } = this;
-    const s = shelf == null ? null : this.shelfCalled(shelf);
+    const s = shelf == null ? null : this.shelfCalled(shelf, shelfId);
     if (s) brought.shelves.add(s);
     const last = Math.max(0, ...this.metas.map((m) => m.order || 0));
     const placed = {
@@ -1540,10 +1555,10 @@ export class App {
     return { known };
   }
 
-  /** The shelf of that name, or a new one. It is shown straight away, and fills. */
-  shelfCalled(name: string) {
+  /** The shelf that was picked, else the one of that name, or a new one. It is shown straight away, and fills. */
+  shelfCalled(name: string, id: string | null = null) {
     const its = (x: OwnShelf) => x.name.toLowerCase() === name.toLowerCase();
-    let s = this.shelves.find(its);
+    let s = this.shelves.find((x) => x.id === id) ?? this.shelves.find(its);
     if (!s) {
       s = { id: newShelfId(), name };
       this.shelves.push(s);

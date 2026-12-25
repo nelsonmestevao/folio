@@ -15,9 +15,11 @@ const file = (name: string, type = "") => new File(["x"], name, { type });
 function world() {
   const answers = new Map<string, Error | "known" | (() => Promise<void>)>();
   const sent: [name: string, choice: TextChoice, shelf: string | null][] = [];
+  const shelfIds: (string | null)[] = [];
   let told = 0;
   const uploads = new Uploads({
-    async send({ file: { name }, shelf }, choice, step) {
+    async send({ file: { name }, shelf, shelfId }, choice, step) {
+      shelfIds.push(shelfId);
       sent.push([name, choice, shelf]);
       step(0.5);
       const answer = answers.get(name);
@@ -32,7 +34,7 @@ function world() {
     tell: () => told++,
   });
   const stages = () => uploads.items.map(({ name, stage }) => `${name} ${stage}`);
-  return { uploads, answers, sent, stages, told: () => told };
+  return { uploads, answers, sent, shelfIds, stages, told: () => told };
 }
 
 test("nothing goes out before it is asked for", async () => {
@@ -134,4 +136,45 @@ test("a chosen file can be left out; what is done goes with the next choice", as
   expect(stages()).toEqual(["b.pdf added"]);
   uploads.sweep("added", "known");
   expect(stages()).toEqual([]);
+});
+
+const sea = { id: "s1", name: "Sea" };
+const land = { id: "s2", name: "Land" };
+
+test("loose files go to the shelf that is picked, and so do those chosen later", async () => {
+  const { uploads, sent, shelfIds } = world();
+  uploads.add([
+    { file: file("a.pdf"), place: sea },
+    { file: file("b.pdf"), shelf: "Folder", section: "North" },
+  ]);
+  expect(uploads.place).toEqual(sea);
+  uploads.putAt(land);
+  uploads.add([{ file: file("c.pdf"), place: sea }]);
+  expect(uploads.items.map((x) => [x.shelf, x.section, x.loose])).toEqual([
+    ["Land", null, true],
+    ["Folder", "North", false],
+    ["Land", null, true],
+  ]);
+  await uploads.run({});
+  expect(sent.map(([, , shelf]) => shelf)).toEqual(["Land", "Folder", "Land"]);
+  expect(shelfIds).toEqual(["s2", null, "s2"]);
+});
+
+test("no shelf stays picked for the files chosen later", () => {
+  const { uploads } = world();
+  uploads.add([{ file: file("a.pdf"), place: sea }]);
+  uploads.putAt(null);
+  uploads.add([{ file: file("b.pdf"), place: sea }]);
+  expect(uploads.items.map((x) => x.shelf)).toEqual([null, null]);
+});
+
+test("another shelf changes nothing for files on their way, or tried again", async () => {
+  const { uploads, answers, shelfIds } = world();
+  answers.set("a.pdf", new Error("Broken"));
+  answers.set("b.pdf", async () => uploads.putAt(land));
+  uploads.add(["a", "b", "c"].map((n) => ({ file: file(`${n}.pdf`), place: sea })));
+  await uploads.run({});
+  await uploads.retry();
+  expect(shelfIds).toEqual(["s1", "s1", "s1", "s1"]);
+  expect(uploads.items.map((x) => x.shelf)).toEqual(["Sea", "Sea", "Sea"]);
 });

@@ -21,7 +21,23 @@ export function Sheet({ id, title, onClose, children }: SheetProps) {
       ref={dialog}
       id={id}
       className="sheet"
+      onClose={(event) => {
+        // Back can dismiss a native dialog even when cancel was prevented.
+        const sheet = event.currentTarget;
+        if (sheet.isConnected && !sheet.open) {
+          sheet.showModal();
+          onClose();
+        }
+      }}
       aria-labelledby={`${id}-title`}
+      onKeyDown={(event) => {
+        // Handle repeated Escapes here. A browser can force the dialog shut on a second cancel.
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented)
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) onClose();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

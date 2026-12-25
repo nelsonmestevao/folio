@@ -254,6 +254,7 @@ export function actionsOf(app: App): EngineActions {
     openUploads: () => app.openUploads(),
     closeUploads: () => app.closeUploads(),
     dropUpload: (id) => app.uploads.drop(id),
+    placeUploads: (shelf) => app.placeUploads(shelf),
     startUploads: (choice) => app.startUploads(choice),
     retryUploads: () => void app.uploads.retry(),
     lastChoice,
