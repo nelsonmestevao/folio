@@ -1096,7 +1096,7 @@ export class App {
 
   onRowChange(row: ShelfRow) {
     this.titles.set(row.entries.map((e) => e.meta));
-    this.ui.setShelfName && this.ui.setShelfName(this.shelf.mode === "case" ? row.label : null);
+    this.ui.setShelfName?.(this.shelf.mode === "case" ? row.label : null, !row.entries.length);
   }
 
   sortedMetas() {

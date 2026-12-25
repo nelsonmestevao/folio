@@ -34,17 +34,20 @@ export function Popover({ id, by, label, role = "dialog", over, gap, children }:
 
   useLayoutEffect(() => {
     const el = box.current;
-    const button = document.getElementById(by);
-    if (!el || !button) return;
+    if (!el) return;
     const place = () => {
+      const button = document.getElementById(by);
+      if (!button) return;
       const screen = { width: window.innerWidth, height: window.innerHeight };
       const tray = over && document.getElementById(over)?.getBoundingClientRect().top;
       setSpot(placeBeside(button.getBoundingClientRect(), el.offsetWidth, screen, tray, gap));
     };
-    place();
-    // (what is in it can change its width)
+    // (what is in it can change its width, and the bar can replace its button on rotation)
     const watch = new ResizeObserver(place);
     watch.observe(el);
+    const anchor = document.getElementById(by);
+    if (anchor) watch.observe(anchor);
+    place();
     addEventListener("resize", place);
     return () => {
       watch.disconnect();

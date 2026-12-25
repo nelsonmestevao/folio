@@ -330,16 +330,86 @@
 
 /* ------------------------------------------------------------------ narrow */
 @media (max-width: 640px) {
-  /* (the bar has no room left: the account stands under its end) */
-  #account {
+  /* Over an open book the account sits below the bar. */
+  body[data-mode="reading"] #account {
     position: absolute;
     top: calc(var(--t) + 60px);
     right: calc(var(--r) + 12px);
     border-radius: 23px;
-  }
-  body[data-mode="reading"] #account {
     background: var(--panel);
     box-shadow: var(--lift);
+  }
+  #bar.phone-shelf {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .phone-shelf #account {
+    grid-column: 2;
+  }
+  .phone-shelf #account,
+  body[data-mode="shelf"] .phone-shelf #bar-name,
+  .phone-shelf #details-btn,
+  .shelf-tools {
+    background: var(--panel);
+    box-shadow: var(--lift);
+    border-radius: 23px;
+    color: var(--fg);
+    pointer-events: auto;
+  }
+  .phone-shelf #bar-name {
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    font: 500 16px var(--ui);
+  }
+  .phone-shelf #bar-name svg {
+    flex: none;
+    width: 20px;
+  }
+  #shelves-menu button span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shelf-tools {
+    position: fixed;
+    bottom: calc(var(--b) + 12px);
+    left: calc(var(--l) + 12px);
+    right: calc(var(--r) + 12px);
+    max-width: 410px;
+    margin: auto;
+    display: flex;
+    padding: 6px;
+  }
+  .shelf-tools .ib {
+    flex: 1;
+    flex-direction: column;
+    height: 56px;
+    border-radius: 17px;
+    font-size: 14px;
+    gap: 2px;
+  }
+  .phone-shelf #details-btn {
+    position: fixed;
+    bottom: calc(var(--b) + 94px);
+    justify-self: center;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 8px;
+    padding: 0 16px;
+    white-space: nowrap;
+  }
+  .phone-shelf #details-btn:disabled {
+    display: none;
+  }
+  body[data-mode="shelf"] #toast {
+    bottom: calc(var(--b) + 152px);
+  }
+  body[data-mode="shelf"] :is(#light-pop, #more-menu, #add-menu, #arrange-pop) {
+    max-height: calc(100dvh - var(--t) - var(--b) - 100px);
   }
   /* (what was found stands there) */
   body:has(#finder) #account {
@@ -482,42 +552,25 @@
 }
 
 /* ------------------------------------------------------------------ very narrow */
-/* The buttons take the whole bar: the shelf's name stands under its start, across from the account. */
-@media (max-width: 380px) {
-  #bar-name {
-    position: absolute;
-    top: calc(var(--t) + 64px);
-    left: calc(var(--l) + 12px);
-    max-width: 40vw;
+/* Keep the action beside the book in a low window. */
+@media (max-width: 640px) and (max-height: 540px) {
+  .phone-shelf #details-btn {
+    bottom: calc(var(--b) + 80px);
+    height: 44px;
   }
-}
-/* (so it does on a wider phone while a candle's minutes stand in the bar) */
-@media (max-width: 440px) {
-  #bar:has(#light-time:not(:empty)) #bar-name {
-    position: absolute;
-    top: calc(var(--t) + 64px);
-    left: calc(var(--l) + 12px);
-    max-width: 40vw;
+  .shelf-tools {
+    bottom: calc(var(--b) + 6px);
+  }
+  .shelf-tools .ib {
+    height: 52px;
   }
 }
 /* (no room for the minutes: the light's menu has them) */
 @media (max-width: 359px) {
-  #light-time {
+  body[data-mode="reading"] #light-time {
     display: none;
   }
 }
-/* (in a very low window that row lies over the book's title. The menu for the shelves has the name too.) */
-@media (max-width: 380px) and (max-height: 540px) {
-  #bar-name {
-    display: none;
-  }
-}
-@media (max-width: 440px) and (max-height: 540px) {
-  #bar:has(#light-time:not(:empty)) #bar-name {
-    display: none;
-  }
-}
-
 /* ------------------------------------------------------------------ in a panel */
 /* the question before something goes for good: what is lost, and the two answers under it */
 .ask {

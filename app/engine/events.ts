@@ -22,7 +22,15 @@ import type {
 } from "./views.ts";
 
 /** The popover that is open */
-export type Menu = "add-menu" | "arrange-pop" | "account-menu" | "light-pop" | "goto" | "ink-pop";
+export type Menu =
+  | "more-menu"
+  | "shelves-menu"
+  | "add-menu"
+  | "arrange-pop"
+  | "account-menu"
+  | "light-pop"
+  | "goto"
+  | "ink-pop";
 /** The panel that is open */
 export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
 
@@ -224,6 +232,8 @@ export type EngineState = {
   mode: "shelf" | "reading";
   /** How many books there are; null until they were counted */
   count: number | null;
+  /** A shelf can have no book to show details for, even when others have books. */
+  emptyRow: boolean;
   /** In the middle of the bar: the open book, or the shelf you are at in the bookcase */
   name: string;
   /** The open book */
@@ -484,6 +494,7 @@ export const engineState = createState<EngineState>({
   ready: false,
   mode: "shelf",
   count: null,
+  emptyRow: false,
   name: "",
   bookId: null,
   bookmarked: false,

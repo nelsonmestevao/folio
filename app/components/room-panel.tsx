@@ -11,6 +11,7 @@ import type { LightId } from "@/engine/lights.ts";
 import { BOARD_TILES, LIGHT_TILES, tileOf } from "@/engine/pictures.ts";
 import { PLANK_STYLES } from "@/engine/shelfdeco.ts";
 import { useEngine } from "@/hooks/use-engine";
+import { usePhoneShelf } from "@/hooks/use-phone-shelf";
 
 // what the brightness and the liveliness of a light are called: its wick, its flames …
 const BRIGHT: Record<LightId, string> = {
@@ -42,10 +43,11 @@ function glow(T: number) {
 
 /** The room: what light you read by, the wall, the board that the books stand on. */
 export function RoomPanel() {
+  const phone = usePhoneShelf();
   const room = useEngine((s) => s.room);
 
   return (
-    <Popover id="light-pop" by="light-btn" label="Light and room">
+    <Popover id="light-pop" by={phone ? "more-btn" : "light-btn"} label="Light and room">
       {room ? <Room room={room} /> : null}
     </Popover>
   );

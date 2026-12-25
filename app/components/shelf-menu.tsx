@@ -7,6 +7,87 @@ import { GROUPS, ORDERS } from "@/engine/arrange.ts";
 import { act, type Arrangement } from "@/engine/events.ts";
 import { useEngine } from "@/hooks/use-engine";
 
+/** The two menus in the phone layout. */
+export function MoreMenu() {
+  const light = useEngine((s) => s.light);
+
+  return (
+    <Popover id="more-menu" by="more-btn" label="More" role="menu">
+      <button
+        type="button"
+        role="menuitem"
+        id="light-btn"
+        data-on={light.on}
+        onClick={() => act().toggleMenu("light-pop")}
+      >
+        <Icon name="lamp" /> Light and room <span id="light-time">{light.time}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        id="settings-btn"
+        onClick={() => act().toggleSettings()}
+      >
+        <Icon name="settings" /> Settings
+      </button>
+    </Popover>
+  );
+}
+
+export function ShelvesMenu() {
+  const { name, shelves, group } = useEngine((s) => ({
+    name: s.name,
+    shelves: s.shelves,
+    group: s.arrangement.group,
+  }));
+
+  return (
+    <Popover id="shelves-menu" by="bar-name" label="Shelves" role="menu">
+      {name ? (
+        <button type="button" role="menuitem" onClick={() => act().openName()}>
+          <Icon name="info" /> About this shelf
+        </button>
+      ) : null}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          if (group === "shelves") {
+            act().toggleMenu(null);
+            act().setGroup("none");
+          } else act().openIndex();
+        }}
+      >
+        <Icon name="index" /> All books
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          if (group !== "shelves") act().setGroup("shelves");
+          act().toggleMenu("arrange-pop");
+        }}
+      >
+        <Icon name="arrange" /> Manage shelves
+      </button>
+      {shelves.map((shelf) => (
+        <button
+          key={shelf.id}
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            if (group !== "shelves") act().setGroup("shelves");
+            act().openShelf(shelf.id);
+          }}
+        >
+          <Icon name="shelf" />
+          <span>{shelf.name}</span>
+        </button>
+      ))}
+    </Popover>
+  );
+}
+
 /** What the + in the bar offers. */
 export function AddMenu() {
   const left = useEngine((s) => s.uploads.items.length);
