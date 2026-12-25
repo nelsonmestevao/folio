@@ -52,3 +52,8 @@ folio-*.tar
 !.claude/skills/
 !.claude/hooks/
 !.claude/settings.json
+
+# What `mix phx.digest` adds next to the files in priv/static: compressed
+# copies, and copies with a hash of 32 digits in their name.
+/priv/static/**/*.gz
+/priv/static/**/*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*

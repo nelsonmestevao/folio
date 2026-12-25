@@ -110,12 +110,13 @@ config :bun,
     cd: Path.expand("../assets", __DIR__)
   ]
 
-# Configure esbuild (the version is required)
+# Configure esbuild (the version is required). Besides the app it builds two
+# web workers: the one that typesets texts, and the one of pdf.js.
 config :esbuild,
   version: "0.28.2",
   app: [
     args:
-      ~w(./app.tsx --bundle --chunk-names=chunks/[name]-[hash] --splitting --format=esm --target=es2022 --outdir=../priv/static/assets),
+      ~w(app=./app.tsx worker=./engine/type/worker.js pdf.worker=pdfjs-dist/legacy/build/pdf.worker.min.mjs --bundle --chunk-names=chunks/[name]-[hash] --splitting --format=esm --target=es2022 --outdir=../priv/static/assets),
     cd: Path.expand("../app", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
   ]

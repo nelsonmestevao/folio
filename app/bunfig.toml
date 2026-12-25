@@ -1,11 +1,12 @@
 [fmt]
 printWidth = 100
-ignorePatterns = ["lib/types.ts", "lib/rpc.ts"]
+# The engine's JavaScript keeps its own style until it becomes TypeScript.
+ignorePatterns = ["lib/types.ts", "lib/rpc.ts", "engine/**/*.js"]
 sortImports = true
 
 [fmt.sortTailwindcss]
 stylesheet = "../assets/css/app.css"
 
 [lint]
-ignorePatterns = ["lib/types.ts", "lib/rpc.ts"]
+ignorePatterns = ["lib/types.ts", "lib/rpc.ts", "engine/**/*.js"]
 maxWarnings = 0

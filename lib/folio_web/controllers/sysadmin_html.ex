@@ -14,7 +14,7 @@ defmodule FolioWeb.SysadminHTML do
   defp tool(assigns) do
     ~H"""
     <li>
-      <a href={@href} class="block px-4 py-3 hover:bg-black/5">
+      <a href={@href} class="block px-4 py-3 text-inherit no-underline hover:bg-black/5">
         <span class="font-medium">{@name}</span>
         <span class="block text-sm opacity-70">{render_slot(@inner_block)}</span>
       </a>
