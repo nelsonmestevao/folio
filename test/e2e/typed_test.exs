@@ -95,15 +95,17 @@ defmodule FolioWeb.E2E.TypedTest do
     |> press(@words, "Control+i")
     |> press(@words, "Control+u")
     |> assert_formatted()
+    |> click("#typed-note [aria-label=Letters]")
     |> click("#typed-note [aria-label=Italic]")
     |> wait_until("!folio.reader.ink.typing.now.italic")
     |> click("#typed-note [aria-label=Italic]")
     |> assert_formatted()
-    |> press("#typed-note select", "ArrowDown")
+    |> click("#typed-note [data-value=hand]")
     |> click("#typed-note [aria-label='Larger letters']")
     |> click("#typed-note [data-value=green]")
     |> refute_there("#typed-note [data-act=resize]")
     |> press("#typed-note [data-act=move]", "ArrowDown")
+    |> click("#typed-note [data-act=back]")
     |> click("#typed-note [data-act=done]")
     |> assert_strokes(1)
 
@@ -244,7 +246,10 @@ defmodule FolioWeb.E2E.TypedTest do
     |> click("#picked [data-act=post]")
     |> assert_has("#typed-note[aria-label='Post-it']")
     |> type(@words, "Who is this?")
+    |> assert_has("#typed-note .line button", count: 6)
+    |> click("#typed-note [aria-label=Colour]")
     |> click("#typed-note [aria-label=Post-it] [data-value=blue]")
+    |> refute_there("#typed-note [data-act=back]")
     |> assert_underline()
     |> press("#typed-note [data-act=resize]", "ArrowRight")
     |> press("#typed-note [data-act=resize]", "ArrowDown")
@@ -302,6 +307,29 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_strokes(0)
 
     eventually(fn -> assert [] = Folio.Annotations.list_marks!(book.id, actor: user) end)
+  end
+
+  test "with the pen in hand, a tap on a post-it opens it and a stroke writes on it", context do
+    %{conn: conn, user: user, book: book} = context
+    note = typed(%{"paper" => [255, 240, 130], "pts" => [0.4, 0.4, 0.7, 0.6]})
+    {:ok, _} = Folio.Annotations.put_mark(book.id, 1, [note], "none", actor: user)
+
+    conn
+    |> open()
+    |> assert_strokes(1)
+    |> press("body", "p")
+    |> assert_has("#rb-pen[aria-pressed=true]")
+    |> tap(0.55, 0.5)
+    |> assert_has("#typed-note[aria-label='Post-it']")
+    |> press(@words, "Escape")
+    |> refute_there("#typed-note")
+    |> let_it_play()
+    |> assert_strokes(1)
+    |> carry({0.45, 0.5}, {0.65, 0.5})
+    |> assert_strokes(2)
+    |> refute_there("#typed-note")
+    |> press("body", "Escape")
+    |> assert_has("#rb-read[aria-pressed=true]")
   end
 
   test "the bin asks first, and Undo brings back the words just typed", context do
@@ -423,10 +451,15 @@ defmodule FolioWeb.E2E.TypedTest do
     |> assert_has("#typed-note")
     |> press(@words, "Control+b")
     |> type(@words, "By key")
+    |> press("#typed-note [aria-label=Letters]", "Enter")
+    |> wait_until("document.activeElement.matches('#typed-note [data-act=back]')")
     |> assert_has("#typed-note [aria-label=Bold][aria-pressed=true]")
     |> press("#typed-note [data-act=move]", "ArrowDown")
     |> press("#typed-note [data-act=move]", "ArrowDown")
+    # Escape goes back one step, and then puts the note away.
     |> press("#typed-note [data-act=move]", "Escape")
+    |> wait_until("document.activeElement.matches('#typed-note [aria-label=Letters]')")
+    |> press("#typed-note [aria-label=Letters]", "Escape")
     |> refute_there("#typed-note")
     |> assert_has("body[data-mode=reading]")
 

@@ -210,6 +210,7 @@ export class Typing {
     this.clearAim();
     this.withdrawUndo();
     this.dropPicked();
+    if (this.app.ui.panelMode) this.app.ui.closePanel(); // (one box at a time)
     if (!this.zoomed) {
       this.beforeNote = { zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y };
       // Bring small letters up to reading size while keeping the line in view.

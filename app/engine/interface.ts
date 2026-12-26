@@ -97,6 +97,7 @@ export class UI {
       return false;
     }
     this.app.reader?.finishTyping();
+    this.app.clearPeek();
     this.popped = { id };
     engineState.set({ menu: id, byShortcut });
     return true;
