@@ -100,6 +100,7 @@ const KEYS = [
   ["H P G E", "Highlighter, pen, pencil, eraser"],
   ["T", "Tab finds space, arrows move, Enter starts a note"],
   ["S", "Select a word. Shift and the arrows select more. Enter adds a Post-it"],
+  ["H", "With words selected, highlight them"],
   ["N", "Open the next note here"],
   ["⌘ B", "Bold in a note"],
   ["⌘ I", "Italic in a note"],
