@@ -12,7 +12,7 @@ import type { PageHit } from "./gestures.ts";
 import { inkSettings, makeStroke, TOOL_KIND } from "./ink.ts";
 import type { Drawer, Find, NewStroke, Tool } from "./ink.ts";
 import { firstInside } from "./leaves.ts";
-import type { Follow, Picked, Picking, Pointer, ReaderPart } from "./reader-part.ts";
+import type { Follow, Gesture, Picked, Picking, Pointer, ReaderPart } from "./reader-part.ts";
 import * as store from "./store.ts";
 import {
   BookText,
@@ -136,6 +136,7 @@ export class Words {
   /** The PDF is there: its words are read in the background. */
   readText(doc: PDFDocumentProxy) {
     this.text!.start(doc);
+    this.readyWords();
   }
 
   /** More of it has been read. */
@@ -281,14 +282,16 @@ export class Words {
     if (t) see(t);
   }
 
-  /** A highlighter in hand follows the lines: the words of the open pages are got ready. */
+  /** The words of the open pages are got ready: a mouse picks them up at once. What follows the lines wants the next too. */
   readyWords() {
+    if (!this.text) return;
     // (with no tool in hand, TOOL_KIND[null] is undefined: no marker; the same in followFrom)
     // (the typewriter looks for the margins)
     const reads = this.tool === "type" || TOOL_KIND[this.tool as Tool] === "marker";
-    if (!this.text || (!this.search && !this.zoomed && !reads)) return;
+    const more = this.search || this.zoomed || reads ? 1 : 0;
+    if (!more && this.phase === "opening") return; // (their pictures come first: `opened` asks again)
     const l = 2 * this.s + this.d.from - 1;
-    for (let n = l - 1; n <= l + 2; n++) this.text.words(n);
+    for (let n = l - more; n <= l + 1 + more; n++) this.text.words(n);
   }
 
   /**
@@ -323,6 +326,25 @@ export class Words {
   }
 
   // =============================================================== picking words up
+  /** The word at a spot of a page, or no further from it than `slack` (in heights of its line): null on blank paper. */
+  wordUnder(hit: PageHit | null, slack = 0.3) {
+    const t = hit && this.text ? this.text.words(hit.page) : null;
+    const at = hit && letterAt(t, hit.u, hit.v, slack);
+    const word = at && wordAt(t!, at.i);
+    return word ? { page: hit.page, t: t!, word } : null; // (a letter was found: there are words)
+  }
+
+  /** The pointer moves on from the word it went down on: from here on it picks up all it passes. */
+  startPicking(g: Gesture, hit: PageHit | null) {
+    const at = this.wordUnder(hit);
+    if (!at) return false;
+    clearTimeout(this.holdT);
+    this.app.clearPeek();
+    Object.assign(g, { mode: "pick", word: at.word });
+    this.pick(at.page, at.t, ...at.word);
+    return true;
+  }
+
   /** A finger (or the mouse) went down on a page: held still on a word, it picks that up. */
   armHold(hit: PageHit | null, p: Pointer) {
     clearTimeout(this.holdT);
@@ -337,13 +359,11 @@ export class Words {
         Math.hypot(p.x - p.x0, p.y - p.y0) > STILL
       )
         return;
-      const t = this.text!.words(hit.page);
-      const at = letterAt(t, hit.u, hit.v, 0.5);
-      const w = at && wordAt(t!, at.i);
-      if (!w) return;
+      const at = this.wordUnder(hit, 0.5);
+      if (!at) return;
       if (this.gesture && this.gesture.mode === "turn") this.releaseDrag(true); // (the edge it had lifted lies down)
-      this.gesture = { mode: "pick", word: w };
-      this.pick(hit.page, t!, w[0], w[1]); // (a letter was found: there are words)
+      this.gesture = { mode: "pick", word: at.word };
+      this.pick(at.page, at.t, ...at.word);
     }, HOLD);
   }
 

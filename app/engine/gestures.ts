@@ -7,7 +7,7 @@ import { clamp, lerp } from "./anim.ts";
 import type { Drawer } from "./ink.ts";
 import type { Leaf } from "./leaf.ts";
 import { _m, DEG } from "./reader-common.ts";
-import type { Gesture, ReaderPart, Timer } from "./reader-part.ts";
+import type { Gesture, Picking, ReaderPart, Timer } from "./reader-part.ts";
 
 /** A spot of a page: u from the page's own left edge, v from its head; uvx out from the spine, uvy up. */
 export type PageHit = {
@@ -32,7 +32,7 @@ const EDGE_BEYOND = 2.5;
 // on: it turns nothing by a tap or by lying on the page's edge. What it can do is what a resting hand doesn't: a swipe.
 const HAND = { palm: 90, far: 28, soon: 350, just: 600, farther: 56 }; // px across: a palm; px, ms: a swipe has gone this far this soon
 // (zoomed in, nothing can be turned by mistake: there it moves the page at any speed; just after the Pencil, further on)
-const STILL = { touch: 8, mouse: 3 }; // px: moved no further, it's a tap
+const STILL = { touch: 8, mouse: 3, word: 5 }; // px: moved no further, it's a tap (word: a mouse on a word, which a drag picks up)
 
 function penPressure(e: Touch) {
   return e.pointerType === "pen" ? Math.max(0.02, e.pressure || 0) : null;
@@ -279,6 +279,12 @@ export class Gestures {
       }
     }
     this.armHold(hit, p);
+    // (a word beside the outer edge is picked up: the blank paper round it still lifts the leaf)
+    const picks = e.pointerType === "mouse" && !this.tool && !this.fan && !!this.wordUnder(hit);
+    if (picks) {
+      this.gesture = { mode: "pending", hit, zoomed, quiet, picks, far: STILL.word };
+      return;
+    }
     // (a post-it near the edge can be tapped too)
     if (
       hit &&
@@ -431,6 +437,10 @@ export class Gestures {
     const gone = Math.hypot(dx, dy);
     if (g.mode === "pending" && g.hand && !g.zoomed && now - p.t0 > HAND.soon)
       (g as Gesture).mode = "none";
+    if (g.mode === "pending" && g.picks && gone > g.far && this.startPicking(g, g.hit!)) {
+      this.dragPicked(g as Gesture as Picking, e.clientX, e.clientY);
+      return;
+    }
     if (g.mode === "pending" && gone > g.far) {
       // (beside the print, a drag toward the spine takes the page, as its edge does with the whole book in view)
       if (
@@ -676,8 +686,12 @@ export class Gestures {
         h.gv = gv;
       } else h.target = 0;
     }
-    // (zoomed in, it says what a click does: on the text it takes hold of the page, beside it it turns)
-    this.app.canvas.style.cursor = this.tool
+    // (over words it says that a drag picks them up; zoomed in, beside them, whether a click turns or takes hold of the page)
+    const words = !this.tool && !this.flights.length && !this.fan && !!this.wordUnder(hit);
+    if (words) h.target = 0;
+    this.app.canvas.style.cursor = words
+      ? "text"
+      : this.tool
       ? this.tool === "type"
         ? "text"
         : "crosshair"

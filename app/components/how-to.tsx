@@ -52,7 +52,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M34 24h14" />
       <Tip x={43} y={31} />
     </>,
-    "Hold a word and drag to select more. Copy, highlight, search or add a Post-it",
+    "Drag over words with the mouse, or hold one with a finger and then drag. Copy, highlight, search or add a Post-it",
   ],
   [
     <>
