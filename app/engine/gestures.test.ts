@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { Gestures, type PageHit } from "./gestures.ts";
+import type { Gesture } from "./reader-part.ts";
 
 /** What the reader was asked to do, in order. */
 type Asked = [what: string, ...with_: unknown[]];
@@ -9,7 +10,7 @@ type Asked = [what: string, ...with_: unknown[]];
  * The gestures over an open book on a screen of 1000 × 800 with its spine in the middle, without the book itself: what
  * they ask the reader for is written down.
  */
-function reader({ canTurn = true, linked = false } = {}) {
+function reader({ canTurn = true, linked = false, word = false } = {}) {
   const asked: Asked[] = [];
   const note =
     (what: string, answer?: unknown) =>
@@ -35,6 +36,14 @@ function reader({ canTurn = true, linked = false } = {}) {
     },
     armHold() {},
     dropPicked() {},
+    wordUnder: () => (word ? { page: 3 } : null),
+    startPicking(g: Gesture) {
+      asked.push(["startPicking"]);
+      Object.assign(g, { mode: "pick" });
+      return true;
+    },
+    dragPicked: (_: Gesture, x: number, y: number) => asked.push(["dragPicked", x, y]),
+    offerPicked: note("offerPicked"),
     ink: { linkedNote: () => (linked ? { page: 3 } : null) },
     finishTyping: () => false,
     noteUnder: () => null,
@@ -51,11 +60,12 @@ function reader({ canTurn = true, linked = false } = {}) {
   };
   // (only what the gestures below touch is there)
   const gestures = Object.assign(Object.create(Gestures.prototype), parts) as Gestures;
+  const kind = word ? "mouse" : "touch";
   const finger = (type: string, x: number, y: number, timeStamp: number) =>
     ({
       type,
       pointerId: 1,
-      pointerType: "touch",
+      pointerType: kind,
       clientX: x,
       clientY: y,
       timeStamp,
@@ -152,4 +162,24 @@ test("a short touch in the middle of a page is a tap", () => {
   r.down(600, 400, 1000);
   r.up(602, 400, 1100);
   expect(r.asked).toEqual([["tap", 600, 400, "touch", 1100]]);
+});
+
+test("a mouse that moves on from a word picks words up, also beside the outer edge", () => {
+  for (const x of [600, 880]) {
+    const r = reader({ word: true });
+    r.down(x, 400, 1000);
+    r.move(x + 4, 400, 1010);
+    expect(r.asked).toEqual([]);
+
+    r.move(x + 30, 401, 1020);
+    r.up(x + 30, 401, 1030);
+    expect(r.asked).toEqual([["startPicking"], ["dragPicked", x + 30, 401], ["offerPicked"]]);
+  }
+});
+
+test("a click on a word is still a tap", () => {
+  const r = reader({ word: true });
+  r.down(600, 400, 1000);
+  r.up(602, 400, 1100);
+  expect(r.asked).toEqual([["tap", 600, 400, "mouse", 1100]]);
 });

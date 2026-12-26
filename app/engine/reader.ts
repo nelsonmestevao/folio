@@ -594,6 +594,7 @@ export class Reader {
     this.showShelf(false); // read alone: nothing else to draw
     this.app.stage.strength = 0;
     this.app.ui.pokeChrome();
+    this.readyWords();
     this.lightStale = true;
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();

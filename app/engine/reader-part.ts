@@ -114,6 +114,8 @@ type Pending = {
   zoomed: boolean;
   /** Which page a drag toward the spine would take (+1, −1), or 0 */
   take?: number;
+  /** It went down on a word, and picks words up once it moves */
+  picks?: boolean;
   /** px: moved no further, it's a tap */
   far: number;
 };
@@ -377,4 +379,6 @@ export interface ReaderPart {
   pagePx: Words["pagePx"];
   readyWords: Words["readyWords"];
   spotOn: Words["spotOn"];
+  startPicking: Words["startPicking"];
+  wordUnder: Words["wordUnder"];
 }
