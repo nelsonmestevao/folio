@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Icon, IconButton } from "@/components/icon";
+import { PAPER_DOTS } from "@/components/ink-tools";
+import { RadioGroup } from "@/components/radio-group";
 import { act, type EngineState } from "@/engine/events.ts";
 import { placeLow, placeOver, type ScreenBox } from "@/engine/place.ts";
 import { useEngine } from "@/hooks/use-engine";
@@ -75,7 +77,7 @@ function Tools({ first, ...colours }: Picked) {
   );
 }
 
-function Marks({ paper, marker }: Omit<Picked, "first">) {
+function Marks({ paper, marker, line }: Omit<Picked, "first">) {
   return (
     <>
       <button
@@ -87,6 +89,18 @@ function Marks({ paper, marker }: Omit<Picked, "first">) {
       >
         <i className="dot" style={{ background: marker.colour }} />
         Highlight
+      </button>
+      <button
+        type="button"
+        className="say"
+        data-mark="under"
+        title={`Underline, ${line.name}`}
+        onClick={() => act().underlinePicked()}
+      >
+        <u className="sign" style={{ textDecorationColor: line.colour }}>
+          U
+        </u>
+        Underline
       </button>
       <button
         type="button"
@@ -126,6 +140,85 @@ function Uses({ words }: { words: boolean }) {
         {words ? "Find" : null}
       </IconButton>
     </>
+  );
+}
+
+/** A line under words, with what can be done to it. It waits for a tap, and you can go on reading or marking. */
+export function LineBar() {
+  const line = useEngine((s) => s.line);
+  return line ? <LineTools {...line} /> : null;
+}
+
+function LineTools({ colour, rgb }: NonNullable<EngineState["line"]>) {
+  const box = useRef<HTMLDivElement>(null);
+  const [dyes, setDyes] = useState(false);
+  useSpot(box, "line", standBy, String(dyes));
+
+  // (by keyboard you go on in the colours, and from Colour again)
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    if (turned.current)
+      box.current
+        ?.querySelector<HTMLElement>(dyes ? "[aria-checked=true]" : "[data-turn]")
+        ?.focus();
+    turned.current = false;
+  }, [dyes]);
+  function turn(to: boolean) {
+    turned.current = true;
+    setDyes(to);
+  }
+
+  return (
+    <div
+      ref={box}
+      className="pop"
+      id="line-bar"
+      role="group"
+      aria-label="This line"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !dyes) return;
+        event.stopPropagation();
+        turn(false);
+      }}
+    >
+      {dyes ? (
+        <>
+          <IconButton icon="left" name="Back" data-act="back" onClick={() => turn(false)} />
+          <div onClick={(event) => (event.target as Element).closest(".dot") && turn(false)}>
+            <RadioGroup
+              className="inks"
+              label="Colour"
+              value={colour ?? undefined}
+              options={PAPER_DOTS}
+              onPick={(id) => act().dyeLine(id)}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="say"
+            data-act="post"
+            style={{ fill: `rgb(${rgb.join(",")})` }}
+            onClick={() => act().postLine()}
+          >
+            <Icon name="fold" />
+            Add Post-it
+          </button>
+          <button type="button" className="say" data-turn="dyes" onClick={() => turn(true)}>
+            <i className="dot" style={{ background: `rgb(${rgb.join(",")})` }} />
+            Colour
+          </button>
+          <IconButton
+            icon="trash"
+            name="Remove this line"
+            data-act="remove"
+            onClick={() => act().removeLine()}
+          />
+        </>
+      )}
+    </div>
   );
 }
 

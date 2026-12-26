@@ -9,12 +9,15 @@ import { fitNote, whiteAt, writeOnPage } from "./note-space.ts";
 import { type NoteStyle, toggleStyle } from "./note-text.ts";
 import type { ReaderPart } from "./reader-part.ts";
 import {
+  type Anchor,
   anchorOf,
   begun,
   boxOf,
   caretLine,
   fieldOf,
   isTyped,
+  type Line,
+  lineLeft,
   lineWidth,
   MOST,
   postIt,
@@ -108,18 +111,22 @@ export class Typing {
     if (!this.picked || !this.mayWrite("Sign in to write in books")) return;
     const { page, wash } = this.picked;
     const anchor = anchorOf(wash);
-    if (!anchor.length) return;
+    if (anchor.length) this.newPost(page, null, anchor);
+  }
+
+  /** A post-it for underlined words. `line`: they were underlined before, and it takes that colour. */
+  newPost(page: number, line: Line | null, anchor: Anchor) {
     const notes = this.ink.marks.get(page) ?? [];
     if (notes.filter((s) => isTyped(s) && s.paper).length >= MOST)
       return this.app.ui.toast(`A page takes ${MOST} post-its. Delete one to add another.`, 4000);
     const note = postIt(
       anchor,
       inkSettings.typeColor(true).rgb,
-      inkSettings.paperColor().rgb,
+      line?.c ?? inkSettings.paperColor().rgb,
       this.ink.aspect,
     );
     this.app.sounds.play("stick");
-    this.openNote(page, null, note);
+    this.openNote(page, line, note);
   }
 
   /** Tab visits open spaces. Arrows place the insertion point precisely. */
@@ -206,7 +213,7 @@ export class Typing {
     this.editNote(next.page, next.note);
   }
 
-  openNote(page: number, was: TypedNote | null, now = was!) {
+  openNote(page: number, was: TypedNote | Line | null, now = was as TypedNote) {
     this.clearAim();
     this.withdrawUndo();
     this.dropPicked();
@@ -241,6 +248,7 @@ export class Typing {
         ink: idOf(TYPE_COLORS, c),
         paper: paper ? idOf(MARKER_COLORS, paper) : null,
         onPaper: !!paper,
+        lined: !!typing.now.anchor,
         hand: !!typing.now.hand,
         points: Math.round(typing.now.w * 432),
         bold: typing.now.bold,
@@ -340,19 +348,23 @@ export class Typing {
     this.finishTyping();
   }
 
-  /** It goes with the words it has now, so that Undo brings back what was just typed too. */
+  /** It goes with the words it has now, so that Undo brings back what was just typed too. Its line stays. */
   deleteNote() {
     const { ink } = this;
     const { typing } = ink;
     if (!typing) return;
     const before = ink.undoStack.length;
     this.finishTyping();
-    if (typing.now.t.trim()) ink.swap(typing.page, typing.now, null);
-    if (ink.undoStack.length === before) return; // (it was new, and nothing was on it)
-    this.deleted = ink.undoStack.at(-1)!;
+    if (typing.now.t.trim()) ink.swap(typing.page, typing.now, lineLeft(typing.now));
+    if (ink.undoStack.length > before) this.offerUndo("Note deleted"); // (else it was new, and nothing was on it)
+  }
+
+  /** The last thing done took something away: say so, with the way back. */
+  offerUndo(what: string) {
+    this.deleted = this.ink.undoStack.at(-1)!;
     this.updateBar();
     this.app.invalidate();
-    this.app.ui.toast("Note deleted", 9000, null, "undo-note");
+    this.app.ui.toast(what, 9000, null, "undo-note");
   }
 
   /** Undo in the toast. It takes back that deletion, and never what was done since. */

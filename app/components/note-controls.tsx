@@ -74,7 +74,7 @@ export function NoteControls({ box, typing, range, view, onView, onStyle }: Cont
       ) : null}
       {view === "ask" ? (
         <Ask
-          question="Delete this note?"
+          question={typing.lined ? "Delete the note? The line stays." : "Delete this note?"}
           keep="Keep note"
           sure="Delete note"
           onNo={() => onView("row")}

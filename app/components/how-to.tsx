@@ -52,7 +52,15 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M34 24h14" />
       <Tip x={43} y={31} />
     </>,
-    "Drag over words with the mouse. With a finger, hold a word first, or take up Select. Then highlight, copy, search or add a Post-it",
+    "Drag over words with the mouse. With a finger, hold a word first, or take up Select. Then highlight, underline, copy, search or add a Post-it",
+  ],
+  [
+    <>
+      <path d="M14 18h44M14 34h30" />
+      <path d="M14 24h30" stroke="var(--flag)" strokeWidth="3" />
+      <Tip x={46} y={25} />
+    </>,
+    "The Underliner draws a line under words. Tap the line to add a Post-it, or to open the one it has",
   ],
   [
     <>
@@ -97,10 +105,10 @@ const KEYS = [
   ["← →", "Page, or book"],
   ["Enter", "Open"],
   ["Esc", "Close"],
-  ["H P G E", "Highlighter, pen, pencil, eraser"],
+  ["H U P G E", "Highlighter, Underliner, pen, pencil, eraser"],
   ["T", "Tab finds space, arrows move, Enter starts a note"],
   ["S", "Select a word. Shift and the arrows select more. Enter adds a Post-it"],
-  ["H", "With words selected, highlight them"],
+  ["H U", "With words selected, highlight or underline them"],
   ["N", "Open the next note here"],
   ["⌘ B", "Bold in a note"],
   ["⌘ I", "Italic in a note"],

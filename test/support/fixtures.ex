@@ -94,6 +94,20 @@ defmodule Folio.Fixtures do
     )
   end
 
+  @doc "A line under words, as `app/engine/typed.ts` makes it."
+  def line(attrs \\ %{}) do
+    Map.merge(
+      %{
+        "tool" => "under",
+        "c" => [255, 186, 104],
+        "w" => 0,
+        "pts" => [0.1, 0.2, 0.5, 0.22],
+        "anchor" => [[0, 0.1, 0.2, 0.5, 0.22, false]]
+      },
+      attrs
+    )
+  end
+
   @doc "A stroke of the pen, as `makeStroke` in `app/engine/ink.ts` makes it."
   def stroke(attrs \\ %{}) do
     Map.merge(

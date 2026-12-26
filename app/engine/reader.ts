@@ -572,6 +572,7 @@ export class Reader {
     if (this.updateMarkers(dt, this.leftCount())) busy = true;
     this.updateLight();
     this.followTyping();
+    this.followLine();
     // ink drawn since the last frame: just the changed pixels, onto the GPU in place
     if (this.ink) this.ink.flush(this.uploadRect);
     return busy;
@@ -1104,7 +1105,7 @@ export class Reader {
     this.readyWords();
     this.app.canvas.style.cursor = !this.tool
       ? "default"
-      : this.tool === "type" || this.tool === "select"
+      : ["type", "select", "under"].includes(this.tool)
         ? "text"
         : "crosshair";
     this.updateBar();
@@ -1113,6 +1114,7 @@ export class Reader {
   undo(again = false) {
     if (!this.ink) return;
     this.finishTyping();
+    this.dropLine();
     const page = again ? this.ink.redo() : this.ink.undo();
     this.updateBar();
     if (page) {
@@ -1243,6 +1245,14 @@ export class Reader {
       this.markPicked("yellow");
       return true;
     }
+    if (this.picked && k === "u") {
+      this.underlinePicked();
+      return true;
+    }
+    if (this.lined && k === "Enter") {
+      this.postLine();
+      return true;
+    }
     if (k === "s" || (this.picked && k === "Enter")) {
       if (this.picked) this.postPicked();
       else {
@@ -1322,6 +1332,9 @@ export class Reader {
       case "h":
         this.setTool("yellow");
         return true;
+      case "u":
+        this.setTool("under");
+        return true;
       case "p":
         this.setTool("pen");
         return true;
@@ -1339,7 +1352,7 @@ export class Reader {
         this.toggleBookmark();
         return true;
       case "Escape":
-        if (this.picked) this.dropPicked();
+        if (this.picked || this.lined) this.dropPicked();
         else if (this.tool) this.setTool(this.tool);
         else if (this.search) this.endSearch();
         else if (this.zoomed) this.home();

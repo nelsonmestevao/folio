@@ -754,7 +754,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* what can be done with words picked up */
-#picked {
+#picked,
+#line-bar {
   display: flex;
   padding: 0 3px;
   border-radius: 23px;
@@ -762,10 +763,10 @@ input[type="range"]::-moz-range-thumb {
   z-index: 13;
   --from: 5px;
 }
-#picked [data-act="post"] svg {
+:is(#picked, #line-bar) [data-act="post"] svg {
   fill: inherit;
 }
-#picked .dot,
+:is(#picked, #line-bar) .say .dot,
 .menu .dot {
   flex: none;
   width: 20px;
@@ -805,8 +806,18 @@ input[type="range"]::-moz-range-thumb {
   line-height: 46px;
   white-space: nowrap;
 }
-#picked .ib {
+:is(#picked, #line-bar) .ib {
   min-width: 46px;
+}
+#line-bar .inks {
+  gap: 10px;
+  padding: 0 10px 0 5px;
+  min-height: 46px;
+}
+.sign {
+  font: 400 19px/1 var(--serif);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
 }
 #picked p + .say {
   height: 44px;
@@ -1477,6 +1488,11 @@ input[type="range"]::-moz-range-thumb {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+.notes .lined mark {
+  background: none;
+  text-decoration: underline 3px color-mix(in srgb, var(--c) 82%, var(--fg));
+  text-underline-offset: 3px;
+}
 .notes .typed {
   flex: 1;
   min-width: 0;
@@ -2092,8 +2108,19 @@ body[data-mode="reading"] #empty {
   .ib {
     min-width: 42px;
   }
+  /* (the words say it: there is no room for a picture too) */
+  #picked :is([data-mark], [data-act="post"]) > :is(.dot, .sign, svg) {
+    display: none;
+  }
   .cols {
     flex-direction: column;
+  }
+}
+/* (three words and More, on the smallest phones) */
+@media (max-width: 380px) {
+  #picked .say {
+    padding: 0 6px;
+    font-size: 15px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

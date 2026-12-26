@@ -22,7 +22,7 @@ import type { Reader } from "./reader.ts";
 import type { Entry } from "./shelf.ts";
 import type { BookText, Hit, Numbers, PageWords, TextLine, WordBox } from "./text.ts";
 import type { Fan, Flight, Turning } from "./turning.ts";
-import type { Box, TypedNote } from "./typed.ts";
+import type { Box, Line, TypedNote } from "./typed.ts";
 import type { BookMeta, Outline, Rgb, Stroke } from "./types.ts";
 import type { Typing } from "./typing.ts";
 import type { Words } from "./words.ts";
@@ -285,6 +285,8 @@ export interface ReaderPart {
   nums: Numbers | null;
   search: Search | null;
   picked: Picked | null;
+  /** The line whose bar is open, on the page that keeps it */
+  lined: { page: number; line: Line } | null;
 
   // the reader's own (reader.ts)
   ageAhead: Reader["ageAhead"];
@@ -394,5 +396,13 @@ export interface ReaderPart {
   spotOn: Words["spotOn"];
   startPicking: Words["startPicking"];
   tapWord: Words["tapWord"];
+  showLine: Words["showLine"];
+  dropLine: Words["dropLine"];
+  linedBox: Words["linedBox"];
+  boxRound: Words["boxRound"];
+  followLine: Words["followLine"];
+  underlinePicked: Words["underlinePicked"];
+  newPost: Typing["newPost"];
+  offerUndo: Typing["offerUndo"];
   wordUnder: Words["wordUnder"];
 }

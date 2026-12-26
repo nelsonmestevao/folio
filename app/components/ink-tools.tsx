@@ -24,6 +24,7 @@ const NAMES = {
   pen: "Pen",
   pencil: "Pencil",
   marker: "Highlighter",
+  under: "Underliner",
   type: "Typewriter",
   eraser: "Eraser",
 };
@@ -43,7 +44,7 @@ export function InkTools() {
       <Preview {...its} />
       {kind === "eraser" ? null : <Colours {...its} />}
       {kind === "pencil" ? <Leads {...its} /> : null}
-      {kind === "type" ? null : <Sliders {...its} kind={kind} />}
+      {kind === "type" || kind === "under" ? null : <Sliders {...its} kind={kind} />}
       {kind === "marker" ? <Tip {...its} /> : null}
     </Popover>
   );
@@ -81,7 +82,8 @@ export const PAPER_DOTS = MARKER_COLORS.map((c) => dot(c.id, c.name, css(c.rgb))
 /** (Graphite takes its grey from the lead.) */
 function coloursOf(kind: ToolKind, grade?: string): Option<string>[] {
   if (kind === "type") return RIBBON_DOTS;
-  if (kind === "marker") return MARKER_COLORS.map((c) => dot(c.id, c.name, c.ui));
+  if (kind === "marker" || kind === "under")
+    return MARKER_COLORS.map((c) => dot(c.id, c.name, c.ui));
   if (kind === "pen") return PEN_COLORS.map((c) => dot(c.id, c.name, css(c.rgb)));
   const lead = PENCIL_GRADES.find((g) => g.id === grade) ?? PENCIL_GRADES[1]!;
   const grey = lead.rgb.map((v) => Math.round(v + (255 - v) * 0.18));

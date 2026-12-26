@@ -23,7 +23,7 @@ import {
 import * as store from "./store.ts";
 import { coverOf, saidOf, typeset } from "./textbook.ts";
 import { chooseLook } from "./textures.ts";
-import { isTyped, underlines } from "./typed.ts";
+import { isLine, isTyped, lineColour, underlines } from "./typed.ts";
 import type { BookMeta, MadeFrom, TextChoice } from "./types.ts";
 
 function newId() {
@@ -305,7 +305,8 @@ export async function exportAnnotated(meta: BookMeta) {
   // Underlines stay on the selected lines, even when the Post-it has moved.
   for (const [owner, strokes] of marks) {
     for (const s of strokes) {
-      if (!s.anchor || !s.paper) continue;
+      const colour = lineColour(s);
+      if (!s.anchor || !colour) continue;
       for (const offset of new Set(s.anchor.map(([page]) => page))) {
         const n = owner + offset;
         if (n < 1 || n > pdf.getPageCount()) continue;
@@ -318,7 +319,7 @@ export async function exportAnnotated(meta: BookMeta) {
             y: Math.min(a.Y, b.Y),
             width: Math.abs(a.X - b.X),
             height: Math.abs(a.Y - b.Y),
-            color: rgb(s.paper[0] / 255, s.paper[1] / 255, s.paper[2] / 255),
+            color: rgb(colour[0] / 255, colour[1] / 255, colour[2] / 255),
           });
         }
       }
@@ -336,6 +337,10 @@ export async function exportAnnotated(meta: BookMeta) {
     const H = W / boxAspect;
     for (const s of strokes) {
       if (!s.pts || s.pts.length < 2) continue;
+      if (isLine(s)) {
+        count++; // (it is drawn already)
+        continue;
+      }
       if (isTyped(s)) {
         // as a picture: the PDF's own fonts lack most letters. A folded one lies open: nobody can open it there
         await loadTypewriter();

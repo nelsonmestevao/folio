@@ -350,7 +350,7 @@ function Bookmark({ row }: { row: Extract<NoteRow, { kind: "flag" }> }) {
 
 /** Highlighted words, or a look at what was written. */
 function Marked({ row }: { row: Extract<NoteRow, { kind: "mark" }> }) {
-  const { page, label, colour, words, scrap } = row;
+  const { page, label, colour, lined, words, scrap } = row;
 
   return (
     <li>
@@ -364,7 +364,9 @@ function Marked({ row }: { row: Extract<NoteRow, { kind: "mark" }> }) {
         {scrap ? (
           <Scrap canvas={scrap} />
         ) : (
-          <span className="w lit">{words ? <mark>{words}</mark> : null}</span>
+          <span className={lined ? "w lit lined" : "w lit"}>
+            {words ? <mark>{words}</mark> : null}
+          </span>
         )}
         <span className="n">{label}</span>
       </button>

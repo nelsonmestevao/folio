@@ -81,7 +81,7 @@ export const notesServer: Server = {
     return { ok: true, pages };
   },
   async save(bookId, page, strokes, baseVersion) {
-    const input = { bookId, page, strokes, baseVersion, knowsTyped: true };
+    const input = { bookId, page, strokes, baseVersion, knowsTyped: true, knowsLines: true };
     const answer = await ask(putMark({ input, fields: ["version"], ...asking() }));
     if (answer.ok) return { ok: true, version: answer.result.data.version };
     if (answer.errors.some((e) => e.type === "conflict")) return { ok: false, why: "conflict" };

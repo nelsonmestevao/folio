@@ -109,7 +109,35 @@ function drawKey(canvas: HTMLCanvasElement, W: number, H: number, rgb: number[])
   x.fillText("T", cx, cy + 0.36 * r);
 }
 
-/** Draw a tool ('pen', 'pencil', 'marker', 'type', 'eraser') into a canvas, in an ink's colour [r, g, b]. */
+/** The Underliner: a white fineliner with a felt tip, and a collar in its colour. */
+function drawLiner(canvas: HTMLCanvasElement, W: number, H: number, rgb: number[]) {
+  canvas.width = W;
+  canvas.height = H;
+  const x = canvas.getContext("2d")!;
+  const cx = W / 2;
+  /** A piece as wide at its two ends as this, lit from the left. */
+  const piece = (y0: number, r0: number, y1: number, r1: number, shades: string[]) => {
+    const r = Math.max(r0, r1) * W;
+    const g = x.createLinearGradient(cx - r, 0, cx + r, 0);
+    shades.forEach((c, i) => g.addColorStop(i / (shades.length - 1), c));
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(cx - r0 * W, y0 * W);
+    x.lineTo(cx + r0 * W, y0 * W);
+    x.lineTo(cx + r1 * W, y1 * W);
+    x.lineTo(cx - r1 * W, y1 * W);
+    x.fill();
+  };
+  const shade = (by: number) => `rgb(${rgb.map((v) => Math.round(v * by)).join(",")})`;
+  const ink = [shade(0.8), shade(1), shade(0.9), shade(0.62)];
+  piece(0.04, 0.028, 0.17, 0.034, ink);
+  piece(0.17, 0.05, 0.34, 0.06, ["#77746e", "#e9e7e1", "#a19e97", "#5b5852"]);
+  piece(0.34, 0.085, 0.62, 0.17, ["#c9c6bf", "#fdfcf9", "#e6e3dc", "#a5a29b"]);
+  piece(0.62, 0.18, 0.76, 0.18, ink);
+  piece(0.76, 0.18, H / W, 0.18, ["#c9c6bf", "#fdfcf9", "#e6e3dc", "#a5a29b"]);
+}
+
+/** Draw a tool ('pen', 'pencil', 'marker', 'under', 'type', 'eraser') into a canvas, in an ink's colour [r, g, b]. */
 export async function drawTool(canvas: HTMLCanvasElement, kind: string, rgb: number[] = [0, 0, 0]) {
   const key = kind + String(rgb);
   if (canvas.dataset.key === key) return;
@@ -117,6 +145,7 @@ export async function drawTool(canvas: HTMLCanvasElement, kind: string, rgb: num
   const S = await toolSheet().catch(() => null);
   if (!S || canvas.dataset.key !== key) return;
   if (kind === "type") return drawKey(canvas, S.w, S.h, rgb);
+  if (kind === "under") return drawLiner(canvas, S.w, S.h, rgb);
   canvas.width = S.w;
   canvas.height = S.h;
   const x = canvas.getContext("2d")!;

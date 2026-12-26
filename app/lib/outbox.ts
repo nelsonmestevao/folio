@@ -39,6 +39,8 @@ export type Entry = Key & {
   strokes: Stroke[];
   /** Written down by an app that knows typed notes: what it lacks was erased (`rescue` in marks.ts) */
   knowsTyped?: boolean;
+  /** … and by one that knows lines without a note */
+  knowsLines?: boolean;
   /** Its book is no longer on the shelf: kept, but never sent */
   bookGone?: boolean;
 };
@@ -109,6 +111,9 @@ const NONE = "none";
 const BOOK_GONE = "The book is no longer on the shelf.";
 const TOO_LARGE = "This page is full. Its newest marks are only in this browser.";
 const [FIRST_WAIT, LONGEST_WAIT] = [5_000, 60_000];
+
+/** This app knows every kind of stroke. */
+const KNOWS = { knowsTyped: true, knowsLines: true };
 
 type Known = Map<number, { strokes: Stroke[]; version: string }>;
 type Sent = "done" | "stop";
@@ -215,7 +220,9 @@ export function createOutbox(deps: OutboxDeps) {
   }
 
   async function take(left: Entry) {
-    const entry = left.knowsTyped ? left : { ...rescue(left), knowsTyped: true };
+    const { knowsTyped, knowsLines } = left;
+    const unknown = [knowsTyped ? [] : (["type"] as const), knowsLines ? [] : (["under"] as const)];
+    const entry = { ...rescue(left, unknown.flat()), ...KNOWS };
     const { userId, bookId, page } = entry;
     const id = idOf(userId, bookId, page);
     const own = entries.get(id);
@@ -237,7 +244,7 @@ export function createOutbox(deps: OutboxDeps) {
       baseVersion: there.version,
       sent: null,
       strokes: there.strokes,
-      knowsTyped: true,
+      ...KNOWS,
     };
     const { strokes, gone, kept } = merge(mine, entry);
     Object.assign(mine, { gone, kept });
@@ -321,7 +328,7 @@ export function createOutbox(deps: OutboxDeps) {
         sent: null,
         strokes: list,
         gone: without(there.strokes, list),
-        knowsTyped: true,
+        ...KNOWS,
       };
       entries.set(id, entry);
     }

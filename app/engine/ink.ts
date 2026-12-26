@@ -7,7 +7,7 @@
 // A pencil stroke also has gf: [how much of the paper's tooth the graphite covers, per point, 0…1] and g (its
 // lead grade). Strokes saved before pressure existed have only { tool, w, pts } and draw as they always did.
 //
-// What is typed is kept among the strokes, and drawn by note-drawing.ts.
+// What is typed is kept among the strokes, and drawn by note-drawing.ts. So is a line under words (typed.ts).
 //
 // Every stroke is drawn as the union of simple polygons with one winding (capsules for a round tip, swept
 // nib rectangles for a chisel) filled once with the nonzero rule — so a stroke never darkens where it
@@ -19,12 +19,22 @@ import { join } from "../lib/marks.ts";
 import { drawTyped } from "./note-drawing.ts";
 import * as store from "./store.ts";
 import type { WordBox } from "./text.ts";
-import { isOn, isTyped, papersOf, type TypedNote, underlines } from "./typed.ts";
+import {
+  isLine,
+  isOn,
+  isTyped,
+  type Line,
+  lineColour,
+  lineLeft,
+  papersOf,
+  type TypedNote,
+  underlines,
+} from "./typed.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
 
 /** select: it marks nothing, and picks words up */
 export type Tool = Stroke["tool"] | "eraser" | "select";
-export type ToolKind = "pen" | "pencil" | "marker" | "type";
+export type ToolKind = "pen" | "pencil" | "marker" | "type" | "under";
 type PenColor = { id: string; rgb: Rgb; name: string };
 type MarkerColor = PenColor & { a: number; ui: string };
 type Grade = {
@@ -108,10 +118,10 @@ type Live = {
   pred?: number[] | null;
   predRect?: Rect | null;
 };
-/** A note that is being typed or moved: as it was before (null: it is new), and as it is now. */
+/** A note that is being typed or moved: as it was before (null: it is new; or only its line), and as it is now. */
 type Typing = {
   page: number;
-  was: TypedNote | null;
+  was: TypedNote | Line | null;
   now: TypedNote;
   /** A drag shows where the note will land. Only the drop changes it. */
   preview?: TypedNote;
@@ -186,12 +196,13 @@ export const TOOL_KIND: Record<Stroke["tool"], ToolKind> & {
   pink: "marker",
   yellow: "marker",
   type: "type",
+  under: "under",
 };
 const BASE_W = { pen: 2.4 / 1024, marker: 21 / 1024 };
 // ranges for the settings sliders (size is a multiple of the base width)
 type Range = [min: number, max: number];
 export const RANGES: Record<
-  Exclude<ToolKind, "type"> | "eraser",
+  Exclude<ToolKind, "type" | "under"> | "eraser",
   { size: Range; opacity?: Range }
 > = {
   pen: { size: [0.4, 3.5] },
@@ -223,6 +234,7 @@ const DEFAULTS: Record<Ink, ToolSettings> = {
     lines: true,
   },
   type: { color: "black", size: 1 },
+  under: { color: "orange", size: 1 },
   post: { color: "black", paper: "yellow", size: 1 },
   eraser: { size: 1 },
   select: { size: 1 }, // (there is nothing to set)
@@ -281,6 +293,10 @@ class InkSettings {
   paperColor() {
     const id = this.v.post.paper;
     return MARKER_COLORS.find((c) => c.id === id) || MARKER_COLORS[0];
+  }
+  /** The Underliner's: the colours are the post-its', so a note and its line match. */
+  underColor() {
+    return this.markerColor("under");
   }
   pencilGrade() {
     const id = this.v.pencil.grade;
@@ -346,7 +362,7 @@ export function pointFactors(
 }
 
 /** What draws lines: all but the typewriter. */
-export type Drawer = Exclude<Stroke["tool"], "type">;
+export type Drawer = Exclude<Stroke["tool"], "type" | "under">;
 
 /** A new stroke for `tool` with the current settings. */
 export function makeStroke(tool: Drawer, settings = inkSettings): NewStroke {
@@ -498,8 +514,9 @@ export class InkLayer {
   }
 
   private drawLines(ctx: Ctx, s: Stroke, W: number, H: number, offset = 0) {
-    if (!s.paper || !s.anchor) return;
-    ctx.fillStyle = `rgb(${s.paper.join(",")})`;
+    const colour = lineColour(s);
+    if (!colour || !s.anchor) return;
+    ctx.fillStyle = `rgb(${colour.join(",")})`;
     for (const { x0, y0, x1, y1 } of underlines(s, offset))
       ctx.fillRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
   }
@@ -808,6 +825,7 @@ export class InkLayer {
     if (!o || o.page !== page) return;
     for (const s of o.strokes || []) {
       if (isTyped(s)) drawTyped(ctx, s, W, H, [0, 0]);
+      else if (isLine(s)) this.drawLines(ctx, s, W, H);
       else drawStroke(ctx, s, W, H);
     }
     if (o.wash) drawWash(ctx, o.wash, o.ends, W, H);
@@ -949,25 +967,36 @@ export class InkLayer {
 
   /** A tap on the underlined words goes back to their Post-it. */
   linkedNote(page: number, u: number, v: number) {
+    const found = this.under(page, u, v, isTyped);
+    return found && { page: found.page, note: found.s };
+  }
+
+  /** The line under the words there that has no note. */
+  lineAt(page: number, u: number, v: number) {
+    const found = this.under(page, u, v, isLine);
+    return found && { page: found.page, line: found.s };
+  }
+
+  private under<T extends Stroke>(page: number, u: number, v: number, is: (s: Stroke) => s is T) {
     const owners = [page];
     for (const [owner, pages] of this.continued) if (pages.has(page)) owners.push(owner);
     for (const owner of owners) {
-      const note = this.marks
+      const s = this.marks
         .get(owner)
-        ?.filter(isTyped)
+        ?.filter(is)
         .findLast((s) =>
           s.anchor?.some(
             ([offset, x0, y0, x1, y1]) =>
               owner + offset === page && u >= x0 && u <= x1 && v >= y0 && v <= y1,
           ),
         );
-      if (note) return { page: owner, note };
+      if (s) return { page: owner, s };
     }
     return null;
   }
 
   /** Take up a note (`was`), or begin one. Until `endTyping` it is only shown, and not saved at each letter. */
-  type(page: number, was: TypedNote | null, now: TypedNote) {
+  type(page: number, was: TypedNote | Line | null, now: TypedNote) {
     this.endTyping();
     this.typing = { page, was, now };
     this.last = { page, at: performance.now() };
@@ -990,12 +1019,13 @@ export class InkLayer {
     this.onTexture && this.onTexture(typing.page); // (its paper may have moved)
   }
 
-  /** Put the note among the marks as it is now. One without words goes. The page may be about to close. */
+  /** Put the note among the marks as it is now. One without words goes, but not its line. The page may be about to close. */
   keepTyping() {
     const { typing } = this;
     if (!typing) return;
     const { page, was } = typing;
-    const now = typing.now.t.trim() ? typing.now : null;
+    const left = was && (isLine(was) ? was : lineLeft(was));
+    const now = typing.now.t.trim() ? typing.now : left;
     if (now === was) return;
     this.swap(page, was, now);
     if (now) typing.was = now;
@@ -1042,7 +1072,9 @@ export class InkLayer {
     for (const s of list) {
       const hit = isTyped(s)
         ? !s.paper && isOn(s, u, v, a, radius)
-        : hitStroke(s, u, v / a, radius + (s.w * maxOf(s.wf)) / 2, a);
+        : isLine(s)
+          ? underlines(s).some((b) => touches(b, u, v, a, radius))
+          : hitStroke(s, u, v / a, radius + (s.w * maxOf(s.wf)) / 2, a);
       if (hit) {
         gone.push(s);
       } else keep.push(s);
@@ -1124,6 +1156,10 @@ export class InkLayer {
     this.saveNow();
   }
 }
+
+/** Is (u, v) on this box, or no further from it than `near` (in widths of the page)? */
+const touches = (b: Rect, u: number, v: number, aspect: number, near: number) =>
+  Math.hypot(Math.max(b.x0 - u, u - b.x1, 0), Math.max(b.y0 - v, v - b.y1, 0) / aspect) <= near;
 
 /** `list` with `now` in the place of `was`, or at its end. */
 function exchanged(list: Stroke[], was: Stroke | null, now: Stroke | null) {
@@ -1452,6 +1488,7 @@ export function drawStroke(
 ): void {
   if (!s.pts || s.pts.length < 2) return;
   if (isTyped(s)) return drawTyped(ctx, s, W, H);
+  if (isLine(s)) return; // (all lines lie under the marks: InkLayer.drawLines)
   const look = strokeLook(s);
   if (look.kind === "pencil") return drawGraphite(ctx, s, look, W, H, clip);
   const polys = strokePolygons(s, W, H);

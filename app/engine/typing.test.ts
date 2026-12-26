@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 
 import { engineState, type Toast } from "./events.ts";
 import { InkLayer } from "./ink.ts";
-import type { TypedNote } from "./typed.ts";
+import { type Anchor, lineOf, type TypedNote } from "./typed.ts";
 import { Typing } from "./typing.ts";
 
 const PAGE = 3;
@@ -140,4 +140,16 @@ test("another message is left alone when the offer goes", () => {
   reader.app.ui.toast("Copied");
   reader.withdrawUndo();
   expect(engineState.get().toast).toMatchObject({ on: true, text: "Copied" });
+});
+
+test("the line under the words stays when their note is deleted", () => {
+  const anchor: Anchor = [[0, 0.2, 0.4, 0.3, 0.42, false]];
+  const one = { ...typed("one"), anchor };
+  const { ink, reader } = typewriter(one);
+  reader.openNote(PAGE, one);
+  reader.deleteNote();
+  expect(ink.marks.get(PAGE)).toEqual([lineOf(anchor, one.paper!)]);
+  expect(offered()).toBe(true);
+  reader.restoreNote();
+  expect(ink.marks.get(PAGE)).toEqual([one]);
 });

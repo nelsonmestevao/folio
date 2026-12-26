@@ -7,7 +7,7 @@ import { Finder } from "@/components/finder";
 import { FlagTip } from "@/components/flag-tip";
 import { GoToPage } from "@/components/go-to-page";
 import { InkTools } from "@/components/ink-tools";
-import { CoveredWord, PickedWords } from "@/components/picked-words";
+import { CoveredWord, LineBar, PickedWords } from "@/components/picked-words";
 import { RestoreDialog } from "@/components/restore-dialog";
 import { RoomPanel } from "@/components/room-panel";
 import { SettingsPanel } from "@/components/settings-panel";
@@ -49,6 +49,7 @@ export function Interface() {
       {panel === "shelf" ? <ShelfPanel /> : null}
       <Finder />
       <PickedWords />
+      <LineBar />
       <CoveredWord />
       <TypedNote />
       <FlagTip />

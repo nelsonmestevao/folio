@@ -163,6 +163,11 @@ export function actionsOf(app: App): EngineActions {
     postPicked: () => reader.postPicked(),
     copyPicked: () => ui.copyPicked(),
     markPicked: () => reader.markPicked("yellow"),
+    underlinePicked: () => reader.underlinePicked(),
+    postLine: () => reader.postLine(),
+    dyeLine: (id) => reader.dyeLine(id),
+    removeLine: () => reader.removeLine(),
+    closeLine: () => void reader.dropLine(),
     keepWord: () => reader.keepWord(),
     findPicked() {
       const words = reader.pickedText();

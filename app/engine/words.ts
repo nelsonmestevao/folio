@@ -25,6 +25,7 @@ import {
   wordAt,
 } from "./text.ts";
 import type { PageWords, TextLine, WordBox } from "./text.ts";
+import { anchorOf, type Box, isLine, type Line, lineOf } from "./typed.ts";
 import type { Stroke } from "./types.ts";
 
 const HOLD = 420; // ms: held this long on a word, a finger picks it up
@@ -83,9 +84,21 @@ function downLine(t: PageWords, { line, a, b, x0, x1, y0, y1 }: WordBox, s: NewS
   return s;
 }
 
-/** The words a highlighter's stroke lies on (one drawn free, or before strokes kept their words). */
-export function wordsUnder(t: PageWords, s: Stroke) {
+/** The words a highlighter's stroke lies on (one drawn free, or before strokes kept their words), or a line. */
+export function wordsUnder(t: PageWords, s: Stroke): string {
   if (s.t) return s.t;
+  if (isLine(s))
+    return plain(
+      s.anchor
+        .filter(([offset]) => !offset)
+        .map(([, l, top, r, b, down]) => {
+          const pts = down
+            ? [(l + r) / 2, top, (l + r) / 2, b]
+            : [l, (top + b) / 2, r, (top + b) / 2];
+          return wordsUnder(t, { tool: "yellow", w: 0, pts });
+        })
+        .join("\n"),
+    );
   let x0 = 1;
   let x1 = 0;
   let y0 = 1;
@@ -129,6 +142,7 @@ export class Words {
     this.nums = new Numbers(this.meta);
     this.search = null; // { q, hits, at }
     this.picked = null; // { page, t, a, b }
+    this.lined = null;
     this.follow = null;
     this.text.onRead(() => this.textRead());
   }
@@ -288,7 +302,10 @@ export class Words {
     // (with no tool in hand, TOOL_KIND[null] is undefined: no marker; the same in followFrom)
     // (the typewriter looks for the margins)
     const reads =
-      this.tool === "type" || this.tool === "select" || TOOL_KIND[this.tool as Tool] === "marker";
+      this.tool === "type" ||
+      this.tool === "select" ||
+      this.tool === "under" ||
+      TOOL_KIND[this.tool as Tool] === "marker";
     const more = this.search || this.zoomed || reads ? 1 : 0;
     if (!more && this.phase === "opening") return; // (their pictures come first: `opened` asks again)
     const l = 2 * this.s + this.d.from - 1;
@@ -532,23 +549,27 @@ export class Words {
   /** What is picked up as the screen shows it: { l, r, t, b }, or null. */
   pickedBox() {
     const P = this.picked;
-    if (!P) return null;
+    return P && this.boxRound(P.wash.map((w) => [P.page, w] as const));
+  }
+
+  /** On the screen, round boxes of a page. null: one of them can't be seen. */
+  boxRound(boxes: (readonly [page: number, box: Box])[]) {
     const out = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
-    for (const w of P.wash)
+    for (const [page, w] of boxes)
       for (const [u, v] of [
         [w.x0, w.y0],
         [w.x1, w.y0],
         [w.x0, w.y1],
         [w.x1, w.y1],
       ]) {
-        const q = this.pagePx(P.page, u, v);
+        const q = this.pagePx(page, u, v);
         if (!q) return null;
         out.l = Math.min(out.l, q[0]);
         out.r = Math.max(out.r, q[0]);
         out.t = Math.min(out.t, q[1]);
         out.b = Math.max(out.b, q[1]);
       }
-    return out;
+    return boxes.length ? out : null;
   }
 
   pickedText() {
@@ -569,6 +590,7 @@ export class Words {
   }
 
   dropPicked() {
+    this.dropLine();
     if (!this.picked) return;
     this.picked = null;
     if (this.ink) this.ink.setOver(null);
@@ -580,8 +602,9 @@ export class Words {
   /** Set down on a line of text, it follows the text; anywhere else it draws as you move. */
   followFrom(hit: PageHit) {
     if (
-      TOOL_KIND[this.tool as Tool] !== "marker" ||
-      inkSettings.get(this.tool as Tool).lines === false
+      this.tool !== "under" &&
+      (TOOL_KIND[this.tool as Tool] !== "marker" ||
+        inkSettings.get(this.tool as Tool).lines === false)
     )
       return false;
     const t = this.text && this.text.words(hit.page);
@@ -620,7 +643,11 @@ export class Words {
         (to - from) / (b - a) < 0.6;
       if (part) [a, b] = [from, to];
     }
-    F.strokes = boxes(F.t, a, b).map((x) => alongLine(F.t, x, this.tool as Drawer)); // (a marker: followFrom)
+    const on = boxes(F.t, a, b);
+    if (this.tool === "under") {
+      const anchor = anchorOf(on);
+      F.strokes = anchor.length ? [lineOf(anchor, inkSettings.underColor().rgb)] : [];
+    } else F.strokes = on.map((x) => alongLine(F.t, x, this.tool as Drawer)); // (a marker: followFrom)
     this.ink.setOver({ page: F.page, strokes: F.strokes });
     this.app.invalidate();
   }
@@ -630,6 +657,78 @@ export class Words {
     const F = this.follow;
     this.follow = null;
     this.ink.setOver(null);
-    if (F && keep) this.ink.addStrokes(F.page, F.strokes);
+    if (!F || !keep) return;
+    this.ink.addStrokes(F.page, F.strokes);
+    const [line] = F.strokes;
+    if (line && isLine(line)) this.showLine(F.page, line);
+  }
+
+  // =============================================================== a line under words
+  /** Underline what is picked up. The line stands on its own until it gets a note. */
+  underlinePicked() {
+    const P = this.picked;
+    if (!P || !this.mayWrite("Sign in to write in books")) return;
+    const anchor = anchorOf(P.wash);
+    if (!anchor.length) return;
+    const line = lineOf(anchor, inkSettings.underColor().rgb);
+    this.ink.addStrokes(P.page, [line]);
+    this.showLine(P.page, line);
+    this.updateBar();
+  }
+
+  /** What can be done with it stands beside it, and waits for a tap. */
+  showLine(page: number, line: Line) {
+    this.dropPicked();
+    this.lined = { page, line };
+    this.app.ui.showLine();
+  }
+
+  dropLine() {
+    if (!this.lined) return false;
+    this.lined = null;
+    this.app.ui.hideLine();
+    return true;
+  }
+
+  linedBox() {
+    const { page, line } = this.lined ?? {};
+    if (!page || !line) return null;
+    const on = line.anchor.map(
+      ([offset, x0, y0, x1, y1]) => [page + offset, { x0, y0, x1, y1 }] as const,
+    );
+    return this.boxRound(on.filter(([n]) => this.pagePx(n, 0.5, 0.5)));
+  }
+
+  /** Each frame: the bar goes along with its line, and goes with it (erased here, or on another device). */
+  followLine() {
+    if (!this.lined) return;
+    const { page, line } = this.lined;
+    if (!this.ink.marks.get(page)?.includes(line)) this.dropLine();
+    else this.app.ui.placeLine();
+  }
+
+  /** A post-it for the line, in its colour. */
+  postLine() {
+    if (this.lined) this.newPost(this.lined.page, this.lined.line, this.lined.line.anchor);
+  }
+
+  /** The next lines get this colour too. */
+  dyeLine(id: string) {
+    if (!this.lined) return;
+    const { page, line } = this.lined;
+    inkSettings.set("under", "color", id);
+    const dyed = { ...line, c: inkSettings.underColor().rgb };
+    this.ink.swap(page, line, dyed);
+    this.showLine(page, dyed);
+    this.updateBar();
+    this.app.invalidate();
+  }
+
+  removeLine() {
+    if (!this.lined) return;
+    const { page, line } = this.lined;
+    this.dropLine();
+    this.ink.swap(page, line, null);
+    this.offerUndo("Line removed");
   }
 }
