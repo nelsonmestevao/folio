@@ -333,6 +333,19 @@ body[data-mode="shelf"] #bar-name {
   width: 50px;
   height: 62px;
 }
+/* (Read, Select and More tools are no things that write: an icon, on a disc when it is on) */
+.tray-tools .plain svg {
+  box-sizing: content-box;
+  margin: auto;
+  padding: 9px;
+  border-radius: 21px;
+}
+.tray-tools .plain:is([aria-pressed="true"], [aria-expanded="true"], :active) svg {
+  background: var(--fill2);
+}
+#tray-mini svg {
+  margin: auto;
+}
 .tray-tools canvas,
 #tray-mini canvas {
   position: absolute;
@@ -752,11 +765,68 @@ input[type="range"]::-moz-range-thumb {
 #picked [data-act="post"] svg {
   fill: inherit;
 }
-#picked .dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
+#picked .dot,
+.menu .dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+}
+.menu .dot {
+  margin: 0 2px;
+}
+/* a button that says in words what it does */
+.say {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 46px;
+  padding: 0 11px;
+  border-radius: 23px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+.say svg {
+  width: 21px;
+  height: 21px;
+}
+.say:active {
+  background: var(--fill2);
+}
+@media (hover: hover) {
+  .say:hover {
+    background: var(--fill);
+  }
+}
+#picked p {
+  margin: 0;
+  padding: 0 4px 0 14px;
+  line-height: 46px;
+  white-space: nowrap;
+}
+#picked .ib {
+  min-width: 46px;
+}
+#picked p + .say {
+  height: 44px;
+  margin: 1px 0;
+  background: var(--fill);
+}
+/* the word that a finger covers */
+#covered {
+  position: fixed;
+  z-index: 14;
+  max-width: calc(100vw - 16px);
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--lift);
+  font: 400 24px/1.3 var(--serif);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------------------ the tool in hand */
@@ -1939,6 +2009,22 @@ body[data-mode="reading"] #empty {
 }
 
 /* ------------------------------------------------------------------ narrow, and still */
+/* (a tablet held upright: the page is turned by hand, and the tools stand closer) */
+@media (max-width: 860px) {
+  #tray {
+    max-width: calc(100vw - 16px);
+  }
+  #tray :is(#rb-prev, #rb-next) {
+    display: none;
+  }
+  .tray-tools {
+    min-width: 0;
+  }
+  .tray-tools button {
+    flex: 0 1 50px;
+    min-width: 0;
+  }
+}
 @media (max-width: 640px) {
   #tray {
     left: 8px;
@@ -1947,7 +2033,7 @@ body[data-mode="reading"] #empty {
     justify-content: space-between;
     padding: 0 4px;
   }
-  #tray :is(#rb-prev, #rb-next, #rb-mag) {
+  #rb-mag {
     display: none;
   }
   #rb-pages {

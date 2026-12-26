@@ -9,9 +9,12 @@ function subscribe(change: () => void) {
   return () => narrow.removeEventListener("change", change);
 }
 
+/** Is the window as narrow as a phone's? */
+export const useNarrow = () => useSyncExternalStore(subscribe, () => narrow.matches);
+
 /** On the shelf only, a narrow window has a second bar at the foot of the screen. */
 export function usePhoneShelf() {
   const shelf = useEngine((s) => s.mode === "shelf");
-  const phone = useSyncExternalStore(subscribe, () => narrow.matches);
+  const phone = useNarrow();
   return shelf && phone;
 }

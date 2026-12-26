@@ -52,7 +52,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M34 24h14" />
       <Tip x={43} y={31} />
     </>,
-    "Drag over words with the mouse, or hold one with a finger and then drag. Copy, highlight, search or add a Post-it",
+    "Drag over words with the mouse. With a finger, hold a word first, or take up Select. Then highlight, copy, search or add a Post-it",
   ],
   [
     <>
@@ -73,7 +73,7 @@ const HOW: [drawing: ReactNode, words: string][] = [
       <path d="M17 34c4-6 7-6 9-2s5 1 7-1" />
       <path d="M33 31l3-6L52 9l4 4-16 16z" />
     </>,
-    "Hold a tool for its colours and more",
+    "Tap a tool again for its colours and more. The open book puts it away",
   ],
   [
     <>

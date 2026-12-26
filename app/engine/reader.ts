@@ -1094,7 +1094,9 @@ export class Reader {
   setTool(tool: Tool) {
     this.clearAim();
     this.finishTyping();
-    if (this.tool !== tool && !this.mayWrite("Sign in to write in books")) return;
+    // (to select and copy words nobody has to sign in)
+    if (this.tool !== tool && tool !== "select" && !this.mayWrite("Sign in to write in books"))
+      return;
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;
@@ -1102,7 +1104,7 @@ export class Reader {
     this.readyWords();
     this.app.canvas.style.cursor = !this.tool
       ? "default"
-      : this.tool === "type"
+      : this.tool === "type" || this.tool === "select"
         ? "text"
         : "crosshair";
     this.updateBar();
@@ -1244,7 +1246,7 @@ export class Reader {
     if (k === "s" || (this.picked && k === "Enter")) {
       if (this.picked) this.postPicked();
       else {
-        if (this.tool) this.setTool(this.tool);
+        if (this.tool && this.tool !== "select") this.setTool(this.tool);
         this.selectWords();
       }
       return true;
@@ -1337,8 +1339,8 @@ export class Reader {
         this.toggleBookmark();
         return true;
       case "Escape":
-        if (this.tool) this.setTool(this.tool);
-        else if (this.picked) this.dropPicked();
+        if (this.picked) this.dropPicked();
+        else if (this.tool) this.setTool(this.tool);
         else if (this.search) this.endSearch();
         else if (this.zoomed) this.home();
         else this.close();

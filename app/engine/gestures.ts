@@ -119,9 +119,9 @@ export class Gestures {
     if (!this.active) return;
     const ts = e.timeStamp || performance.now();
     // palm rejection: while the Pencil writes (and a moment after), a resting hand is not a gesture
-    // (nobody rests a hand to type)
-    const hand =
-      e.pointerType === "touch" && !!this.tool && this.tool !== "type" && this.app.penSeen;
+    // (nobody rests a hand to type, or to select words)
+    const writes = !!this.tool && this.tool !== "type" && this.tool !== "select";
+    const hand = e.pointerType === "touch" && writes && this.app.penSeen;
     const just = hand && ts - this.penUpAt < HAND.just;
     if (
       hand &&
@@ -165,7 +165,10 @@ export class Gestures {
     }
     if (this.pointers.size === 2) {
       // pinch: abandon whatever the first finger started
-      if (this.gesture && this.gesture.mode === "pick") this.offerPicked();
+      if (this.gesture && this.gesture.mode === "pick") {
+        this.app.ui.showCovered(null);
+        this.offerPicked();
+      }
       if (this.drawing && this.drawing.mode === "follow") this.followEnd(false);
       if (this.gesture && this.gesture.mode === "catch") this.brakeAll(false);
       if (this.drawing) {
@@ -190,16 +193,19 @@ export class Gestures {
     if (this.pointers.size > 2) return;
 
     // something is picked up: by one of its ends it's drawn further out or in; a touch anywhere else lets go of it
+    // (while it waits for the last word, a tap there says how far)
     let quiet = false;
+    const waits = this.picked?.waits;
+    const first = waits === "tap" || (waits && e.pointerType !== "mouse") ? this.picked : null;
     if (this.picked) {
-      const grip = this.gripPicked(e.clientX, e.clientY);
+      const grip = first ? null : this.gripPicked(e.clientX, e.clientY);
       if (grip) {
         this.gesture = grip;
         this.app.ui.hidePicked();
         return;
       }
       quiet = true;
-      if (this.zoomed)
+      if (this.zoomed || first)
         this.app.ui.hidePicked(); // (moving about, you keep it: a tap lets go)
       else this.dropPicked();
     }
@@ -207,6 +213,11 @@ export class Gestures {
     const hit = this.hitPage(e.clientX, e.clientY);
     const movingPost =
       !this.tool && !quiet && !this.fan && !this.flights.length && !!this.noteUnder(hit)?.paper;
+    if (this.tool === "select" && !types) {
+      const far = e.pointerType === "mouse" ? STILL.word : STILL.touch;
+      this.gesture = { mode: "pending", hit, zoomed: this.zoomed, quiet, picks: true, first, far };
+      return;
+    }
     const drawing =
       movingPost || types || (this.tool && (e.pointerType !== "touch" || !this.app.penSeen));
     if (drawing) {
@@ -290,6 +301,7 @@ export class Gestures {
       hit &&
       hit.uvx > 0.78 &&
       !zoomed &&
+      !first &&
       !this.fan &&
       !this.noteUnder(hit)?.paper &&
       !this.ink.linkedNote(hit.page, hit.u, hit.v)
@@ -310,7 +322,15 @@ export class Gestures {
       }
     }
     const take = zoomed && !this.fan ? this.takeAt(e.clientX, e.clientY) : 0;
-    this.gesture = { mode: "pending", hit, zoomed, quiet, take, far: take ? STILL.touch : far };
+    this.gesture = {
+      mode: "pending",
+      hit,
+      zoomed,
+      quiet,
+      first,
+      take,
+      far: take ? STILL.touch : far,
+    };
   }
 
   pointerMove(e: PointerEvent) {
@@ -413,6 +433,7 @@ export class Gestures {
     if (!g) return;
     if (g.mode === "pick") {
       this.dragPicked(g, e.clientX, e.clientY);
+      if (e.pointerType !== "mouse") this.app.ui.showCovered(g.now ?? null, e.clientX, e.clientY);
       return;
     }
     if (g.mode === "catch" && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) {
@@ -439,6 +460,12 @@ export class Gestures {
       (g as Gesture).mode = "none";
     if (g.mode === "pending" && g.picks && gone > g.far && this.startPicking(g, g.hit!)) {
       this.dragPicked(g as Gesture as Picking, e.clientX, e.clientY);
+      return;
+    }
+    if (g.mode === "pending" && this.tool === "select" && gone > g.far) {
+      // (from blank paper: nothing is picked up, and no page turns)
+      (g as Gesture).mode = "none";
+      if (g.first) this.offerPicked();
       return;
     }
     if (g.mode === "pending" && gone > g.far) {
@@ -498,6 +525,10 @@ export class Gestures {
     const g = this.gesture;
     if (g && g.mode === "pick") {
       this.gesture = null;
+      this.app.ui.showCovered(null);
+      const P = this.picked;
+      // (held and let go: a tap on another word picks up all between them)
+      if (g.held && P && P.a === g.word[0] && P.b === g.word[1]) P.waits = "hold";
       this.offerPicked();
       return;
     }
@@ -565,10 +596,30 @@ export class Gestures {
     }
     if (g && g.mode === "pending" && e.type !== "pointercancel") {
       const quick = (e.timeStamp || performance.now()) - p.t0 < this.app.tapMs;
+      const selects = this.tool === "select" || g.first;
+      if (selects && this.tapWord(g.hit ?? null, g.first ?? null, g.quiet)) {
+        if (!this.pointers.size) this.gesture = null;
+        return;
+      }
       this.dropPicked();
       if (quick && !g.hand && !g.quiet) this.tap(p.x0, p.y0, p.type, e.timeStamp);
     }
     if (!this.pointers.size) this.gesture = null;
+  }
+
+  /** A post-it: folded, it opens; open, its words can be changed. A line that belongs to one opens it too. */
+  openAt(hit: PageHit) {
+    const note = this.noteUnder(hit);
+    if (note?.paper) {
+      if (note.fold) this.unfold(hit.page, note);
+      else this.editNote(hit.page, note);
+      return true;
+    }
+    const linked = this.ink.linkedNote(hit.page, hit.u, hit.v);
+    if (!linked) return false;
+    if (linked.page === hit.page) this.editNote(linked.page, linked.note);
+    else this.goToNote(linked.page, linked.note);
+    return true;
   }
 
   /** at: when it happened (a busy device may only get to it later). */
@@ -580,20 +631,8 @@ export class Gestures {
       return;
     }
     this.app.clearPeek();
-    // a post-it: folded, it opens; open, its words can be changed
     const hit = this.hitPage(x, y);
-    const note = this.noteUnder(hit);
-    if (hit && note?.paper) {
-      if (note.fold) this.unfold(hit.page, note);
-      else this.editNote(hit.page, note);
-      return;
-    }
-    const linked = hit && this.ink.linkedNote(hit.page, hit.u, hit.v);
-    if (linked) {
-      if (linked.page === hit.page) this.editNote(linked.page, linked.note);
-      else this.goToNote(linked.page, linked.note);
-      return;
-    }
+    if (hit && this.openAt(hit)) return;
     const now = at || performance.now();
     // Twice on the text: closer, or back. The first tap has been answered already (nobody waits for a page to turn), so
     // the second takes that back. In the outer margins every tap turns, however fast they come; and so it does while
@@ -642,17 +681,18 @@ export class Gestures {
   mouseHover(x: number, y: number, onPage = true) {
     const h = this.hover;
     const flag = this.pickFlag(x, y);
-    const hit = onPage && !flag && (!this.tool || this.tool === "type") ? this.hitPage(x, y) : null;
+    const reads = !this.tool || this.tool === "select";
+    const hit = onPage && !flag && (reads || this.tool === "type") ? this.hitPage(x, y) : null;
     if (this.tool === "type") this.pointTypewriter(hit);
     if (flag) {
       h.target = 0;
       this.app.canvas.style.cursor = "pointer";
       return;
     }
-    if (this.tool === "type" || !this.tool) {
+    if (this.tool === "type" || reads) {
       const note = this.noteUnder(hit);
       if (
-        (note && (this.tool || note.paper)) ||
+        (note && (this.tool === "type" || note.paper)) ||
         (!this.tool && hit && this.ink.linkedNote(hit.page, hit.u, hit.v))
       ) {
         h.target = 0;
@@ -687,21 +727,21 @@ export class Gestures {
       } else h.target = 0;
     }
     // (over words it says that a drag picks them up; zoomed in, beside them, whether a click turns or takes hold of the page)
-    const words = !this.tool && !this.flights.length && !this.fan && !!this.wordUnder(hit);
+    const words = reads && !this.flights.length && !this.fan && !!this.wordUnder(hit);
     if (words) h.target = 0;
     this.app.canvas.style.cursor = words
       ? "text"
       : this.tool
-      ? this.tool === "type"
-        ? "text"
-        : "crosshair"
-      : this.zoomed
-        ? this.turnAt(x, y)
-          ? "pointer"
-          : "grab"
-        : h.target > 0
-          ? "grab"
-          : "default";
+        ? this.tool === "type"
+          ? "text"
+          : "crosshair"
+        : this.zoomed
+          ? this.turnAt(x, y)
+            ? "pointer"
+            : "grab"
+          : h.target > 0
+            ? "grab"
+            : "default";
   }
 
   wheel(e: WheelEvent) {

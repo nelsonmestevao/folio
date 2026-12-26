@@ -365,6 +365,7 @@ export class UI {
     const name = (n: number | null) => (n ? this.app.reader.pageName(n) : "");
     if (tool) this.body.dataset.tool = tool;
     else delete this.body.dataset.tool;
+    this.tools?.took(tool); // (not while the interface is being made)
     engineState.set({
       bookmarked,
       tray: {
@@ -436,16 +437,27 @@ export class UI {
   /** What can be done with them, beside them. */
   showPicked() {
     this.closePopovers();
-    spots.set({ picked: this.app.reader.pickedBox() });
+    this.app.clearPeek();
+    // (on a phone a message would lie over the bar)
+    const { on, action, done } = engineState.get().toast;
+    if (on && !action && done === null) this.hideToast();
+    const { reader } = this.app;
+    const { name, ui: colour } = inkSettings.markerColor("yellow");
+    spots.set({ picked: reader.pickedBox() });
     engineState.set({
       picked: {
+        first: reader.picked?.waits === "tap",
         paper: inkSettings.paperColor().rgb,
-        markers: (["yellow", "pink"] as const).map((tool) => {
-          const { name, ui: colour } = inkSettings.markerColor(tool);
-          return { tool, name: name.toLowerCase(), colour };
-        }),
+        marker: { name: name.toLowerCase(), colour },
       },
     });
+  }
+
+  /** The word under a finger at (x, y), over it; null: the finger is gone. */
+  showCovered(word: string | null, x = 0, y = 0) {
+    const r = 34; // (px round the finger that it hides)
+    if (word) spots.set({ covered: { l: x - r, r: x + r, t: y - r, b: y + r } });
+    engineState.set({ covered: word });
   }
 
   hidePicked() {

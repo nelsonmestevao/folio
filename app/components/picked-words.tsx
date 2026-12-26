@@ -1,17 +1,30 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import { IconButton } from "@/components/icon";
+import { Icon, IconButton } from "@/components/icon";
 import { act, type EngineState } from "@/engine/events.ts";
-import { placeOver, type ScreenBox } from "@/engine/place.ts";
+import { placeLow, placeOver, type ScreenBox } from "@/engine/place.ts";
 import { useEngine } from "@/hooks/use-engine";
+import { narrow, useNarrow } from "@/hooks/use-phone-shelf";
 import { useSpot } from "@/hooks/use-spot";
 
-function standOver(el: HTMLElement, box: ScreenBox) {
-  const size = { width: el.offsetWidth, height: el.offsetHeight };
-  const screen = { width: window.innerWidth, height: window.innerHeight };
-  const { left, top } = placeOver(box, size, screen);
+const sizes = (el: HTMLElement) =>
+  [
+    { width: el.offsetWidth, height: el.offsetHeight },
+    { width: window.innerWidth, height: window.innerHeight },
+  ] as const;
+
+function put(el: HTMLElement, { left, top }: { left: number; top: number }) {
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
+}
+
+const standOver = (el: HTMLElement, box: ScreenBox) => put(el, placeOver(box, ...sizes(el)));
+
+/** Over what it belongs to; on a phone low, over the tray. */
+export function standBy(el: HTMLElement, box: ScreenBox) {
+  if (!narrow.matches) return standOver(el, box);
+  const floor = document.getElementById("tray")?.offsetTop ?? window.innerHeight;
+  put(el, placeLow(box, ...sizes(el), floor));
 }
 
 /** What can be done with words that were picked up from a page. */
@@ -20,39 +33,115 @@ export function PickedWords() {
   return picked ? <Tools {...picked} /> : null;
 }
 
-function Tools({ markers, paper }: NonNullable<EngineState["picked"]>) {
+type Picked = NonNullable<EngineState["picked"]>;
+
+function Tools({ first, ...colours }: Picked) {
   const box = useRef<HTMLDivElement>(null);
-  useSpot(box, "picked", standOver);
+  const phone = useNarrow();
+  const [more, setMore] = useState(false);
+  const shows = first ? "first" : phone ? (more ? "more" : "marks") : "all";
+  useSpot(box, "picked", standBy, shows);
+
+  // (the button that was pressed went: by keyboard you go on from the one that takes you back)
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    if (turned.current) box.current?.querySelector<HTMLElement>("[data-turn]")?.focus();
+    turned.current = false;
+  }, [more]);
+  function turn(to: boolean) {
+    turned.current = true;
+    setMore(to);
+  }
 
   return (
     <div ref={box} className="pop" id="picked" role="group" aria-label="These words">
-      <IconButton icon="copy" name="Copy" data-act="copy" onClick={() => act().copyPicked()} />
-      <IconButton
-        icon="fold"
-        name="Add Post-it"
+      {shows === "first" ? (
+        <>
+          <p role="status">Tap the last word</p>
+          <button type="button" className="say" data-act="word" onClick={() => act().keepWord()}>
+            Just this word
+          </button>
+        </>
+      ) : null}
+      {shows === "marks" || shows === "all" ? <Marks {...colours} /> : null}
+      {shows === "marks" ? (
+        <IconButton icon="more" name="More" data-turn="more" onClick={() => turn(true)} />
+      ) : null}
+      {shows === "more" ? (
+        <IconButton icon="left" name="Back" data-turn="back" onClick={() => turn(false)} />
+      ) : null}
+      {shows === "more" || shows === "all" ? <Uses words={shows === "more"} /> : null}
+    </div>
+  );
+}
+
+function Marks({ paper, marker }: Omit<Picked, "first">) {
+  return (
+    <>
+      <button
+        type="button"
+        className="say"
+        data-mark="yellow"
+        title={`Highlight, ${marker.name}`}
+        onClick={() => act().markPicked()}
+      >
+        <i className="dot" style={{ background: marker.colour }} />
+        Highlight
+      </button>
+      <button
+        type="button"
+        className="say"
         data-act="post"
         style={{ fill: `rgb(${paper.join(",")})` }}
         onClick={() => act().postPicked()}
-      />
-      {markers.map(({ tool, name, colour }) => (
-        <button
-          key={tool}
-          type="button"
-          className="ib"
-          data-mark={tool}
-          aria-label={`Highlight, ${name}`}
-          title={`Highlight, ${name}`}
-          onClick={() => act().markPicked(tool)}
-        >
-          <i className="dot" style={{ background: colour }} />
-        </button>
-      ))}
+      >
+        <Icon name="fold" />
+        Add Post-it
+      </button>
+    </>
+  );
+}
+
+/** What leaves the page as it is. `words`: there is room to say so. */
+function Uses({ words }: { words: boolean }) {
+  const look = words ? "say" : "ib";
+  return (
+    <>
       <IconButton
+        className={look}
+        icon="copy"
+        name="Copy"
+        data-act="copy"
+        onClick={() => act().copyPicked()}
+      >
+        {words ? "Copy" : null}
+      </IconButton>
+      <IconButton
+        className={look}
         icon="loupe"
         name="Find in this book"
         data-act="find"
         onClick={() => act().findPicked()}
-      />
+      >
+        {words ? "Find" : null}
+      </IconButton>
+    </>
+  );
+}
+
+/** While a finger picks words up, the one under it is shown above it. */
+export function CoveredWord() {
+  const word = useEngine((s) => s.covered);
+  return word ? <Glass word={word} /> : null;
+}
+
+function Glass({ word }: { word: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useSpot(box, "covered", standOver, word);
+
+  return (
+    <div ref={box} id="covered" aria-hidden="true">
+      {word}
     </div>
   );
 }

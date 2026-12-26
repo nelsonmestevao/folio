@@ -69,6 +69,181 @@ defmodule FolioWeb.E2E.WordsTest do
     |> assert_has("#rb-left", text: "2", exact: true)
   end
 
+  describe "with Select in hand" do
+    test "a tap on the first and the last word picks up all between them", %{conn: conn} do
+      conn = conn |> open() |> click("#rb-select") |> assert_has("#rb-select[aria-pressed=true]")
+      {from, to} = ends(conn)
+
+      conn
+      |> mouse(from, from)
+      |> assert_has("#picked", text: "Tap the last word")
+      |> mouse(to, to)
+      |> assert_has("#picked", text: "Highlight")
+      |> assert_whole_line()
+      # A tap beside them lets go of them, and picks up nothing else.
+      |> mouse({0.95, 0.5}, {0.95, 0.5})
+      |> refute_there("#picked")
+      # The same word twice is one word.
+      |> mouse(from, from)
+      |> mouse(from, from)
+      |> assert_has("#picked", text: "Highlight")
+      |> evaluate("/\\s/.test(folio.reader.pickedText())", &refute/1)
+      |> click("#picked [data-mark=yellow]")
+      |> assert_strokes(1)
+      |> assert_has("#rb-select[aria-pressed=true]")
+      |> click("#rb-read")
+      |> assert_has("#rb-read[aria-pressed=true]")
+      |> assert_has("#rb-select[aria-pressed=false]")
+    end
+
+    test "a finger drags over words, and turns no page", %{conn: conn} do
+      conn = conn |> open() |> click("#rb-select")
+      {from, to} = ends(conn)
+
+      conn
+      |> finger(from, to, let_go: false)
+      |> assert_has("#covered")
+      |> finger_up()
+      |> refute_there("#covered")
+      |> assert_has("#picked", text: "Add Post-it")
+      |> assert_whole_line()
+      # From blank paper too, where it would turn the page without a tool.
+      |> finger({0.97, 0.5}, {0.3, 0.02})
+      |> let_it_play()
+      |> refute_there("#picked")
+      |> evaluate("folio.reader.s", &assert(&1 == 0))
+    end
+
+    test "words can be copied by someone signed out", %{conn: conn} do
+      conn =
+        conn
+        |> clear_cookies()
+        |> visit(~p"/")
+        |> stop_drawing()
+        |> open_book()
+        |> wait_until("folio.reader.text.words(1)?.lines.length > 0")
+        |> click("#rb-select")
+        |> assert_has("#rb-select[aria-pressed=true]")
+
+      {from, to} = ends(conn)
+
+      conn
+      |> mouse(from, to)
+      |> assert_has("#picked [data-act=copy]")
+      |> assert_whole_line()
+    end
+  end
+
+  test "a finger holds the first word, and taps the last", %{conn: conn} do
+    conn = open(conn)
+    {from, to} = ends(conn)
+
+    conn
+    |> finger(from, from, let_go: false)
+    |> assert_has("#covered")
+    |> finger_up()
+    |> assert_has("#picked", text: "Highlight")
+    |> finger(to, to)
+    |> assert_has("#picked")
+    |> assert_whole_line()
+    # The next tap only lets go of them.
+    |> finger({0.95, 0.5}, {0.95, 0.5})
+    |> refute_there("#picked")
+    |> assert_has("#rb-left", text: "1", exact: true)
+  end
+
+  test "a second tap on a tool opens its settings", %{conn: conn} do
+    conn
+    |> open()
+    |> click("#rb-pen")
+    |> assert_has("#rb-pen[aria-pressed=true]")
+    |> refute_there("#ink-pop")
+    |> click("#rb-pen")
+    |> assert_has("#ink-pop")
+    |> click("#rb-pen")
+    |> refute_there("#ink-pop")
+    |> assert_has("#rb-pen[aria-pressed=true]")
+  end
+
+  describe "on a phone" do
+    @describetag browser_context_opts: [
+                   viewport: %{width: 390, height: 844},
+                   has_touch: true,
+                   is_mobile: true
+                 ]
+
+    test "the tool used last has a place in the tray, and the bar has More", %{conn: conn} do
+      conn =
+        conn
+        |> open()
+        |> evaluate("void (folio.ui.restChrome = () => {})")
+        |> click("#rb-tools")
+        |> click("#tools-menu button", "Eraser")
+        |> assert_has("#rb-eraser[aria-pressed=true]")
+        |> refute_there("#tools-menu")
+        |> refute_there("#rb-pen")
+        |> click("#rb-select")
+
+      {from, to} = ends(conn)
+
+      conn
+      |> finger(from, to)
+      |> assert_has("#picked", text: "Highlight")
+      |> evaluate(
+        "document.querySelector('#picked').getBoundingClientRect().top > innerHeight / 2",
+        &assert/1
+      )
+      |> click("#picked [data-turn=more]")
+      |> assert_has("#picked", text: "Copy")
+      |> click("#picked [data-turn=back]")
+      |> click("#picked [data-act=post]")
+      |> assert_has("#typed-note")
+    end
+  end
+
+  defp assert_whole_line(conn) do
+    evaluate(
+      conn,
+      """
+      (() => {
+        const { picked: p } = folio.reader;
+        const line = p.t.lines[window.at];
+        return p.a === line.a && p.b >= line.b - 2;
+      })()
+      """,
+      &assert/1
+    )
+  end
+
+  # Down at one spot of page 1 and on to another. From a spot to the same one it is a tap, or
+  # it holds still there.
+  defp finger(conn, from, to, opts \\ []) do
+    {x, y} = spot(conn, from)
+    {to_x, to_y} = spot(conn, to)
+
+    conn =
+      evaluate(conn, """
+      (() => {
+        const stage = document.querySelector("#stage");
+        window.finger = (type, x, y) => stage.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, pointerId: 9, pointerType: "touch", isPrimary: true,
+          button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1,
+          clientX: x, clientY: y,
+        }));
+        const [x, y, toX, toY] = [#{x}, #{y}, #{to_x}, #{to_y}];
+        finger("pointerdown", x, y);
+        if (x !== toX || y !== toY)
+          for (let k = 1; k <= 6; k++)
+            finger("pointermove", x + ((toX - x) * k) / 6, y + ((toY - y) * k) / 6);
+        window.lift = () => finger("pointerup", toX, toY);
+      })()
+      """)
+
+    if Keyword.get(opts, :let_go, true), do: finger_up(conn), else: conn
+  end
+
+  defp finger_up(conn), do: evaluate(conn, "void window.lift()")
+
   # Where the first and the last word of a full line in the middle of page 1 stand.
   defp ends(conn) do
     evaluate(

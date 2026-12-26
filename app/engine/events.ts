@@ -30,6 +30,7 @@ export type Menu =
   | "account-menu"
   | "light-pop"
   | "goto"
+  | "tools-menu"
   | "ink-pop";
 /** The panel that is open */
 export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
@@ -189,12 +190,14 @@ export type TrayView = {
 
 /** The tools, each in its ink. */
 export type ToolsView = {
-  all: { tool: Tool; kind: ToolKind | "eraser"; name: string; rgb: Rgb }[];
+  all: { tool: Tool; kind: ToolKind | "eraser" | "select"; name: string; rgb: Rgb }[];
   /** The one whose settings are open (or were last) */
   open: Tool | null;
   settings: ToolSettings | null;
   /** It says that there is more to it */
   bobs: Tool | null;
+  /** Used last of those that have no place of their own in a narrow tray: this one stands there */
+  spare: Tool;
 };
 
 /** To go to a page. */
@@ -264,11 +267,10 @@ export type EngineState = {
   tray: TrayView;
   tools: ToolsView;
   goto: GotoView | null;
-  /** Colours for the selected words. */
-  picked: {
-    paper: Rgb;
-    markers: { tool: "yellow" | "pink"; name: string; colour: string }[];
-  } | null;
+  /** Words are selected: what they can be marked with. `first`: only the first is, and the next tap says how far. */
+  picked: { first: boolean; paper: Rgb; marker: { name: string; colour: string } } | null;
+  /** The word that a finger covers while it selects */
+  covered: string | null;
   flag: FlagTipView | null;
   typing: TypingView | null;
   /** The book and the shelf whose panel is open */
@@ -349,10 +351,12 @@ export type EngineActions = {
   undo(): void;
   redo(): void;
   toggleMagnifier(): void;
-  /** Take a tool up, or put it back */
+  /** Take a tool up, or show its settings */
   tapTool(tool: Tool): void;
   /** … and open its settings */
   holdTool(tool: Tool): void;
+  /** Put back what is in hand */
+  putToolBack(): void;
   /** The tool in hand was tapped while the tray was away */
   showTray(): void;
   setInk<K extends keyof ToolSettings>(tool: Tool, key: K, value: ToolSettings[K]): void;
@@ -368,7 +372,9 @@ export type EngineActions = {
   // words picked up, and a raised flag
   copyPicked(): void;
   postPicked(): void;
-  markPicked(tool: "yellow" | "pink"): void;
+  markPicked(): void;
+  /** No more than the first word */
+  keepWord(): void;
   /** Look for them in the book */
   findPicked(): void;
   goToFlag(): void;
@@ -532,9 +538,10 @@ export const engineState = createState<EngineState>({
     back: null,
     magnifier: false,
   },
-  tools: { all: [], open: null, settings: null, bobs: null },
+  tools: { all: [], open: null, settings: null, bobs: null, spare: "pen" },
   goto: null,
   picked: null,
+  covered: null,
   flag: null,
   typing: null,
   details: null,
@@ -554,6 +561,7 @@ export const engineState = createState<EngineState>({
 /** Where on the screen the picked words, the raised flag and the open note are. */
 export type Spots = {
   picked: ScreenBox | null;
+  covered: ScreenBox | null;
   flag: ScreenBox | null;
   typing: ScreenBox | null;
 };
@@ -561,7 +569,12 @@ export type Spots = {
  * Apart from the rest: it changes with each frame while something moves, and only what stands beside them listens
  * (hooks/use-spot.ts).
  */
-export const spots = createState<Spots>({ picked: null, flag: null, typing: null });
+export const spots = createState<Spots>({
+  picked: null,
+  covered: null,
+  flag: null,
+  typing: null,
+});
 
 // ------------------------------------------------------------------ the actions
 let actions: EngineActions | null = null;

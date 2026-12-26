@@ -7,14 +7,14 @@ import { Finder } from "@/components/finder";
 import { FlagTip } from "@/components/flag-tip";
 import { GoToPage } from "@/components/go-to-page";
 import { InkTools } from "@/components/ink-tools";
-import { PickedWords } from "@/components/picked-words";
+import { CoveredWord, PickedWords } from "@/components/picked-words";
 import { RestoreDialog } from "@/components/restore-dialog";
 import { RoomPanel } from "@/components/room-panel";
 import { SettingsPanel } from "@/components/settings-panel";
 import { AddMenu, ArrangeMenu, MoreMenu, ShelvesMenu } from "@/components/shelf-menu";
 import { ShelfPanel } from "@/components/shelf-panel";
 import { Toast } from "@/components/toast";
-import { Tray } from "@/components/tray";
+import { ToolsMenu, Tray } from "@/components/tray";
 import { TypedNote } from "@/components/typed-note";
 import { DropHint, UploadDialog } from "@/components/upload-dialog";
 import { useEngine } from "@/hooks/use-engine";
@@ -40,6 +40,7 @@ export function Interface() {
       {menu === "account-menu" ? <AccountMenu /> : null}
       {menu === "light-pop" ? <RoomPanel /> : null}
       {menu === "goto" ? <GoToPage /> : null}
+      {menu === "tools-menu" ? <ToolsMenu /> : null}
       {menu === "ink-pop" ? <InkTools /> : null}
       {panel === "index" ? <BookList /> : null}
       {panel === "book" ? <ContentsPanel /> : null}
@@ -48,6 +49,7 @@ export function Interface() {
       {panel === "shelf" ? <ShelfPanel /> : null}
       <Finder />
       <PickedWords />
+      <CoveredWord />
       <TypedNote />
       <FlagTip />
       {empty ? <EmptyShelf /> : null}

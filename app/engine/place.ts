@@ -41,6 +41,13 @@ export function placeOver(box: ScreenBox, { width, height }: Size, screen: Size)
   return { left: Math.round(left), top: Math.round(top) };
 }
 
+/** On a phone: low, where a thumb reaches it, just over `floor` (the tray's upper edge). Never over what it belongs to. */
+export function placeLow(box: ScreenBox, size: Size, screen: Size, floor: number) {
+  const top = floor - size.height - 12;
+  if (box.b + 26 > top && box.t < floor) return placeOver(box, size, screen);
+  return { left: Math.round((screen.width - size.width) / 2), top: Math.round(top) };
+}
+
 /** Beside a note, on the side that has more room; over or under it where neither has enough. */
 export function placeNear(box: ScreenBox, size: Size, screen: Size) {
   const { width, height } = size;

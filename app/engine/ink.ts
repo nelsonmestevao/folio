@@ -22,7 +22,8 @@ import type { WordBox } from "./text.ts";
 import { isOn, isTyped, papersOf, type TypedNote, underlines } from "./typed.ts";
 import type { Marks, Rgb, Stroke } from "./types.ts";
 
-export type Tool = Stroke["tool"] | "eraser";
+/** select: it marks nothing, and picks words up */
+export type Tool = Stroke["tool"] | "eraser" | "select";
 export type ToolKind = "pen" | "pencil" | "marker" | "type";
 type PenColor = { id: string; rgb: Rgb; name: string };
 type MarkerColor = PenColor & { a: number; ui: string };
@@ -175,8 +176,11 @@ export const PENCIL_COLORS: PencilColor[] = [
   { id: "blue", rgb: [44, 84, 170], a: 0.9, name: "Blue" },
 ];
 
-/** (an eraser has no kind) */
-export const TOOL_KIND: Record<Stroke["tool"], ToolKind> & { eraser?: undefined } = {
+/** (what draws nothing has no kind) */
+export const TOOL_KIND: Record<Stroke["tool"], ToolKind> & {
+  eraser?: undefined;
+  select?: undefined;
+} = {
   pen: "pen",
   pencil: "pencil",
   pink: "marker",
@@ -221,6 +225,7 @@ const DEFAULTS: Record<Ink, ToolSettings> = {
   type: { color: "black", size: 1 },
   post: { color: "black", paper: "yellow", size: 1 },
   eraser: { size: 1 },
+  select: { size: 1 }, // (there is nothing to set)
 };
 const LS_KEY = "folio.ink.v1";
 
