@@ -79,7 +79,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.
 - Drag the diagonal arrow to resize a Post-it. It grows to fit its words. Drag the Post-it itself to move it.
 - Press T to place a note. Tab finds the next blank space, the arrows move the caret and Enter starts the note. N opens the next note in view. Use Ctrl or Command with B, I or U for bold, italic or underline. These styles can be combined on selected words or the whole note.
-- Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it.
+- Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it, and H highlights the words.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.
 - The bin asks in the place of the controls. The question shows the note's first words, and the focus starts on Keep note. After that, a toast offers Undo until something else is done.

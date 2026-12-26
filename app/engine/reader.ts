@@ -1236,6 +1236,10 @@ export class Reader {
       this.stepWord(this.picked.page, this.picked.t, k === "ArrowLeft" ? -1 : 1, e.shiftKey);
       return true;
     }
+    if (this.picked && k === "h") {
+      this.markPicked("yellow");
+      return true;
+    }
     if (k === "s" || (this.picked && k === "Enter")) {
       if (this.picked) this.postPicked();
       else {
