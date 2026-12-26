@@ -22,7 +22,14 @@ function reader({ canTurn = true, linked = false, word = false } = {}) {
   const parts = {
     active: true,
     phase: "reading",
-    app: { penSeen: false, tapMs: 450, clock: 0, invalidate() {}, clearPeek() {} },
+    app: {
+      penSeen: false,
+      tapMs: 450,
+      clock: 0,
+      invalidate() {},
+      clearPeek() {},
+      ui: { showCovered() {} },
+    },
     tool: null,
     pointers: new Map(),
     gesture: null,

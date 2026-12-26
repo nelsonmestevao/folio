@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { placeAside, placeBeside, placeNear, placeOver } from "./place.ts";
+import { placeAside, placeBeside, placeLow, placeNear, placeOver } from "./place.ts";
 
 const screen = { width: 1280, height: 800 };
 const box = (left: number, top: number, width = 46, height = 46) => ({
@@ -61,4 +61,13 @@ test("beside a note it leaves the note free, and stays on the screen", () => {
     left: 10,
     top: 158,
   });
+});
+
+test("on a phone tools stand low, but never over the words they belong to", () => {
+  const phone = { width: 390, height: 844 };
+  const tools = { width: 300, height: 46 };
+  const line = (t: number) => ({ l: 40, r: 340, t, b: t + 20 });
+  expect(placeLow(line(200), tools, phone, 772)).toEqual({ left: 45, top: 714 });
+  const near = placeLow(line(700), tools, phone, 772);
+  expect(near.top + tools.height).toBeLessThan(700);
 });

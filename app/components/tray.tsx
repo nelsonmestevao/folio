@@ -1,9 +1,12 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef } from "react";
 
-import { IconButton } from "@/components/icon";
+import { Icon, IconButton } from "@/components/icon";
+import { Popover } from "@/components/popover";
 import { act, type ToolsView } from "@/engine/events.ts";
 import { drawTool } from "@/engine/pictures.ts";
+import { PLACED } from "@/engine/tools.ts";
 import { useEngine } from "@/hooks/use-engine";
+import { useNarrow } from "@/hooks/use-phone-shelf";
 
 const HOLD = 420; // ms: this long on a tool opens its settings
 
@@ -27,6 +30,7 @@ export function Tray() {
       >
         <PageButtons />
         <div className="tray-tools" role="group" aria-label="Tools">
+          <ReadButton />
           <ToolButtons />
         </div>
         <More />
@@ -90,26 +94,93 @@ function PageButtons() {
   );
 }
 
+/** No tool in hand: a tap and a swipe turn the page. */
+function ReadButton() {
+  const reads = useEngine((s) => !s.tray.tool);
+
+  return (
+    <button
+      type="button"
+      id="rb-read"
+      className="plain"
+      aria-pressed={reads}
+      aria-label="Read"
+      title="Read: put the tool away"
+      onClick={() => act().putToolBack()}
+    >
+      <Icon name="open" />
+    </button>
+  );
+}
+
 function ToolButtons() {
-  const { all, bobs } = useEngine((s) => s.tools);
+  const { all, bobs, spare } = useEngine((s) => s.tools);
+  const phone = useNarrow();
   const inHand = useEngine((s) => s.tray.tool);
   const open = useEngine((s) => (s.menu === "ink-pop" ? s.tools.open : null));
 
-  return all.map((one) => (
-    <ToolButton
-      key={one.tool}
-      one={one}
-      inHand={one.tool === inHand}
-      open={one.tool === open}
-      bobs={one.tool === bobs}
-    />
-  ));
+  // (a phone has room for six: the last one opens the rest)
+  const shown = phone ? all.filter((x) => x.tool === spare || PLACED.includes(x.tool)) : all;
+  return (
+    <>
+      {shown.map((one) => (
+        <ToolButton
+          key={one.tool}
+          one={one}
+          inHand={one.tool === inHand}
+          open={one.tool === open}
+          bobs={one.tool === bobs}
+        />
+      ))}
+      {phone ? <MoreToolsButton /> : null}
+    </>
+  );
+}
+
+function MoreToolsButton() {
+  const open = useEngine((s) => s.menu === "tools-menu");
+
+  return (
+    <button
+      type="button"
+      id="rb-tools"
+      className="plain"
+      aria-label="More tools"
+      title="More tools"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={() => act().toggleMenu("tools-menu")}
+    >
+      <Icon name="more" />
+    </button>
+  );
+}
+
+/** The tools that a narrow tray has no room for. The one you choose takes its last place. */
+export function ToolsMenu() {
+  const { all, spare } = useEngine((s) => s.tools);
+
+  return (
+    <Popover id="tools-menu" by="rb-tools" label="More tools" role="menu" over="tray">
+      {all
+        .filter((x) => x.tool !== spare && !PLACED.includes(x.tool))
+        .map(({ tool, name, kind, rgb }) => (
+          <button key={tool} type="button" role="menuitem" onClick={() => act().tapTool(tool)}>
+            <i
+              className="dot"
+              style={{ background: kind === "eraser" ? "var(--raised)" : `rgb(${rgb.join(",")})` }}
+            />
+            {name}
+          </button>
+        ))}
+    </Popover>
+  );
 }
 
 type One = ToolsView["all"][number];
 type ToolButtonProps = { one: One; inHand: boolean; open: boolean; bobs: boolean };
 
-/** A tap takes it up or puts it back. Held, or right-clicked, it shows its settings. */
+/** A tap takes it up, and the next one shows its settings. Held, or right-clicked, it shows its settings. */
 function ToolButton({ one, inHand, open, bobs }: ToolButtonProps) {
   const { tool, name } = one;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -136,12 +207,12 @@ function ToolButton({ one, inHand, open, bobs }: ToolButtonProps) {
     <button
       type="button"
       id={`rb-${tool}`}
-      className={bobs ? "pulse" : undefined}
+      className={tool === "select" ? "plain" : bobs ? "pulse" : undefined}
       data-tool={tool}
       aria-pressed={inHand}
       aria-expanded={open || undefined}
       aria-label={name}
-      title={`${name}: hold for its settings`}
+      title={tool === "select" ? name : `${name}: tap again for its settings`}
       onPointerDown={press}
       onPointerUp={letGo}
       onPointerLeave={letGo}
@@ -158,7 +229,11 @@ function ToolButton({ one, inHand, open, bobs }: ToolButtonProps) {
   );
 }
 
-function ToolPicture({ one: { kind, rgb } }: { one: One }) {
+function ToolPicture({ one }: { one: One }) {
+  return one.kind === "select" ? <Icon name="words" /> : <Drawn {...one} />;
+}
+
+function Drawn({ kind, rgb }: One) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     if (canvas.current) void drawTool(canvas.current, kind, rgb);

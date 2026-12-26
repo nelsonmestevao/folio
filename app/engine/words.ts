@@ -287,7 +287,8 @@ export class Words {
     if (!this.text) return;
     // (with no tool in hand, TOOL_KIND[null] is undefined: no marker; the same in followFrom)
     // (the typewriter looks for the margins)
-    const reads = this.tool === "type" || TOOL_KIND[this.tool as Tool] === "marker";
+    const reads =
+      this.tool === "type" || this.tool === "select" || TOOL_KIND[this.tool as Tool] === "marker";
     const more = this.search || this.zoomed || reads ? 1 : 0;
     if (!more && this.phase === "opening") return; // (their pictures come first: `opened` asks again)
     const l = 2 * this.s + this.d.from - 1;
@@ -362,9 +363,53 @@ export class Words {
       const at = this.wordUnder(hit, 0.5);
       if (!at) return;
       if (this.gesture && this.gesture.mode === "turn") this.releaseDrag(true); // (the edge it had lifted lies down)
-      this.gesture = { mode: "pick", word: at.word };
+      const now = at.t.str.slice(...at.word);
+      this.gesture = { mode: "pick", word: at.word, held: p.type !== "mouse", now };
       this.pick(at.page, at.t, ...at.word);
+      if (p.type !== "mouse") this.app.ui.showCovered(now, p.x, p.y);
     }, HOLD);
+  }
+
+  /**
+   * A tap while words are being selected: the first word, and then the last. `first`: what is picked up already and waits
+   * for the last. False: the tap was for something else.
+   */
+  tapWord(hit: PageHit | null, first: Picked | null, quiet = false) {
+    const selects = this.tool === "select";
+    if (selects && hit && (first || !quiet) && this.noteUnder(hit)?.paper) {
+      this.dropPicked();
+      return this.openAt(hit);
+    }
+    const at = this.wordUnder(hit, 0.5);
+    if (first && at?.page === first.page) {
+      this.pick(at.page, at.t, Math.min(first.a, at.word[0]), Math.max(first.b, at.word[1]));
+      this.offerPicked();
+      return true;
+    }
+    this.dropPicked();
+    if (!selects) return !!first;
+    if (!hit || !this.text || (quiet && !first)) return true;
+    if (at) {
+      this.pick(at.page, at.t, ...at.word);
+      if (this.picked) this.picked.waits = "tap";
+      this.offerPicked();
+      return true;
+    }
+    const { text } = this;
+    const late = () => {
+      if (this.text === text && this.tool === "select" && !this.picked && !this.pointers.size)
+        this.tapWord(hit, null);
+    };
+    const t = text.words(hit.page, late);
+    if (t && !t.lines.length)
+      this.app.ui.toast("This page is a picture. It has no words to select.");
+    return true;
+  }
+
+  /** The first word is all that is wanted. */
+  keepWord() {
+    if (this.picked) delete this.picked.waits;
+    this.offerPicked();
   }
 
   /** With the keyboard, start at a search result or the first word on the page. */
@@ -375,8 +420,8 @@ export class Words {
     const page = hit?.n ?? this.pageHere();
     const text = this.text;
     const start = (t: PageWords) => {
-      if (this.text !== text || this.tool || !Object.values(this.spreadPages()).includes(page))
-        return;
+      if (this.text !== text || (this.tool && this.tool !== "select")) return;
+      if (!Object.values(this.spreadPages()).includes(page)) return;
       if (hit) {
         this.pick(page, t, hit.a, hit.b);
         this.offerPicked();
@@ -440,6 +485,7 @@ export class Words {
     if (!l) return;
     g.line = l.line;
     const w = wordAt(P.t, l.i) || [l.i, l.i + 1];
+    g.now = P.t.str.slice(...w);
     const a = Math.min(g.word[0], w[0]);
     const b = Math.max(g.word[1], w[1]);
     if (a === P.a && b === P.b) return;

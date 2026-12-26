@@ -89,6 +89,10 @@ export type Picking = {
   word: [from: number, to: number];
   lift?: number;
   line?: TextLine;
+  /** A finger held still on it */
+  held?: boolean;
+  /** The word under the finger now */
+  now?: string;
 };
 export type Sliding = { mode: "slide"; from: number };
 type Pinching = {
@@ -116,6 +120,8 @@ type Pending = {
   take?: number;
   /** It went down on a word, and picks words up once it moves */
   picks?: boolean;
+  /** What was picked up before, while it waits for the last word */
+  first?: Picked | null;
   /** px: moved no further, it's a tap */
   far: number;
 };
@@ -164,6 +170,8 @@ export type Picked = {
   b: number;
   wash: WordBox[];
   fixed?: [number, number];
+  /** Only the first word is picked up: the next tap says how far. hold: a finger held it, and may be done too */
+  waits?: "tap" | "hold";
 };
 /** A highlighter running along the lines: the letter and the word it was set down on, and where. */
 export type Follow = {
@@ -352,6 +360,7 @@ export interface ReaderPart {
   hitPage: Gestures["hitPage"];
   ndc: Gestures["ndc"];
   worldPerPx: Gestures["worldPerPx"];
+  openAt: Gestures["openAt"];
   zoomAround: Gestures["zoomAround"];
 
   // typed notes (typing.ts)
@@ -380,5 +389,6 @@ export interface ReaderPart {
   readyWords: Words["readyWords"];
   spotOn: Words["spotOn"];
   startPicking: Words["startPicking"];
+  tapWord: Words["tapWord"];
   wordUnder: Words["wordUnder"];
 }

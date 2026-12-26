@@ -71,11 +71,25 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - While a note is typed they stay away. The page comes closer and the controls stand beside the note.
 - Page turns, typing and post-its make a sound only when Book sounds is on in Settings. This choice stays in the browser.
 
+## The tray and its tools
+
+- Read comes first: no tool in hand, so a tap or a swipe turns the page. Select comes next, and then the tools that write.
+- A tap takes a tool up, and a second tap opens its settings. Holding it does so at once. Read or Escape puts it away.
+- A narrow screen has room for six: Read, Select, the highlighter, the tool used last, and More tools with the rest.
+
+## Selecting words
+
+- Drag over words with a mouse to select them. A mouse still turns the page from blank paper and the edges, but a word at the edge comes first.
+- With a finger, hold a word first, because a swipe turns the page. Then drag on, or let go and tap the last word.
+- Select does it at once for a mouse, a finger or a pen, and turns no page. Drag over words, or tap the first and the last one. It works without an account.
+- A finger covers the word it is on, so show that word above it.
+- The bar beside the words says in words what it can do to them: Highlight and Add Post-it. Copy and Find are icons. On a phone it stands low, over the tray, and Copy and Find are behind More.
+
 ## Typed notes
 
 - The typewriter writes on blank paper, including gaps in the print. Point to see the caret. Over print it finds the nearest space. Drag a note to see how its words fit. If there is no room for all of them, the note stays where it was.
 - Type to the edge of the blank space. Press Shift+Enter to start a new line sooner. When a note moves to a wider space, the words spread out again and the breaks you made stay put.
-- Drag over words with a mouse to select them. With a finger, hold a word first, because a swipe turns the page. A mouse still turns the page from blank paper and the edges, but a word at the edge comes first. Choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
+- Select words in the book and choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
 - Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Inside a note, underlines follow the ink in black, blue, red or green. Post-its use the highlighter’s six colours. Each tool remembers its own ink.
 - Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.
 - Drag the diagonal arrow to resize a Post-it. It grows to fit its words. Drag the Post-it itself to move it.

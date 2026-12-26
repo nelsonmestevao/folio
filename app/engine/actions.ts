@@ -144,6 +144,7 @@ export function actionsOf(app: App): EngineActions {
     toggleMagnifier: () => app.toggleMagnifier(),
     tapTool: (tool) => ui.tools.tap(tool),
     holdTool: (tool) => ui.tools.hold(tool),
+    putToolBack: () => ui.tools.putBack(),
     showTray: () => ui.pokeChrome(4200),
     setInk: (tool, key, value) => inkSettings.set(tool, key, value),
     resetInk: (tool) => inkSettings.reset(tool),
@@ -161,7 +162,8 @@ export function actionsOf(app: App): EngineActions {
 
     postPicked: () => reader.postPicked(),
     copyPicked: () => ui.copyPicked(),
-    markPicked: (tool) => reader.markPicked(tool),
+    markPicked: () => reader.markPicked("yellow"),
+    keepWord: () => reader.keepWord(),
     findPicked() {
       const words = reader.pickedText();
       reader.dropPicked();

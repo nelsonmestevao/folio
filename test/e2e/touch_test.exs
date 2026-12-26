@@ -353,7 +353,7 @@ defmodule FolioWeb.E2E.TouchTest do
         # Six tools side by side, and what they leave.
         |> assert_small("tray", "#tray", %{"tray" => {41, 44}})
 
-      for tool <- ~w(pen pencil yellow type eraser), reduce: conn do
+      for tool <- ~w(pen pencil yellow pink type eraser), reduce: conn do
         conn ->
           conn
           |> evaluate("void folio.ui.tools.hold('#{tool}')")
@@ -361,6 +361,14 @@ defmodule FolioWeb.E2E.TouchTest do
           # (a marker has six colours in a row)
           |> assert_small(tool, "#ink-pop", %{"inks" => {43, 44}})
       end
+      |> evaluate("void (folio.ui.closePopovers(), folio.ui.tools.putBack())")
+      |> wait_until("folio.reader.text.words(1)?.lines.length > 0")
+      |> evaluate("folio.reader.selectWords()")
+      |> assert_has("#picked")
+      |> assert_small("picked words", "#picked", %{})
+      |> click("#picked [data-turn=more]")
+      |> assert_has("#picked [data-act=copy]")
+      |> assert_small("picked words, more", "#picked", %{})
       |> evaluate("void folio.reader.newNoteHere()")
       |> assert_has("#typed-note")
       |> assert_small("typed note", "#typed-note", %{"inks" => {43, 44}})

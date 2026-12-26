@@ -35,7 +35,7 @@ type Settings = { tool: Tool; kind: ToolKind | "eraser"; settings: ToolSettings 
 export function InkTools() {
   const { all, open, settings } = useEngine((s) => s.tools);
   const kind = all.find((x) => x.tool === open)?.kind;
-  if (!open || !kind || !settings) return null;
+  if (!open || !kind || kind === "select" || !settings) return null;
   const its = { tool: open, kind, settings };
 
   return (
