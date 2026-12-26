@@ -587,7 +587,9 @@ defmodule FolioWeb.E2E.TypedTest do
 
       move.(x, y)
       {:ok, _} = Page.mouse_down(page_id, timeout: 10_000)
-      for k <- 1..4, do: move.(x + (to_x - x) * k / 4, y + (to_y - y) * k / 4)
+      # (a tap goes down and up at once: a press of half a second only lifts the page)
+      steps = if {u, v} == {to_u, to_v}, do: [], else: 1..4
+      for k <- steps, do: move.(x + (to_x - x) * k / 4, y + (to_y - y) * k / 4)
       {:ok, _} = Page.mouse_up(page_id, timeout: 10_000)
     end)
   end
