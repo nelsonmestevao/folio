@@ -20,7 +20,10 @@ export type PageHit = {
   uvy: number;
 };
 /** A pointer coming down: the browser's own event, or as much of one as the app says itself. */
-type Touch = Pick<PointerEvent, "pointerId" | "pointerType" | "clientX" | "clientY" | "timeStamp"> &
+export type Touch = Pick<
+  PointerEvent,
+  "pointerId" | "pointerType" | "clientX" | "clientY" | "timeStamp"
+> &
   Partial<
     Pick<PointerEvent, "width" | "height" | "pressure" | "altitudeAngle" | "tiltX" | "tiltY">
   >;
@@ -233,31 +236,11 @@ export class Gestures {
           };
           return;
         }
-        if (this.tool === "eraser") {
-          this.ink.eraseAt(hit.page, hit.u, hit.v);
-          this.drawing = { mode: "erase", leaf: hit.leaf, front: hit.front, pen, id: e.pointerId };
-        } else if (this.followFrom(hit)) {
-          this.drawing = {
-            mode: "follow",
-            leaf: hit.leaf,
-            front: hit.front,
-            page: hit.page,
-            pen,
-            id: e.pointerId,
-          };
-        } else {
-          this.ink.begin(hit.page, this.tool as Drawer, hit.u, hit.v, penPressure(e), penTilt(e));
-          this.drawing = {
-            mode: "ink",
-            leaf: hit.leaf,
-            front: hit.front,
-            page: hit.page,
-            pen,
-            id: e.pointerId,
-          };
-        }
-        this.app.ui.writing();
-        this.app.invalidate();
+        // (a tap on a post-it or on its line opens it; the pen writes there once it moves)
+        if (this.tool !== "eraser" && this.linkUnder(hit)) {
+          const { leaf, front } = hit;
+          this.drawing = { mode: "wait", leaf, front, pen, id: e.pointerId, hit, from: e };
+        } else this.startDrawing(e, hit);
         return;
       }
     }
@@ -381,6 +364,13 @@ export class Gestures {
       this.app.invalidate();
       return;
     }
+    if (this.drawing?.mode === "wait") {
+      const { id, from, hit } = this.drawing;
+      if (e.pointerId !== id) return;
+      const far = e.pointerType === "mouse" ? STILL.mouse : STILL.touch;
+      if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) <= far) return;
+      this.startDrawing(from, hit);
+    }
     if (this.drawing && this.drawing.mode === "follow") {
       const at =
         e.pointerId === this.drawing.id && this.spotOn(this.drawing.page, e.clientX, e.clientY);
@@ -409,7 +399,7 @@ export class Gestures {
         const hit = this.hitPage(ev.clientX, ev.clientY);
         if (!hit || hit.leaf !== this.drawing.leaf || hit.front !== this.drawing.front) continue;
         if (this.drawing.mode === "erase") this.ink.eraseAt(hit.page, hit.u, hit.v);
-        else if (hit.page === this.drawing.page)
+        else if (this.drawing.mode === "ink" && hit.page === this.drawing.page)
           this.ink.extend(hit.u, hit.v, penPressure(ev), penTilt(ev));
       }
       // draw a little ahead, to where the Pencil is predicted to be next (where the browser says)
@@ -544,6 +534,7 @@ export class Gestures {
       if (this.drawing.mode === "follow") this.followEnd(e.type !== "pointercancel");
       const d = this.drawing;
       this.drawing = null;
+      if (d.mode === "wait" && e.type !== "pointercancel") this.openAt(d.hit);
       if (d.mode === "type") {
         if (e.type === "pointercancel") this.ink.cancel();
         else if (d.moving) this.dropNote();
@@ -605,6 +596,27 @@ export class Gestures {
       if (quick && !g.hand && !g.quiet) this.tap(p.x0, p.y0, p.type, e.timeStamp);
     }
     if (!this.pointers.size) this.gesture = null;
+  }
+
+  /** The tool in hand begins to mark the page. */
+  startDrawing(e: Touch, hit: PageHit) {
+    const { leaf, front, page } = hit;
+    const its = { leaf, front, pen: e.pointerType === "pen", id: e.pointerId };
+    if (this.tool === "eraser") {
+      this.ink.eraseAt(page, hit.u, hit.v);
+      this.drawing = { mode: "erase", ...its };
+    } else if (this.followFrom(hit)) this.drawing = { mode: "follow", page, ...its };
+    else {
+      this.ink.begin(page, this.tool as Drawer, hit.u, hit.v, penPressure(e), penTilt(e));
+      this.drawing = { mode: "ink", page, ...its };
+    }
+    this.app.ui.writing();
+    this.app.invalidate();
+  }
+
+  /** Is a post-it there, or a line that belongs to one? */
+  linkUnder({ page, u, v }: PageHit) {
+    return !!this.ink.noteAt(page, u, v)?.paper || !!this.ink.linkedNote(page, u, v);
   }
 
   /** A post-it: folded, it opens; open, its words can be changed. A line that belongs to one opens it too. */

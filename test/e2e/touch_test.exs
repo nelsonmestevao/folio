@@ -371,7 +371,21 @@ defmodule FolioWeb.E2E.TouchTest do
       |> assert_small("picked words, more", "#picked", %{})
       |> evaluate("void folio.reader.newNoteHere()")
       |> assert_has("#typed-note")
-      |> assert_small("typed note", "#typed-note", %{"inks" => {43, 44}})
+      |> assert_small("typed note", "#typed-note", %{})
+      |> click("#typed-note [aria-label=Letters]")
+      |> assert_small("a note's letters", "#typed-note", %{})
+      |> press("#typed-note textarea", "Escape")
+      |> press("#typed-note textarea", "Escape")
+      |> evaluate("folio.reader.selectWords()")
+      |> click("#picked [data-act=post]")
+      |> assert_has("#typed-note [aria-label=Colour]")
+      |> assert_small("post-it", "#typed-note", %{})
+      |> click("#typed-note [aria-label=Colour]")
+      |> assert_small("a post-it's papers", "#typed-note", %{"inks" => {43, 44}})
+      |> click("#typed-note [data-act=back]")
+      |> click("#typed-note [data-view=more]")
+      |> assert_has("#typed-note [data-act=resize]")
+      |> assert_small("post-it, more", "#typed-note", %{})
     end
   end
 

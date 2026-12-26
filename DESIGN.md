@@ -67,7 +67,12 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - While sliding or typing, show the page, its chapter and any bookmark. Let go of the slider or press Enter to turn there.
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
 - They make room at once when a stroke begins.
-- A tap outside a small box closes it and does nothing else. No page turns, and the tool in hand leaves no mark.
+- Small boxes follow five rules:
+  1. One is open at a time. Opening another closes it and keeps its work. Opening a note closes the contents.
+  2. It stands beside what opened it. It never covers those words, and never lies under a panel.
+  3. It has at most six controls. The rest wait behind a button with a name, in the same box. Only a tool's settings may show more.
+  4. A tap outside closes it and does nothing else. No page turns, and the tool in hand leaves no mark. Escape goes back one step, and then closes it.
+  5. A question takes the place of the controls. A toast never asks.
 - While a note is typed they stay away. The page comes closer and the controls stand beside the note.
 - Page turns, typing and post-its make a sound only when Book sounds is on in Settings. This choice stays in the browser.
 
@@ -91,7 +96,9 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - Type to the edge of the blank space. Press Shift+Enter to start a new line sooner. When a note moves to a wider space, the words spread out again and the breaks you made stay put.
 - Select words in the book and choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
 - Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Inside a note, underlines follow the ink in black, blue, red or green. Post-its use the highlighter’s six colours. Each tool remembers its own ink.
-- Type and select words directly on the paper. The controls (`typed-note.tsx`) stay clear of the note while there is room beside, over or under it.
+- Type and select words directly on the paper. One row of buttons (`note-controls.tsx`) stays clear of the note while there is room beside, over or under it: Colour, Letters, Resize, Fold, Delete and Done. A phone keeps Resize and Fold behind More.
+- Colour, Letters, More and the bin open in the place of the row, with a way back. A colour you pick brings the row back. Letters stays open while you try things.
+- With a tool in hand, a tap on a Post-it or its line opens the note. A stroke there still writes.
 - Drag the diagonal arrow to resize a Post-it. It grows to fit its words. Drag the Post-it itself to move it.
 - Press T to place a note. Tab finds the next blank space, the arrows move the caret and Enter starts the note. N opens the next note in view. Use Ctrl or Command with B, I or U for bold, italic or underline. These styles can be combined on selected words or the whole note.
 - Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it, and H highlights the words.

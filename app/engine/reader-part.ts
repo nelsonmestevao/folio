@@ -8,7 +8,7 @@ import type { Sheet } from "./airleaf.ts";
 import type { Bent } from "./bend.ts";
 import type { Dims } from "./book3d.ts";
 import type { BookLight } from "./booklight.ts";
-import type { Gestures, PageHit } from "./gestures.ts";
+import type { Gestures, PageHit, Touch } from "./gestures.ts";
 import type { InkLayer, Tool } from "./ink.ts";
 import type { Leaf } from "./leaf.ts";
 import type { App } from "./main.ts";
@@ -67,6 +67,8 @@ type Drawn = { leaf: Leaf; front: boolean; pen: boolean; id: number };
 export type Drawing =
   | (Drawn & { mode: "erase" })
   | (Drawn & { mode: "follow" | "ink"; page: number })
+  /** It came down on a post-it or its line: a tap opens that, and a stroke begins once it moves */
+  | (Drawn & { mode: "wait"; hit: PageHit; from: Touch })
   | (Drawn & {
       /** The typewriter. A tap opens the note under it, or begins one; a drag moves it. */
       mode: "type";
@@ -361,6 +363,8 @@ export interface ReaderPart {
   ndc: Gestures["ndc"];
   worldPerPx: Gestures["worldPerPx"];
   openAt: Gestures["openAt"];
+  linkUnder: Gestures["linkUnder"];
+  startDrawing: Gestures["startDrawing"];
   zoomAround: Gestures["zoomAround"];
 
   // typed notes (typing.ts)
