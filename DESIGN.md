@@ -67,6 +67,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - While sliding or typing, show the page, its chapter and any bookmark. Let go of the slider or press Enter to turn there.
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.
 - They make room at once when a stroke begins.
+- A tap outside a small box closes it and does nothing else. No page turns, and the tool in hand leaves no mark.
 - While a note is typed they stay away. The page comes closer and the controls stand beside the note.
 - Page turns, typing and post-its make a sound only when Book sounds is on in Settings. This choice stays in the browser.
 
@@ -82,6 +83,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it, and H highlights the words.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.
+- The eraser rubs out ink and words typed on the page. It leaves Post-its alone: their bin deletes them.
 - The bin asks in the place of the controls. The question shows the note's first words, and the focus starts on Keep note. After that, a toast offers Undo until something else is done.
 
 ## Touch and small screens

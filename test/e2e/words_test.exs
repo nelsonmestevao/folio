@@ -28,6 +28,54 @@ defmodule FolioWeb.E2E.WordsTest do
     |> assert_has("#rb-yellow[aria-pressed=true]")
   end
 
+  test "the tap that closes the pen's settings leaves no dot", %{conn: conn} do
+    conn
+    |> open()
+    |> evaluate("void folio.ui.tools.hold('pen')")
+    |> assert_has("#ink-pop")
+    |> mouse({0.5, 0.5}, {0.5, 0.5})
+    |> refute_there("#ink-pop")
+    |> assert_strokes(0)
+    |> assert_has("#rb-pen[aria-pressed=true]")
+    |> mouse({0.5, 0.5}, {0.5, 0.5})
+    |> assert_strokes(1)
+  end
+
+  # A spot on page 1, on the screen.
+  defp spot(conn, {u, v}) do
+    evaluate(
+      conn,
+      """
+      (() => {
+        folio.scene.updateMatrixWorld(true);
+        folio.camera.updateMatrixWorld();
+        return folio.reader.pagePx(1, #{u}, #{v});
+      })()
+      """,
+      &send(self(), {:spot, &1})
+    )
+
+    assert_received {:spot, [x, y]}
+    {x, y}
+  end
+
+  # With the mouse. From a spot to the same one it is a click.
+  defp mouse(conn, from, to) do
+    {x, y} = spot(conn, from)
+    {to_x, to_y} = spot(conn, to)
+
+    unwrap(conn, fn %{page_id: page} ->
+      move = &({:ok, _} = Page.mouse_move(page, x: &1, y: &2, timeout: 10_000))
+      move.(x, y)
+      {:ok, _} = Page.mouse_down(page, timeout: 10_000)
+
+      if from != to,
+        do: for(k <- 1..4, do: move.(x + (to_x - x) * k / 4, y + (to_y - y) * k / 4))
+
+      {:ok, _} = Page.mouse_up(page, timeout: 10_000)
+    end)
+  end
+
   defp open(conn) do
     conn
     |> visit(~p"/")
