@@ -111,7 +111,7 @@ export class Typing {
     if (!anchor.length) return;
     const notes = this.ink.marks.get(page) ?? [];
     if (notes.filter((s) => isTyped(s) && s.paper).length >= MOST)
-      return this.app.ui.toast(`A page takes ${MOST} post-its. Erase one to add another.`, 4000);
+      return this.app.ui.toast(`A page takes ${MOST} post-its. Delete one to add another.`, 4000);
     const note = postIt(
       anchor,
       inkSettings.typeColor(true).rgb,

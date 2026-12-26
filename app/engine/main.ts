@@ -1782,8 +1782,8 @@ export class App {
       (document.activeElement as HTMLElement).blur();
     const beside = this.ui.panelMode && e.pointerType !== "mouse"; // (a tap beside a panel closes it, and turns nothing)
     if (beside) this.ui.closePanel();
-    // a touch beside a popover closes it, and does nothing else (but a pen that comes down writes at once)
-    if (this.ui.closePopovers() && !(this.reader.isOpen && this.reader.tool)) return;
+    // a touch beside a popover closes it, and does nothing else: no page turns, and the tool in hand leaves no mark
+    if (this.ui.closePopovers()) return;
     if (this.lens) {
       // two fingers move and zoom the page, glass or not
       const l = this.lens;

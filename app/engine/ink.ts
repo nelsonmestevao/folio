@@ -1027,7 +1027,7 @@ export class InkLayer {
     this.invalidate(p, false);
   }
 
-  /** Remove every stroke touched by an eraser at (u, v). Returns the number removed. */
+  /** Remove every stroke touched by an eraser at (u, v), but no post-it: its bin does that. Returns the number removed. */
   eraseAt(page: number, u: number, v: number, radius = 0.018 * inkSettings.get("eraser").size) {
     const list = this.marks.get(page);
     if (!list || !list.length) return 0;
@@ -1036,7 +1036,7 @@ export class InkLayer {
     const gone: Stroke[] = [];
     for (const s of list) {
       const hit = isTyped(s)
-        ? isOn(s, u, v, a, radius)
+        ? !s.paper && isOn(s, u, v, a, radius)
         : hitStroke(s, u, v / a, radius + (s.w * maxOf(s.wf)) / 2, a);
       if (hit) {
         gone.push(s);

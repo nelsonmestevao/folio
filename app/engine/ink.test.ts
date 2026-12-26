@@ -304,4 +304,5 @@ test("the eraser takes a typed note anywhere on it, and a folded one only at its
   expect(layer.noteAt(PAGE, 0.11, 0.11)?.t).toBe("two"); // (it lies on top)
   expect(layer.eraseAt(PAGE, 0.45, 0.18)).toBe(1);
   expect(layer.marks.get(PAGE)!.map((s) => s.t)).toEqual(["two"]);
+  expect(layer.eraseAt(PAGE, 0.11, 0.11)).toBe(0); // (a post-it goes by its bin)
 });
