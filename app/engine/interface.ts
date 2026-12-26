@@ -300,7 +300,10 @@ export class UI {
   // tip stays in view at the foot of the page; a tap on it brings back the tray.
   setReading(on: boolean) {
     this.body.dataset.mode = on ? "reading" : "shelf";
-    engineState.set({ mode: on ? "reading" : "shelf" });
+    engineState.set({ mode: on ? "reading" : "shelf", pages: [] });
+    // (the open book's words are beside it: page-text.tsx)
+    const { canvas, reader } = this.app;
+    canvas.setAttribute("aria-label", on ? `The open book: ${reader.meta.title}` : "Bookshelf");
     if (!on) {
       this.chromeHover = false; // (the tray goes, and can't say that the mouse left it)
       delete this.body.dataset.tool;

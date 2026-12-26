@@ -128,6 +128,29 @@ export const plain = (s: string) =>
     .replace(/ {2,}/g, " ")
     .trim();
 
+/**
+ * A page's words as they are read out: one text for each paragraph. A new one starts after a gap, at letters of another
+ * size, and at a line that stands in from the lines round it.
+ */
+export function paragraphs({ str, lines, down }: PageWords) {
+  if (down || !lines.length) return [plain(str)].filter(Boolean);
+  const steps = lines.slice(1).map((l, i) => l.base - lines[i].base);
+  const usual = steps.filter((d) => d > 0).toSorted((a, b) => a - b);
+  const step = usual[usual.length >> 1] ?? 0;
+  const IN = 0.012; // of the page's width
+  const starts = lines.filter((l, i) => {
+    if (!i) return true;
+    const [last, next] = [lines[i - 1], lines[i + 1]];
+    const gap = steps[i - 1] > 1.4 * step;
+    const size = Math.abs(l.h - last.h) > 0.15 * Math.max(l.h, last.h);
+    const indent = l.x0 - last.x0 > IN && (!next || l.x0 - next.x0 > IN);
+    return gap || size || indent;
+  });
+  return starts
+    .map((l, i) => plain(str.slice(l.a, starts[i + 1]?.a ?? str.length)))
+    .filter(Boolean);
+}
+
 // ------------------------------------------------------------------ a page's words
 let ruler: CanvasRenderingContext2D | null = null;
 const FACE = 100;

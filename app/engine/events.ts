@@ -252,6 +252,8 @@ export type EngineState = {
   /** The open book */
   bookId: string | null;
   bookmarked: boolean;
+  /** The pages you can see, for screen readers. `words`: their paragraphs; null while they are being read */
+  pages: { page: number; name: string; words: string[] | null }[];
   menu: Menu | null;
   /** A shortcut opened it, and not its button: the keys are still for the shelf or the book */
   byShortcut: boolean;
@@ -532,6 +534,7 @@ export const engineState = createState<EngineState>({
   name: "",
   bookId: null,
   bookmarked: false,
+  pages: [],
   menu: null,
   byShortcut: false,
   panel: null,

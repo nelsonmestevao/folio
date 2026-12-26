@@ -240,6 +240,20 @@ defmodule FolioWeb.E2E.WordsTest do
     eventually(fn -> assert [%{"tool" => "under"}] = saved(user, book) end)
   end
 
+  test "a screen reader finds the words of the open pages", %{conn: conn} do
+    conn
+    |> open()
+    |> assert_has("canvas[aria-label='The open book: The Lamps']")
+    |> assert_has("#page-text [role=status]", text: "Page 1", exact: true)
+    |> assert_has("#page-text article[aria-label='Page 1'] p", text: "The Lamp Keeper")
+    |> press("body", "ArrowRight")
+    |> assert_has("#page-text [role=status]", text: "Pages 2 and 3", exact: true)
+    |> assert_has("#page-text article[aria-label='Page 3'] p")
+    |> press("body", "Escape")
+    |> refute_there("#page-text")
+    |> assert_has("canvas[aria-label=Bookshelf]")
+  end
+
   describe "on a phone" do
     @describetag browser_context_opts: [
                    viewport: %{width: 390, height: 844},
