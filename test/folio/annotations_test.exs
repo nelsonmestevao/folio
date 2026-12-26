@@ -110,6 +110,23 @@ defmodule Folio.AnnotationsTest do
       assert {:ok, _} = save(owner, book, 1, [stroke(), stroke()], second)
     end
 
+    test "an app from before lines can't change a page that has some", ctx do
+      %{owner: owner, book: book} = ctx
+      older = &Annotations.put_mark(book.id, 1, &1, &2, %{knows_typed: true}, actor: owner)
+      now = %{knows_typed: true, knows_lines: true}
+
+      {:ok, %{version: first}} =
+        Annotations.put_mark(book.id, 1, [line()], "none", now, actor: owner)
+
+      for strokes <- [[stroke()], []] do
+        assert {:error, error} = older.(strokes, first)
+        assert Exception.message(error) =~ "underlined words. Reload Folio"
+      end
+
+      assert marks(owner, book) == [{1, [line()]}]
+      assert {:ok, _} = Annotations.put_mark(book.id, 1, [stroke()], first, now, actor: owner)
+    end
+
     test "of one person in one book have a limit", %{owner: owner, other: other, book: book} do
       :ok = put(owner, book, 1)
 

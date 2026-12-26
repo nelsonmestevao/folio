@@ -25,6 +25,7 @@ defmodule Folio.Annotations.Strokes do
 
   # In the JSON of a typed note. In a text it can't be: quotes have a \ before them there.
   @typed ~s("tool":"type")
+  @line ~s("tool":"under")
 
   @tools ~w(pen pencil pink yellow)
   @tips ~w(round chisel across)
@@ -37,6 +38,9 @@ defmodule Folio.Annotations.Strokes do
 
   @doc "Is there a typed note among them?"
   def typed?(%__MODULE__{json: json}), do: String.contains?(json, @typed)
+
+  @doc "Is there a line under words among them, one without a note?"
+  def lines?(%__MODULE__{json: json}), do: String.contains?(json, @line)
 
   @impl Ash.Type
   def storage_type(_constraints), do: :binary
@@ -122,6 +126,22 @@ defmodule Folio.Annotations.Strokes do
         pair ->
           known?(pair)
       end)
+  end
+
+  # A line under words. `anchor` has their boxes, as for a Post-it, and `pts` the
+  # corners of the box round them.
+  defp stroke?(
+         %{
+           "tool" => "under",
+           "w" => w,
+           "pts" => [_, _, _, _] = pts,
+           "c" => colour,
+           "anchor" => [_ | _] = lines
+         } = line
+       )
+       when map_size(line) == 5 do
+    between?(w, 0, @max_number) and numbers?(pts) and known?({"c", colour}) and
+      Enum.all?(lines, &line?/1)
   end
 
   # The size first, so a stroke with 100,000 keys costs nothing.

@@ -98,7 +98,14 @@ export type FindsView = {
 /** A bookmark, or what is marked at one place: its words, or a drawing of it. */
 export type NoteRow = PageRow & { key: string } & (
     | { kind: "flag"; spread: number; name: string; hint: string }
-    | { kind: "mark"; colour: string | null; words: string; scrap: HTMLCanvasElement | null }
+    /** lined: underlined, not highlighted */
+    | {
+        kind: "mark";
+        lined: boolean;
+        colour: string | null;
+        words: string;
+        scrap: HTMLCanvasElement | null;
+      }
     /** colour: of its post-it; null: it stands in the margin */
     | (Emphasis & { kind: "typed"; colour: string | null; words: string; hand: boolean })
   );

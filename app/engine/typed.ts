@@ -14,6 +14,12 @@ export type TypedNote = Stroke & { tool: "type"; t: string };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 export const isTyped = (s: Stroke): s is TypedNote => s.tool === "type";
 
+/** A line under words that has no note. With one, the note keeps the line as its `anchor`. */
+export type Line = Stroke & { tool: "under"; c: Rgb; anchor: Anchor };
+export const isLine = (s: Stroke): s is Line => s.tool === "under";
+/** The colour of the line it draws under words: a post-it's is its paper's. */
+export const lineColour = (s: Stroke) => (isLine(s) ? s.c : s.paper);
+
 /** The letters' size, of a page 6 inches wide: 7 points in a margin, 9 on a post-it */
 export const SIZE = { margin: 7 / 432, paper: 9 / 432 };
 /** How many post-its a page takes: as many as its shader knows of (bookmats.ts) */
@@ -109,6 +115,21 @@ export function anchorOf(boxes: WordBox[], offset = 0): Anchor {
   }
   return lines;
 }
+
+/** A line under these words, on its own. */
+export function lineOf(anchor: Anchor, c: Rgb): Line {
+  const here = anchor.filter(([offset]) => offset === anchor[0]![0]);
+  const pts = [
+    Math.min(...here.map((a) => a[1])),
+    Math.min(...here.map((a) => a[2])),
+    Math.max(...here.map((a) => a[3])),
+    Math.max(...here.map((a) => a[4])),
+  ];
+  return { tool: "under", c, w: 0, pts, anchor };
+}
+
+/** The note is gone: what stays of it on the page. */
+export const lineLeft = (s: Stroke) => (s.anchor && s.paper ? lineOf(s.anchor, s.paper) : null);
 
 /** Start just below the selected words, or above them near the foot of the page. */
 export function postIt(anchor: Anchor, ink: Rgb, paper: Rgb, aspect: number): TypedNote {

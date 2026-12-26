@@ -165,6 +165,81 @@ defmodule FolioWeb.E2E.WordsTest do
     |> assert_has("#rb-pen[aria-pressed=true]")
   end
 
+  test "a line under words stands alone until it gets a Post-it", context do
+    %{conn: conn, user: user, book: book} = context
+    conn = conn |> open() |> press("body", "u") |> assert_has("#rb-under[aria-pressed=true]")
+    {next, _} = ends(conn, 2)
+    {from, to} = ends(conn)
+
+    conn
+    # Beside the words it does nothing.
+    |> mouse({0.95, 0.5}, {0.95, 0.6})
+    |> assert_strokes(0)
+    |> mouse(from, to)
+    |> assert_strokes(1)
+    |> assert_has("#line-bar", text: "Add Post-it")
+    # The bar waits, and the next line goes on at once.
+    |> mouse(next, next)
+    |> assert_strokes(2)
+    |> click("#line-bar [data-act=remove]")
+    |> assert_strokes(1)
+    |> click("#toast button", "Undo")
+    |> assert_strokes(2)
+    |> press("body", "Control+z")
+    |> assert_strokes(1)
+    # Without a tool, a tap on the line opens its bar, and one beside it only closes that.
+    |> press("body", "Escape")
+    |> assert_has("#rb-read[aria-pressed=true]")
+    |> mouse(from, from)
+    |> assert_has("#line-bar")
+    |> mouse({0.95, 0.5}, {0.95, 0.5})
+    |> refute_there("#line-bar")
+    |> let_it_play()
+    |> assert_has("#rb-left", text: "1", exact: true)
+    |> mouse(from, from)
+    |> click("#line-bar [data-turn=dyes]")
+    |> click("#line-bar [data-value=green]")
+    |> assert_has("#line-bar", text: "Add Post-it")
+
+    eventually(fn ->
+      assert [%{"tool" => "under", "c" => [176, 238, 142]}] = saved(user, book)
+    end)
+
+    conn
+    |> click("#line-bar [data-act=post]")
+    |> type("#typed-note textarea", "Why?")
+    |> press("#typed-note textarea", "Escape")
+    |> refute_there("#typed-note")
+    |> assert_strokes(1)
+
+    eventually(fn ->
+      assert [%{"t" => "Why?", "paper" => [176, 238, 142], "anchor" => [_]}] = saved(user, book)
+    end)
+
+    conn
+    |> evaluate("void folio.ui.openBook('notes')")
+    |> assert_has("#panel .typed.paper", text: "Why?")
+  end
+
+  test "U underlines the picked words, and the notes list shows them", context do
+    %{conn: conn, user: user, book: book} = context
+    conn = open(conn)
+    {from, to} = ends(conn)
+
+    conn
+    |> mouse(from, to)
+    |> assert_has("#picked [data-mark=under]")
+    |> press("body", "u")
+    |> refute_there("#picked")
+    |> assert_has("#line-bar")
+    |> assert_strokes(1)
+    |> evaluate("void folio.ui.openBook('notes')")
+    |> refute_there("#line-bar")
+    |> assert_has("#panel .lined mark", text: "keeper counted the lamps")
+
+    eventually(fn -> assert [%{"tool" => "under"}] = saved(user, book) end)
+  end
+
   describe "on a phone" do
     @describetag browser_context_opts: [
                    viewport: %{width: 390, height: 844},
@@ -199,6 +274,33 @@ defmodule FolioWeb.E2E.WordsTest do
       |> click("#picked [data-act=post]")
       |> assert_has("#typed-note")
     end
+  end
+
+  describe "on the smallest phone" do
+    @describetag browser_context_opts: [
+                   viewport: %{width: 320, height: 568},
+                   has_touch: true,
+                   is_mobile: true
+                 ]
+
+    test "all of the bar is in view", %{conn: conn} do
+      conn = conn |> open() |> click("#rb-select")
+      {from, to} = ends(conn)
+
+      conn
+      |> finger(from, to)
+      |> assert_has("#picked [data-turn=more]")
+      |> wait_until("""
+      [...document.querySelectorAll("#picked button")]
+        .map((b) => b.getBoundingClientRect())
+        .every((r) => r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44)
+      """)
+    end
+  end
+
+  defp saved(user, book) do
+    assert [%{strokes: strokes}] = Folio.Annotations.list_marks!(book.id, actor: user)
+    strokes |> Jason.encode!() |> Jason.decode!()
   end
 
   defp assert_whole_line(conn) do
@@ -244,8 +346,8 @@ defmodule FolioWeb.E2E.WordsTest do
 
   defp finger_up(conn), do: evaluate(conn, "void window.lift()")
 
-  # Where the first and the last word of a full line in the middle of page 1 stand.
-  defp ends(conn) do
+  # Where the first and the last word of a full line stand: in the middle of page 1, or so many below.
+  defp ends(conn, below \\ 0) do
     evaluate(
       conn,
       """
@@ -253,7 +355,7 @@ defmodule FolioWeb.E2E.WordsTest do
         const { lines } = folio.reader.text.words(1);
         const wide = Math.max(...lines.map((l) => l.x1 - l.x0));
         const full = lines.filter((l) => l.x1 - l.x0 > 0.9 * wide);
-        const line = full[Math.floor(full.length / 2)];
+        const line = full[Math.floor(full.length / 2) + #{below}];
         window.at = lines.indexOf(line);
         const v = (line.y0 + line.y1) / 2;
         return [line.x0 + 0.005, v, line.x1 - 0.005, v];

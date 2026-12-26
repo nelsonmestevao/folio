@@ -246,6 +246,7 @@ export class Contents {
           key: `${page}-${i}`,
           page,
           label: r.pageName(page),
+          lined: !!note.line,
           colour: note.color ? `rgb(${note.color.join(",")})` : null,
           words: "",
           scrap: note.color ? null : scrapOf(note, ink.aspect),

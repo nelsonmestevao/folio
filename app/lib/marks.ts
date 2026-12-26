@@ -9,7 +9,7 @@ import type { Stroke } from "./strokes";
  */
 export const MAX_PAGE_BYTES = 4.75 * 1024 * 1024;
 
-const TOOLS = ["pen", "pencil", "pink", "yellow", "type"];
+const TOOLS = ["pen", "pencil", "pink", "yellow", "type", "under"];
 const KEYS = [
   "tool",
   "pts",
@@ -126,20 +126,18 @@ export function merge(own: Change, left: Change): Required<Omit<Change, "base" |
   };
 }
 
-const typedOf = (list: Stroke[]) => list.filter((s) => s.tool === "type");
-
 /**
- * What an app from before typed notes left behind. It dropped the ones it was given, and took that for something you had
- * erased. It could not erase one, so all of them stay.
+ * What an app left behind that is older than some kinds of strokes (`unknown`: the tools it didn't know). It dropped the
+ * ones it was given, and took that for something you had erased. It could not erase one, so all of them stay.
  */
-export function rescue<T extends Change>(left: T): T {
-  const typed = typedOf(left.base);
-  if (!typed.length) return left;
+export function rescue<T extends Change>(left: T, unknown: Stroke["tool"][]): T {
+  const lost = left.base.filter((s) => unknown.includes(s.tool));
+  if (!lost.length) return left;
   return {
     ...left,
-    strokes: union(left.strokes, typed),
-    gone: without(left.gone ?? [], typed),
-    kept: union(left.kept ?? [], typed),
+    strokes: union(left.strokes, lost),
+    gone: without(left.gone ?? [], lost),
+    kept: union(left.kept ?? [], lost),
   };
 }
 
@@ -200,12 +198,15 @@ const EXTRAS = {
     Array.isArray(o) && o.length === 4 && o.every((x) => between0(x, 1)) && o[0] < o[2] && o[3] > 0,
 };
 
-/** A typed note has two corners and says something. Nothing else has a paper. */
+/** A typed note has two corners and says something. A line has two corners, its colour and its words' boxes. Nothing else has a paper. */
 const typedKeys = ["paper", "fold", "hand", "bold", "italic", "under", "origin", "anchor"] as const;
+const lineKeys = ["tool", "pts", "w", "c", "anchor"];
 const whole = (s: Stroke) =>
   s.tool === "type"
     ? s.pts.length === 4 && !!s.t?.trim() && (!s.anchor || !!s.paper)
-    : typedKeys.every((key) => s[key] === undefined);
+    : s.tool === "under"
+      ? s.pts.length === 4 && !!s.c && !!s.anchor && Object.keys(s).every((k) => isOf(lineKeys, k))
+      : typedKeys.every((key) => s[key] === undefined);
 
 const numbers = (list: unknown) => list === undefined || (Array.isArray(list) && list.every(good));
 
@@ -228,6 +229,8 @@ function fine(s: Stroke) {
   );
 }
 
+const isOf = (keys: readonly string[], key: string) => keys.includes(key);
+
 function mend(s: Stroke): Stroke[] {
   if (!TOOLS.includes(s.tool) || !between0(s.w, MAX_NUMBER) || !Array.isArray(s.pts)) return [];
   const kept = [];
@@ -241,17 +244,18 @@ function mend(s: Stroke): Stroke[] {
     w: s.w,
   };
   for (const key of ["wf", "gf"] as const) {
-    const list = s[key];
+    const list = s.tool === "under" ? null : s[key];
     if (Array.isArray(list)) out[key] = kept.map((i) => (good(list[i]) ? list[i] : 1));
   }
   for (const [key, ok] of Object.entries(EXTRAS)) {
-    if (s.tool !== "type" && typedKeys.some((k) => k === key)) continue;
+    if (s.tool === "under" ? !lineKeys.includes(key) : s.tool !== "type" && isOf(typedKeys, key))
+      continue;
     const value = s[key as keyof typeof EXTRAS];
     if (value !== undefined && ok(value)) out[key] = value;
   }
   // (a letter takes at most 3 bytes for each unit that `slice` counts)
-  if (typeof s.t === "string" && out.t === undefined)
+  if (typeof s.t === "string" && out.t === undefined && s.tool !== "under")
     out.t = wholeLetters(s.t.slice(0, Math.floor(MAX_WORD_BYTES / 3)));
-  if (!out.paper) delete out.anchor;
+  if (!out.paper && s.tool === "type") delete out.anchor;
   return whole(out as Stroke) ? [out as Stroke] : [];
 }

@@ -184,9 +184,33 @@ test("typed notes that differ in their words, paper or fold are not the same", (
 test("an app from before typed notes can't have erased one", () => {
   const note = typed("Hm");
   const left = { base: [a, note], sent: [x], strokes: [x], gone: [a, note] };
-  const saved = rescue(left);
+  const saved = rescue(left, ["type"]);
   expect(saved.strokes).toEqual([x, note]);
   expect(saved.gone).toEqual([a]);
   expect(reconcile(saved, back([a, note]))).toEqual([note, x]);
   expect(reconcile(saved, [])).toContainEqual(note);
+});
+
+const line = (more: Partial<Stroke> = {}): Stroke => ({
+  tool: "under",
+  w: 0,
+  c: [255, 186, 104],
+  pts: [0.1, 0.2, 0.5, 0.22],
+  anchor: [[0, 0.1, 0.2, 0.5, 0.22, false]],
+  ...more,
+});
+
+test("a line under words is kept as it is, and only when it has its words", () => {
+  const good = line();
+  expect(clean([good])[0]).toBe(good);
+  expect(clean([line({ a: 0.5, t: "words" })])).toEqual([good]);
+  expect(clean([line({ anchor: [] }), line({ c: undefined })])).toEqual([]);
+});
+
+test("an app from before lines can't have erased one", () => {
+  const left = { base: [a, line()], sent: null, strokes: [x], gone: [a, line()] };
+  const saved = rescue(left, ["under"]);
+  expect(saved.strokes).toEqual([x, line()]);
+  expect(saved.gone).toEqual([a]);
+  expect(rescue(left, ["type"])).toBe(left);
 });

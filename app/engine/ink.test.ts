@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 
 import { type Drawer, InkLayer, makeStroke, strokePolygons } from "./ink.ts";
-import type { TypedNote } from "./typed.ts";
+import { type Line, lineOf, type TypedNote } from "./typed.ts";
 import type { Stroke } from "./types.ts";
 
 const PAGE = 3;
@@ -305,4 +305,37 @@ test("the eraser takes a typed note anywhere on it, and a folded one only at its
   expect(layer.eraseAt(PAGE, 0.45, 0.18)).toBe(1);
   expect(layer.marks.get(PAGE)!.map((s) => s.t)).toEqual(["two"]);
   expect(layer.eraseAt(PAGE, 0.11, 0.11)).toBe(0); // (a post-it goes by its bin)
+});
+
+const LINE: Line = lineOf([[0, 0.2, 0.4, 0.3, 0.42, false]], [255, 186, 104]);
+
+test("a line under words stays when its note is emptied or never written", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [LINE]);
+  expect(layer.lineAt(PAGE, 0.25, 0.41)).toEqual({ page: PAGE, line: LINE });
+  const paper = LINE.c;
+  const { anchor } = LINE;
+
+  layer.type(PAGE, LINE, typed("", { paper, anchor }));
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([LINE]);
+  expect(layer.undoStack).toHaveLength(1);
+
+  layer.type(PAGE, LINE, typed("Why?", { paper, anchor }));
+  layer.endTyping();
+  const [note] = layer.marks.get(PAGE) as TypedNote[];
+  expect(note.t).toBe("Why?");
+  expect(layer.lineAt(PAGE, 0.25, 0.41)).toBeNull();
+  expect(layer.linkedNote(PAGE, 0.25, 0.41)?.note).toBe(note);
+
+  layer.type(PAGE, note, { ...note, t: " " });
+  layer.endTyping();
+  expect(layer.marks.get(PAGE)).toEqual([LINE]);
+});
+
+test("the eraser takes a line where it is drawn, and not the words over it", () => {
+  const { layer } = ink();
+  layer.addStrokes(PAGE, [LINE]);
+  expect(layer.eraseAt(PAGE, 0.25, 0.37)).toBe(0);
+  expect(layer.eraseAt(PAGE, 0.25, 0.425)).toBe(1);
 });

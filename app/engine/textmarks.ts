@@ -10,7 +10,10 @@ import {
   type Anchor,
   anchorOf,
   boxOf,
+  isLine,
   isTyped,
+  type Line,
+  lineOf as lineUnder,
   settled,
   type TypedNote,
   wholePage,
@@ -39,6 +42,8 @@ export type Note = {
   last: StrokeBox;
   /** A typed note is always on its own */
   typed?: TypedNote;
+  /** … and so is a line under words */
+  line?: Line;
 };
 
 const LETTER = /[\p{L}\p{N}]/u;
@@ -263,7 +268,7 @@ export async function moveMarks(
     }
   };
 
-  async function movePost(n: number, note: TypedNote, anchor: Anchor) {
+  async function movePost(n: number, note: TypedNote | Line, anchor: Anchor) {
     const lines: Anchor = [];
     let first: PageLook | undefined;
     for (const [offset, x0, y0, x1, y1] of anchor) {
@@ -278,6 +283,10 @@ export async function moveMarks(
     }
     if (!first || !lines.length) return false;
     const { W, H, n: page } = first as PageLook;
+    if (isLine(note)) {
+      put(page, [lineUnder(lines, note.c)]);
+      return true;
+    }
     const dx = lines[0][1] - anchor[0][1],
       dy = lines[0][2] - anchor[0][2];
     const pts = note.pts.map((v, i) => v + (i % 2 ? dy : dx));
@@ -293,6 +302,11 @@ export async function moveMarks(
     const runs: Covered[] = [];
     for (const s of list) {
       if (isTyped(s) && s.anchor && (await movePost(n, s, s.anchor))) continue;
+      if (isLine(s)) {
+        // (its words were not found: it stays where it was)
+        if (!(await movePost(n, s, s.anchor))) put(Math.min(after.map.lines.length, n), [s]);
+        continue;
+      }
       const w = followsWords(s) ? wordsOf(p, s) : null;
       if (!w) {
         free.push(s);
@@ -415,8 +429,12 @@ export function notesOn(strokes: Stroke[], aspect: number): Note[] {
       out.push({ strokes: [b.s], ...box, typed: b.s });
       continue;
     }
+    if (isLine(b.s)) {
+      out.push({ strokes: [b.s], ...box, color: b.s.c, line: b.s });
+      continue;
+    }
     const near = out.find((g) =>
-      g.typed
+      g.typed || g.line
         ? false
         : b.s.tip === "across" // (down a column of Chinese, and on in the next one)
           ? like(g.color, color) &&

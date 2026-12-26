@@ -8,7 +8,7 @@ import { bindingKind } from "./binding.ts";
 import { Contents } from "./contents.ts";
 import { engineState, spots } from "./events.ts";
 import type { Menu, PanelMode, Toast } from "./events.ts";
-import { inkSettings } from "./ink.ts";
+import { inkSettings, MARKER_COLORS } from "./ink.ts";
 import type { Tool } from "./ink.ts";
 import { leaveField } from "./keys.ts";
 import { Lamp } from "./lamp.ts";
@@ -97,6 +97,7 @@ export class UI {
       return false;
     }
     this.app.reader?.finishTyping();
+    this.app.reader?.dropPicked();
     this.app.clearPeek();
     this.popped = { id };
     engineState.set({ menu: id, byShortcut });
@@ -123,6 +124,8 @@ export class UI {
   /** Open one. What it shows is put into the state by `syncPanel`. */
   private showPanel(panel: PanelMode) {
     this.app.reader?.finishTyping();
+    this.app.reader?.dropPicked();
+    this.app.clearPeek();
     this.closePopovers();
     this.closePanel();
     this.panelMode = panel;
@@ -240,6 +243,7 @@ export class UI {
     this.closePopovers();
     this.closePanel();
     this.app.reader.finishTyping();
+    this.app.reader.dropLine();
     this.panelMode = "book";
     this.contents.start(part, finding);
     this.syncFinder();
@@ -444,12 +448,14 @@ export class UI {
     if (on && !action && done === null) this.hideToast();
     const { reader } = this.app;
     const { name, ui: colour } = inkSettings.markerColor("yellow");
+    const line = inkSettings.underColor();
     spots.set({ picked: reader.pickedBox() });
     engineState.set({
       picked: {
         first: reader.picked?.waits === "tap",
         paper: inkSettings.paperColor().rgb,
         marker: { name: name.toLowerCase(), colour },
+        line: { name: line.name.toLowerCase(), colour: line.ui },
       },
     });
   }
@@ -463,6 +469,23 @@ export class UI {
 
   hidePicked() {
     engineState.set({ picked: null });
+  }
+
+  /** A line under words, with what can be done to it. */
+  showLine() {
+    this.app.clearPeek();
+    const { reader } = this.app;
+    if (!reader.lined) return;
+    const { c } = reader.lined.line;
+    spots.set({ line: reader.linedBox() });
+    const colour = MARKER_COLORS.find((x) => String(x.rgb) === String(c))?.id ?? null;
+    engineState.set({ line: { colour, rgb: c } });
+  }
+  hideLine() {
+    engineState.set({ line: null });
+  }
+  placeLine() {
+    if (engineState.get().line) spots.set({ line: this.app.reader.linedBox() });
   }
 
   /** They have moved. */

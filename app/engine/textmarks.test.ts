@@ -5,7 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { mapFrom } from "../lib/upload.ts";
 import { readPage } from "./text.ts";
 import { followsWords, moveMarks, notesOn, type SetBook } from "./textmarks.ts";
-import { isTyped } from "./typed.ts";
+import { isTyped, lineOf } from "./typed.ts";
 import type { Marks, Stroke } from "./types.ts";
 
 // A book of one block of text, on pages of 300 × 400 points: each line from x = 50, six points a letter.
@@ -215,4 +215,13 @@ test("one Post-it follows its words onto two pages even when moved far away", as
   const lines = back.get(1)![0].anchor!;
   expect(lines[0][1]).toBeCloseTo(104 / W);
   expect(lines.at(-1)![3]).toBeCloseTo(146 / W);
+});
+
+test("a line under words follows them onto two pages, and is a note of its own", async () => {
+  const line = lineOf([[0, 104 / W, 92 / H, 146 / W, 102 / H, false]], [255, 186, 104]);
+  const { marks } = await moveMarks(new Map([[1, [line]]]), before, after);
+  const [moved] = marks.get(1)!;
+  expect(moved).toMatchObject({ tool: "under", c: line.c });
+  expect(moved.anchor?.map((a) => a[0])).toEqual([0, 1]);
+  expect(notesOn([line, pen(82, 105, 90, 106)], W / H).map((n) => !!n.line)).toEqual([true, false]);
 });

@@ -228,6 +228,8 @@ export type TypingView = Emphasis & {
   ink: string | null;
   paper: string | null;
   onPaper: boolean;
+  /** Words in the book are underlined for it */
+  lined: boolean;
   hand: boolean;
   points: number;
   /** There was more than it has room for */
@@ -268,7 +270,14 @@ export type EngineState = {
   tools: ToolsView;
   goto: GotoView | null;
   /** Words are selected: what they can be marked with. `first`: only the first is, and the next tap says how far. */
-  picked: { first: boolean; paper: Rgb; marker: { name: string; colour: string } } | null;
+  picked: {
+    first: boolean;
+    paper: Rgb;
+    marker: { name: string; colour: string };
+    line: { name: string; colour: string };
+  } | null;
+  /** A line under words has its bar open. `colour`: which of the six it is */
+  line: { colour: string | null; rgb: Rgb } | null;
   /** The word that a finger covers while it selects */
   covered: string | null;
   flag: FlagTipView | null;
@@ -373,6 +382,12 @@ export type EngineActions = {
   copyPicked(): void;
   postPicked(): void;
   markPicked(): void;
+  underlinePicked(): void;
+  // a line under words
+  postLine(): void;
+  dyeLine(id: string): void;
+  removeLine(): void;
+  closeLine(): void;
   /** No more than the first word */
   keepWord(): void;
   /** Look for them in the book */
@@ -541,6 +556,7 @@ export const engineState = createState<EngineState>({
   tools: { all: [], open: null, settings: null, bobs: null, spare: "pen" },
   goto: null,
   picked: null,
+  line: null,
   covered: null,
   flag: null,
   typing: null,
@@ -561,6 +577,7 @@ export const engineState = createState<EngineState>({
 /** Where on the screen the picked words, the raised flag and the open note are. */
 export type Spots = {
   picked: ScreenBox | null;
+  line: ScreenBox | null;
   covered: ScreenBox | null;
   flag: ScreenBox | null;
   typing: ScreenBox | null;
@@ -571,6 +588,7 @@ export type Spots = {
  */
 export const spots = createState<Spots>({
   picked: null,
+  line: null,
   covered: null,
   flag: null,
   typing: null,

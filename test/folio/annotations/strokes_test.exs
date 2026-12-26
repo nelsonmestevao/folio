@@ -24,6 +24,11 @@ defmodule Folio.Annotations.StrokesTest do
         "fold" => true,
         "anchor" => [[0, 0.1, 0.2, 0.5, 0.3, false]]
       }),
+      # A line under words, on into the next page
+      line(),
+      line(%{
+        "anchor" => [[0, 0.1, 0.2, 0.5, 0.22, false], [1, 0.1, 0.1, 0.2, 0.12, true]]
+      }),
       # From before strokes had a colour and pressure
       %{"tool" => "pen", "w" => 0.002, "pts" => [0.1, 0.2]}
     ]
@@ -87,7 +92,15 @@ defmodule Folio.Annotations.StrokesTest do
       [typed(%{"under" => "yes"})],
       [typed(%{"hand" => "regular"})],
       [typed(%{"origin" => [0.1, 0.4, 0.2]})],
-      [typed(%{"extra" => 1})]
+      [typed(%{"extra" => 1})],
+      [Map.delete(line(), "anchor")],
+      [Map.delete(line(), "c")],
+      [line(%{"anchor" => []})],
+      [line(%{"anchor" => [[0, 0.5, 0.2, 0.1, 0.3, true]]})],
+      [line(%{"pts" => [0.1, 0.2]})],
+      [line(%{"c" => "red"})],
+      [line(%{"t" => "words"})],
+      [stroke(%{"anchor" => [[0, 0.1, 0.2, 0.5, 0.22, false]]})]
     ]
 
     for value <- bad do
@@ -113,6 +126,12 @@ defmodule Folio.Annotations.StrokesTest do
     assert Strokes.typed?(cast!([stroke(), typed()]))
     refute Strokes.typed?(cast!([]))
     refute Strokes.typed?(cast!([stroke(%{"t" => ~s("tool":"type")})]))
+  end
+
+  test "lines are found, and not a style of the same name" do
+    assert Strokes.lines?(cast!([stroke(), line()]))
+    refute Strokes.lines?(cast!([stroke(), typed(%{"under" => true})]))
+    refute Strokes.lines?(cast!([typed(%{"t" => ~s("tool":"under")})]))
   end
 
   test "inspect doesn't show them" do

@@ -68,6 +68,11 @@ export function scribble(cv: HTMLCanvasElement, tool: Tool, share: number, print
     drawTyped(x, { ...note, t: "See p. 12", pts: [0.05, 0.36, 0.48, 0.7] }, W, H);
     return;
   }
+  if (kind === "under") {
+    x.fillStyle = `rgb(${inkSettings.underColor().rgb.join(",")})`;
+    x.fillRect(W * 0.045, H / 2 + 0.42 * lh, W * 0.62, Math.max(2 * dpr, 0.17 * lh));
+    return;
+  }
   if (kind === "eraser") {
     x.strokeStyle = "rgba(25,23,21,0.7)";
     x.fillStyle = "rgba(255,255,255,0.72)";

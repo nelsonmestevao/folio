@@ -80,7 +80,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 - Read comes first: no tool in hand, so a tap or a swipe turns the page. Select comes next, and then the tools that write.
 - A tap takes a tool up, and a second tap opens its settings. Holding it does so at once. Read or Escape puts it away.
-- A narrow screen has room for six: Read, Select, the highlighter, the tool used last, and More tools with the rest.
+- A narrow screen has room for six: Read, Select, the highlighter, the Underliner, the tool used last, and More tools with the rest.
 
 ## Selecting words
 
@@ -88,23 +88,30 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - With a finger, hold a word first, because a swipe turns the page. Then drag on, or let go and tap the last word.
 - Select does it at once for a mouse, a finger or a pen, and turns no page. Drag over words, or tap the first and the last one. It works without an account.
 - A finger covers the word it is on, so show that word above it.
-- The bar beside the words says in words what it can do to them: Highlight and Add Post-it. Copy and Find are icons. On a phone it stands low, over the tray, and Copy and Find are behind More.
+- The bar beside the words says in words what it can do to them: Highlight, Underline and Add Post-it. Copy and Find are icons. On a phone it stands low, over the tray, and Copy and Find are behind More.
+
+## Underlined words
+
+- The Underliner draws a line under the words you drag along, or under the one word you tap. It has the highlighter’s six colours. On blank paper it does nothing, and on a scan without words it says why.
+- A line stands alone until it gets a note. After you draw one, a small bar waits beside it: Add Post-it, Colour and Remove. It never takes the focus, and the next line can start at once.
+- A Post-it made from a line has the line’s colour. Tap a line to open its note. A line without one shows its bar.
+- The line stays when its note is deleted, and the question says so. Remove or the eraser takes a line away, and Remove offers Undo.
 
 ## Typed notes
 
 - The typewriter writes on blank paper, including gaps in the print. Point to see the caret. Over print it finds the nearest space. Drag a note to see how its words fit. If there is no room for all of them, the note stays where it was.
 - Type to the edge of the blank space. Press Shift+Enter to start a new line sooner. When a note moves to a wider space, the words spread out again and the breaks you made stay put.
-- Select words in the book and choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Tap them to open the note. Moving, resizing or folding it leaves the underline in place.
+- Select words in the book and choose Add Post-it. The words in the book get an underline in the Post-it’s colour. Moving, resizing or folding it leaves the underline in place.
 - Choose the typewriter (Courier Prime) or handwriting (Caveat), from 5 to 18 points. Notes start at 7 points on the page and 9 on a post-it. Inside a note, underlines follow the ink in black, blue, red or green. Post-its use the highlighter’s six colours. Each tool remembers its own ink.
 - Type and select words directly on the paper. One row of buttons (`note-controls.tsx`) stays clear of the note while there is room beside, over or under it: Colour, Letters, Resize, Fold, Delete and Done. A phone keeps Resize and Fold behind More.
 - Colour, Letters, More and the bin open in the place of the row, with a way back. A colour you pick brings the row back. Letters stays open while you try things.
 - With a tool in hand, a tap on a Post-it or its line opens the note. A stroke there still writes.
 - Drag the diagonal arrow to resize a Post-it. It grows to fit its words. Drag the Post-it itself to move it.
 - Press T to place a note. Tab finds the next blank space, the arrows move the caret and Enter starts the note. N opens the next note in view. Use Ctrl or Command with B, I or U for bold, italic or underline. These styles can be combined on selected words or the whole note.
-- Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it, and H highlights the words.
+- Press S to select a word. Left and right move by a word. Hold Shift to extend the selection. Enter adds a Post-it, H highlights the words and U underlines them.
 - What can be dragged also moves with the arrow keys.
 - A folded post-it is a small tab in its colour. A tap opens it.
-- The eraser rubs out ink and words typed on the page. It leaves Post-its alone: their bin deletes them.
+- The eraser rubs out ink, lines without a note and words typed on the page. It leaves Post-its and their lines alone: the bin deletes them.
 - The bin asks in the place of the controls. The question shows the note's first words, and the focus starts on Keep note. After that, a toast offers Undo until something else is done.
 
 ## Touch and small screens

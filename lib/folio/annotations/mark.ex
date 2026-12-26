@@ -62,6 +62,12 @@ defmodule Folio.Annotations.Mark do
         default false
       end
 
+      argument :knows_lines, :boolean do
+        description "The same for lines under words that have no note."
+        allow_nil? false
+        default false
+      end
+
       run Actions.Put
     end
 

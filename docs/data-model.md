@@ -75,6 +75,10 @@ Someone who can read the database can read the notes too: they are not encrypted
   takes its colour from the Post-it. Older Post-its have no anchor. An app from before typed
   notes would drop them, so a save has to say `knows_typed` to change a page that
   has some.
+- **A line under words is a stroke with `under` as its tool.** It has a colour and the
+  same `anchor` as a Post-it, and no note. When it gets a note, the Post-it takes its
+  place and keeps the `anchor`. When that note is deleted, the line comes back. A save
+  has to say `knows_lines` to change a page that has some, for the same reason.
 - **There is a limit to strokes:** 100 MB for each person in each book.
 - **A book's files never change,** so browsers may keep them for a year.
 

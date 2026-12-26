@@ -303,10 +303,14 @@ defmodule FolioWeb.E2E.TypedTest do
     |> refute_there("#typed-note")
     |> tap(u + 0.05, v + 0.05)
     |> click("#typed-note [aria-label='Delete this note']")
+    |> assert_has("#typed-note h2", text: "The line stays.")
     |> click("#typed-note [data-act=delete]", "Delete note")
-    |> assert_strokes(0)
+    |> assert_strokes(1)
 
-    eventually(fn -> assert [] = Folio.Annotations.list_marks!(book.id, actor: user) end)
+    eventually(fn ->
+      assert [%{"tool" => "under", "c" => [150, 208, 255], "anchor" => ^anchor}] =
+               saved(user, book, 1)
+    end)
   end
 
   test "with the pen in hand, a tap on a post-it opens it and a stroke writes on it", context do

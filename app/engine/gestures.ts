@@ -213,6 +213,15 @@ export class Gestures {
       else this.dropPicked();
     }
 
+    // (a tap beside a line's bar closes it. With the Underliner the next line goes on at once)
+    if (this.dropLine() && this.tool !== "under") {
+      if (this.tool && this.tool !== "select") {
+        this.gesture = { mode: "none" };
+        return;
+      }
+      quiet = true;
+    }
+
     const hit = this.hitPage(e.clientX, e.clientY);
     const movingPost =
       !this.tool && !quiet && !this.fan && !this.flights.length && !!this.noteUnder(hit)?.paper;
@@ -280,15 +289,7 @@ export class Gestures {
       return;
     }
     // (a post-it near the edge can be tapped too)
-    if (
-      hit &&
-      hit.uvx > 0.78 &&
-      !zoomed &&
-      !first &&
-      !this.fan &&
-      !this.noteUnder(hit)?.paper &&
-      !this.ink.linkedNote(hit.page, hit.u, hit.v)
-    ) {
+    if (hit && hit.uvx > 0.78 && !zoomed && !first && !this.fan && !this.linkUnder(hit)) {
       // grabbed near the fore-edge: lift the leaf right away
       const dir = hit.front ? +1 : -1;
       if (this.startDrag(dir, e.clientX, e.clientY)) {
@@ -606,7 +607,15 @@ export class Gestures {
       this.ink.eraseAt(page, hit.u, hit.v);
       this.drawing = { mode: "erase", ...its };
     } else if (this.followFrom(hit)) this.drawing = { mode: "follow", page, ...its };
-    else {
+    else if (this.tool === "under") {
+      // (beside the words it does nothing)
+      this.drawing = null;
+      this.gesture = { mode: "none" };
+      const t = this.text?.words(page);
+      if (t && !t.lines.length)
+        this.app.ui.toast("This page is a picture. It has no words to underline.");
+      return;
+    } else {
       this.ink.begin(page, this.tool as Drawer, hit.u, hit.v, penPressure(e), penTilt(e));
       this.drawing = { mode: "ink", page, ...its };
     }
@@ -614,12 +623,17 @@ export class Gestures {
     this.app.invalidate();
   }
 
-  /** Is a post-it there, or a line that belongs to one? */
-  linkUnder({ page, u, v }: PageHit) {
-    return !!this.ink.noteAt(page, u, v)?.paper || !!this.ink.linkedNote(page, u, v);
+  /** Is a post-it there, or a line under words? */
+  linkUnder(hit: PageHit) {
+    const { page, u, v } = hit;
+    return (
+      !!this.noteUnder(hit)?.paper ||
+      !!this.ink.linkedNote(page, u, v) ||
+      !!this.ink.lineAt(page, u, v)
+    );
   }
 
-  /** A post-it: folded, it opens; open, its words can be changed. A line that belongs to one opens it too. */
+  /** A post-it: folded, it opens; open, its words can be changed. A line that belongs to one opens it too; one without has a bar. */
   openAt(hit: PageHit) {
     const note = this.noteUnder(hit);
     if (note?.paper) {
@@ -628,7 +642,11 @@ export class Gestures {
       return true;
     }
     const linked = this.ink.linkedNote(hit.page, hit.u, hit.v);
-    if (!linked) return false;
+    if (!linked) {
+      const lone = this.ink.lineAt(hit.page, hit.u, hit.v);
+      if (lone) this.showLine(lone.page, lone.line);
+      return !!lone;
+    }
     if (linked.page === hit.page) this.editNote(linked.page, linked.note);
     else this.goToNote(linked.page, linked.note);
     return true;
@@ -705,7 +723,7 @@ export class Gestures {
       const note = this.noteUnder(hit);
       if (
         (note && (this.tool === "type" || note.paper)) ||
-        (!this.tool && hit && this.ink.linkedNote(hit.page, hit.u, hit.v))
+        (!this.tool && hit && this.linkUnder(hit))
       ) {
         h.target = 0;
         this.app.canvas.style.cursor = "pointer";

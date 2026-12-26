@@ -28,7 +28,7 @@ defmodule Folio.Annotations.Mark.Actions.Put do
          :ok <- CheckPage.check(book_id, page),
          :ok <- Turn.take(book_id, context.actor),
          :ok <- same(there, base, opts),
-         :ok <- keeps_typed(there, arguments, opts),
+         :ok <- keeps_all(there, arguments, opts),
          {:ok, version} <- save(there, arguments, opts) do
       {:ok, %{version: version}}
     end
@@ -51,19 +51,32 @@ defmodule Folio.Annotations.Mark.Actions.Put do
     end
   end
 
-  # An app from before typed notes drops what it doesn't know, and would delete them.
-  defp keeps_typed(_there, %{knows_typed: true}, _opts), do: :ok
+  # An older app drops the kinds of strokes that it doesn't know, and would delete them.
+  defp keeps_all(_there, %{knows_typed: true, knows_lines: true}, _opts), do: :ok
 
-  defp keeps_typed(there, _arguments, opts) do
+  defp keeps_all(there, arguments, opts) do
     case there |> Ash.Query.select([:strokes]) |> Ash.read_one!(opts) do
-      %{strokes: strokes} -> if Strokes.typed?(strokes), do: too_old(), else: :ok
       nil -> :ok
+      %{strokes: strokes} -> knows_all(strokes, arguments)
     end
   end
 
-  defp too_old do
-    message = "This page has typed notes. Reload Folio to change it."
-    {:error, InvalidArgument.exception(field: :knows_typed, message: message)}
+  defp knows_all(strokes, arguments) do
+    cond do
+      not arguments.knows_typed and Strokes.typed?(strokes) ->
+        too_old(:knows_typed, "typed notes")
+
+      not arguments.knows_lines and Strokes.lines?(strokes) ->
+        too_old(:knows_lines, "underlined words")
+
+      true ->
+        :ok
+    end
+  end
+
+  defp too_old(field, what) do
+    message = "This page has #{what}. Reload Folio to change it."
+    {:error, InvalidArgument.exception(field: field, message: message)}
   end
 
   defp save(there, %{book_id: book_id, page: page, strokes: strokes}, opts) do
