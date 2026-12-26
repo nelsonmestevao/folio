@@ -416,9 +416,8 @@ defmodule FolioWeb.E2E.WordsTest do
       move.(x, y)
       {:ok, _} = Page.mouse_down(page, timeout: 10_000)
 
-      if from != to,
-        do: for(k <- 1..4, do: move.(x + (to_x - x) * k / 4, y + (to_y - y) * k / 4))
-
+      steps = if from == to, do: [], else: 1..4
+      for k <- steps, do: move.(x + (to_x - x) * k / 4, y + (to_y - y) * k / 4)
       {:ok, _} = Page.mouse_up(page, timeout: 10_000)
     end)
   end
