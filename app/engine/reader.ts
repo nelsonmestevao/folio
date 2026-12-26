@@ -48,6 +48,7 @@ import type { Finger, Pose, ReaderPart, Spot, Timer } from "./reader-part.ts";
 import { View } from "./reader-view.ts";
 import type { Entry } from "./shelf.ts";
 import * as store from "./store.ts";
+import { paragraphs } from "./text.ts";
 import { canvasTexture, standInPage } from "./textures.ts";
 import { Thumbs } from "./thumbs.ts";
 import { Turning } from "./turning.ts";
@@ -448,6 +449,7 @@ export class Reader {
     this.dropThumbs();
     this.text = this.nums = null;
     clearTimeout(this._ahead);
+    clearTimeout(this._sayT);
     clearTimeout(this._years);
     renderQueue.lanes = 1;
     pagestore.trim();
@@ -592,6 +594,7 @@ export class Reader {
   /** The covers are down: you can read, and the last few leaves fall over to your place. */
   opened() {
     this.phase = "reading";
+    this.sayPages();
     this.showShelf(false); // read alone: nothing else to draw
     this.app.stage.strength = 0;
     this.app.ui.pokeChrome();
@@ -1210,6 +1213,29 @@ export class Reader {
       undo: this.ink ? this.ink.undoStack.length > 0 : false,
       redo: this.ink ? this.ink.redoStack.length > 0 : false,
     });
+    this.sayPages();
+  }
+
+  /** The pages lie still: say which they are, and what stands on them. (Leafing through a book reads no page on the way.) */
+  sayPages() {
+    clearTimeout(this._sayT);
+    this._sayT = setTimeout(() => {
+      if (!this.active || this.phase !== "reading") return;
+      if (this.flights.length || this.fan) return this.sayPages();
+      const { visit, text } = this;
+      const spread = Object.values(this.spreadPages()).filter((n) => n !== null);
+      const now = this.solo ? [this.pageHere()] : spread;
+      const read = (n: number) => {
+        const t = text!.words(n, () => {
+          if (this.visit === visit && engineState.get().pages.some((p) => p.page === n))
+            this.sayPages();
+        });
+        return t && paragraphs(t);
+      };
+      const pages = now.map((page) => ({ page, name: this.pageName(page), words: read(page) }));
+      if (JSON.stringify(pages) !== JSON.stringify(engineState.get().pages))
+        engineState.set({ pages });
+    }, 250);
   }
 
   resize() {

@@ -7,6 +7,7 @@ import { Finder } from "@/components/finder";
 import { FlagTip } from "@/components/flag-tip";
 import { GoToPage } from "@/components/go-to-page";
 import { InkTools } from "@/components/ink-tools";
+import { PageText } from "@/components/page-text";
 import { CoveredWord, LineBar, PickedWords } from "@/components/picked-words";
 import { RestoreDialog } from "@/components/restore-dialog";
 import { RoomPanel } from "@/components/room-panel";
@@ -32,6 +33,7 @@ export function Interface() {
 
   return (
     <>
+      <PageText />
       <Tray />
       {menu === "more-menu" ? <MoreMenu /> : null}
       {menu === "shelves-menu" ? <ShelvesMenu /> : null}

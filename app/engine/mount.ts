@@ -25,6 +25,7 @@ function fileField(id: string, accept = "") {
 function parts() {
   const stage = document.createElement("canvas");
   stage.id = "stage";
+  stage.setAttribute("role", "img");
   stage.setAttribute("aria-label", "Bookshelf");
   const files = fileField("file-input", BOOKS);
   const folder = fileField("folder-input");

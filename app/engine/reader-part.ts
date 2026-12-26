@@ -266,6 +266,7 @@ export interface ReaderPart {
   lastTap: { t: number; x: number; y: number; turned?: Flight | null; bars?: boolean };
   holdT?: Timer;
   _saveT?: Timer | 0;
+  _sayT?: Timer;
 
   // the pages' images and what is written on them
   pages: Map<number, PageImage>;
@@ -303,6 +304,7 @@ export interface ReaderPart {
   leafWith: Reader["leafWith"];
   spreadPages: Reader["spreadPages"];
   syncFlags: Reader["syncFlags"];
+  sayPages: Reader["sayPages"];
   undo: Reader["undo"];
   mayWrite: Reader["mayWrite"];
   updateBar: Reader["updateBar"];

@@ -754,6 +754,17 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* what can be done with words picked up */
+/* for screen readers only */
+.unseen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 #picked,
 #line-bar {
   display: flex;

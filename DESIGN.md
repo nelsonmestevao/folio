@@ -128,6 +128,7 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - Escape leaves a field first, and closes what is open the next time.
 - Shortcuts work on the whole window. A dialog keeps all keys for itself, and a field or a menu keeps all but Escape: `app/engine/keys.ts` has the rules.
 - Everything works with the keyboard, and the focus always shows.
+- The pages are pictures on a canvas. `page-text.tsx` holds the words of the open ones as real text, out of sight, for screen readers. It says the page numbers once the pages lie still, and it says when a page has no words.
 
 ## Words
 

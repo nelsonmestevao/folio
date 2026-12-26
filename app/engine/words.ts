@@ -151,6 +151,7 @@ export class Words {
   readText(doc: PDFDocumentProxy) {
     this.text!.start(doc);
     this.readyWords();
+    this.sayPages();
   }
 
   /** More of it has been read. */
