@@ -700,10 +700,11 @@ export class Reader {
         .getContext("2d", { willReadFrequently: true })!
         .getImageData(r.x, r.y, r.w, r.h);
       renderer.state.bindTexture(gl.TEXTURE_2D, glTex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, tex.flipY);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, tex.premultiplyAlpha);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      // (through three.js, which remembers these settings and skips the ones it thinks are there)
+      renderer.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, tex.flipY);
+      renderer.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, tex.premultiplyAlpha);
+      renderer.state.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      renderer.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       // three flipped the canvas on its way up: count rows from the bottom
       gl.texSubImage2D(
         gl.TEXTURE_2D,

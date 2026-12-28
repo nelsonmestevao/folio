@@ -168,7 +168,8 @@ let grain: Promise<HTMLImageElement | null> | null = null;
 
 /** What stamping.ts made (rows from the bottom up), on its cloth, `h` CSS pixels high. */
 async function bound(tex: DataTexture, look: Look, h: number, cmW: number, cmH: number) {
-  const { data, width, height } = tex.image;
+  const { width, height } = tex.image;
+  const data = tex.image.data!; // (stamping.ts always gives it some)
   const art = document.createElement("canvas");
   art.width = width;
   art.height = height;
