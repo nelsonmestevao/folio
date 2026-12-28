@@ -532,5 +532,6 @@ export function setBindingKind(m: Skin, kind: BindingKind) {
 /** Set (or clear) the artwork of a material. */
 export function setBindingArt(m: Skin, tex: THREE.Texture | null | undefined) {
   m.uniforms.art.value = tex || BLANK;
-  if (tex && tex.image) m.uniforms.artPx.value.set(1 / tex.image.width, 1 / tex.image.height);
+  const image = tex?.image as { width: number; height: number } | null | undefined;
+  if (image) m.uniforms.artPx.value.set(1 / image.width, 1 / image.height);
 }

@@ -1111,7 +1111,7 @@ export function pictureFrom(url: string, plain: string, onLoad?: () => void) {
   const g = dot.getContext("2d")!;
   g.fillStyle = plain;
   g.fillRect(0, 0, 1, 1);
-  const map = new THREE.CanvasTexture(dot);
+  const map = new THREE.CanvasTexture<HTMLCanvasElement | HTMLImageElement>(dot);
   new THREE.ImageLoader().load(url, (img) => {
     map.dispose(); // (another size: the texture on the graphics chip is made anew)
     map.image = img;
