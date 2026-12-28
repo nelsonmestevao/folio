@@ -576,6 +576,8 @@ defmodule FolioWeb.E2E.LeavingTest do
     conn
     |> open_shelf(1)
     |> open_book()
+    # (before they come, no tool can be taken up)
+    |> wait_for_notes()
     |> evaluate("""
     void document.querySelector("#rb-pen").dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }))
