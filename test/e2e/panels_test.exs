@@ -9,6 +9,47 @@ defmodule FolioWeb.E2E.PanelsTest do
     %{user: user, conn: sign_in(conn, user)}
   end
 
+  test "Read and About both show where the book will reopen", %{conn: conn, user: user} do
+    real_book(user, outline: [])
+
+    conn
+    |> open_shelf(1)
+    |> assert_has("#read-btn", text: "Read", exact: true)
+    |> press("#read-btn", "Enter")
+    |> assert_has("body[data-mode=reading]")
+    |> let_it_play()
+    |> wait_for_notes()
+    |> press("body", "ArrowRight")
+    |> let_it_play()
+    |> assert_has("#rb-left", text: "2", exact: true)
+    |> press("#rb-close", "Enter")
+    |> let_it_play()
+    |> assert_has("#read-btn", text: "Continue on page 2")
+    |> click("#details-btn")
+    |> assert_has("#panel #f-shelf")
+    |> refute_there("#panel [data-tab=reading]")
+    |> assert_has(".this-book", text: "12 pages")
+    |> assert_has(".goon", text: "17%")
+    |> assert_has(".goon button", text: "Continue on page 2")
+    |> click(".goon button")
+    |> assert_has("body[data-mode=reading]")
+    |> let_it_play()
+    |> assert_has("#rb-left", text: "2", exact: true)
+  end
+
+  test "an empty notebook shows how to add a note", %{conn: conn, user: user} do
+    real_book(user)
+
+    conn
+    |> open_shelf(1)
+    |> open_book()
+    |> wait_for_notes()
+    |> press("#now-btn", "Enter")
+    |> click("#panel [data-tab=notes]")
+    |> assert_has(".empty-notes", text: "Select words and choose Add Post-it")
+    |> refute_there(".empty-notes a")
+  end
+
   describe "contents" do
     test "a page chosen in one book stays in it, after a look at another's details", context do
       %{conn: conn, user: user} = context
@@ -174,7 +215,7 @@ defmodule FolioWeb.E2E.PanelsTest do
       |> evaluate("document.activeElement.dataset.act", &assert(&1 == "remove"))
       |> click("#panel [data-act=remove]")
       |> click("#panel [aria-label='Remove it, for everyone']")
-      |> assert_has("#details-btn[disabled]")
+      |> assert_has("#empty")
 
       assert Folio.Library.list_books!() == []
     end

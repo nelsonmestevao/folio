@@ -116,6 +116,7 @@ export class Reader {
   declare flagMeshes: Map<string, THREE.Mesh>;
   /** The session ended before your notes were here */
   declare signedOut?: boolean;
+  notesState: "loading" | "ready" | "failed" = "loading";
   /** What `say` said last */
   declare said?: string | null;
   /** Leaves were in the air the frame before */
@@ -754,6 +755,7 @@ export class Reader {
     const { ink, meta, app } = this;
     const here = () => this.active && this.ink === ink;
     this.signedOut = false;
+    this.notesState = "loading";
     for (let said = false; ; said = true) {
       try {
         await Promise.all([ink.load(), store.loadBookmarks(meta)]);
@@ -762,6 +764,8 @@ export class Reader {
         console.warn("notes", err);
         if (!here()) return;
         this.signedOut = signedOut(err); // (the outbox has asked to sign in)
+        this.notesState = "failed";
+        app.ui.syncPanel();
         if (this.signedOut) return;
         if (!said) app.ui.toast("Your notes could not be loaded yet", 5000);
         await new Promise((r) => setTimeout(r, 5000));
@@ -769,6 +773,7 @@ export class Reader {
       if (!here()) return;
     }
     if (!here()) return;
+    this.notesState = "ready";
     this.refreshAllLeafTextures();
     this.syncFlags();
     this.updateBar();

@@ -418,7 +418,7 @@ defmodule FolioWeb.E2E.LeavingTest do
       conn
       |> open_shelf_with_names(user)
       |> walk(
-        ~w(now-btn find-btn dict-btn sort-btn bar-name details-btn light-btn add-btn settings-btn account-btn)
+        ~w(now-btn dict-btn sort-btn bar-name read-btn details-btn light-btn add-btn settings-btn account-btn)
       )
       # The books on no shelf have a panel of their own.
       |> evaluate("void folio.shelf.goToRow(1)")
@@ -677,8 +677,8 @@ defmodule FolioWeb.E2E.LeavingTest do
         &assert(&1 == buttons)
       )
 
-    # (one closes the book, and the other opens nothing)
-    for id <- buttons -- ~w(rb-close rb-bookmark), key <- ["Enter", " "], reduce: conn do
+    # (skip the buttons that open no panel or menu)
+    for id <- buttons -- ~w(rb-close rb-bookmark read-btn), key <- ["Enter", " "], reduce: conn do
       conn -> opens_again(conn, id, key)
     end
   end

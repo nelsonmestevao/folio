@@ -55,6 +55,7 @@ body {
   --fill: color-mix(in srgb, var(--fg) 6%, transparent);
   --fill2: color-mix(in srgb, var(--fg) 15%, transparent);
   --text2: color-mix(in srgb, var(--fg) 62%, transparent);
+  --rest: 0 0 0 0.5px var(--fill2), 0 2px 7px var(--fill);
   --lift:
     0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 12px 36px rgba(0, 0, 0, 0.17), 0 2px 7px rgba(0, 0, 0, 0.09);
   color-scheme: light;
@@ -168,11 +169,15 @@ body[data-mode="reading"] .cap,
 #bar-name,
 #tray,
 #tray-mini,
+#book-actions {
+  background: var(--panel);
+  box-shadow: var(--rest);
+}
 .pop,
 .panel,
 #flag-tip,
 #toast,
-#empty button {
+#empty > div {
   background: var(--panel);
   box-shadow: var(--lift);
 }
@@ -201,6 +206,63 @@ body[data-mode="reading"] .cap,
   .menu button:hover,
   .rows button:hover {
     background: var(--fill);
+  }
+}
+#book-actions {
+  position: fixed;
+  bottom: calc(var(--b) + clamp(10px, 4.7vh, 40px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 27px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#read-btn {
+  height: 46px;
+  min-width: 100px;
+  padding: 0 20px;
+  border-radius: 23px;
+  font-variant-numeric: tabular-nums;
+}
+#read-btn .short {
+  display: none;
+}
+#book-actions #details-btn {
+  gap: 6px;
+  padding: 0 16px 0 10px;
+}
+#book-actions svg {
+  width: 22px;
+}
+body[data-mode="shelf"] #toast {
+  bottom: calc(var(--b) + 108px);
+}
+@media (min-width: 641px) {
+  body[data-mode="shelf"] #now-btn {
+    background: var(--fill);
+    color: var(--text2);
+    gap: 10px;
+    padding: 0 14px;
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+  body[data-mode="shelf"] #now-btn:is(:hover, [aria-pressed="true"]) {
+    color: var(--fg);
+    background: var(--fill2);
+  }
+  #now-btn kbd {
+    border-radius: 5px;
+    background: var(--panel);
+    padding: 2px 8px;
+    font: 14px var(--ui);
+  }
+}
+@media (min-width: 641px) and (max-width: 860px) {
+  #now-btn kbd {
+    display: none;
   }
 }
 #rb-bookmark[aria-pressed="true"] {
@@ -306,6 +368,9 @@ body[data-mode="shelf"] #bar-name {
   font-size: 17px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.page-label {
+  display: none;
 }
 #rb-pages i {
   font-style: normal;
@@ -517,6 +582,37 @@ body[data-mode="reading"][data-chrome="hidden"][data-tool] #tray-mini {
 .lights .pic[aria-pressed="false"] {
   filter: brightness(0.8) saturate(0.7);
 }
+.lights.compact {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.lights.compact .pic {
+  height: 44px;
+}
+.light-heading,
+.binding-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.light-heading {
+  margin-bottom: 6px;
+}
+.binding-heading small {
+  font-weight: 400;
+}
+#lp-more .sl small {
+  width: 84px;
+}
+#lp-dark.labelled {
+  padding: 0 10px;
+  color: var(--text2);
+  gap: 6px;
+  font-size: 14px;
+}
+#lp-dark[aria-pressed="true"] {
+  color: var(--fg);
+}
 #lp-more:not(:empty) {
   margin-top: 12px;
 }
@@ -530,7 +626,29 @@ body[data-mode="reading"][data-chrome="hidden"][data-tool] #tray-mini {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fill2);
+  flex-wrap: wrap;
+}
+.room .quiet {
+  width: 100%;
+}
+#lp-wall {
+  width: 120px;
+}
+@media (max-width: 359px) {
+  .lights.compact {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #lp-more .line {
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  #lp-more .seg {
+    min-width: 100%;
+  }
 }
 .swatches {
   display: flex;
@@ -538,6 +656,7 @@ body[data-mode="reading"][data-chrome="hidden"][data-tool] #tray-mini {
   gap: 9px;
 }
 #lp-board {
+  width: 192px;
   gap: 8px;
 }
 #lp-board .pic {
@@ -677,8 +796,28 @@ input[type="range"]::-moz-range-thumb {
   background: var(--text2);
   pointer-events: none;
 }
-#contents .seg {
+.contents-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
+}
+.contents-nav .seg {
+  flex: 1 0 auto;
+}
+.contents-nav .seg button {
+  padding: 0 9px;
+  flex-basis: auto;
+  font-size: 15px;
+}
+.contents-nav .btn {
+  margin-left: auto;
+  background: transparent;
+  padding: 0 6px;
+  font-size: 15px;
+}
+.contents-nav .btn:hover {
+  background: var(--fill);
 }
 .seg {
   display: flex;
@@ -1405,18 +1544,25 @@ input[type="range"]::-moz-range-thumb {
   margin: 5px 0 0;
   color: var(--text2);
 }
+.this-book small {
+  display: block;
+  margin-top: 6px;
+}
 .goon {
   display: flex;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
   align-items: center;
   gap: 14px;
   margin-top: 18px;
 }
 .goon .btn {
-  padding: 0 20px 0 15px;
+  width: 100%;
+  min-width: 0;
 }
 .meter {
   flex: 1;
-  height: 6px;
+  height: 4px;
   border-radius: 3px;
   background: var(--fill2);
   overflow: hidden;
@@ -1558,12 +1704,32 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   justify-content: center;
   gap: 14px;
-  margin-top: 90px;
-  color: var(--fill2);
+  margin: clamp(24px, 9vh, 76px) auto 18px;
+  color: var(--text2);
 }
 .none svg {
   width: 40px;
   height: 40px;
+}
+.empty-notes {
+  text-align: center;
+  max-width: 280px;
+  margin: auto;
+}
+.empty-notes p,
+#empty p {
+  margin: 10px 0 20px;
+  line-height: 1.45;
+  color: var(--text2);
+}
+.empty-notes h3,
+#empty h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+a.btn {
+  text-decoration: none;
 }
 .notes {
   margin-top: 12px;
@@ -1680,8 +1846,13 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* every book: its spine, as thick and as tall as it is */
+.books li {
+  display: flex;
+  border-radius: 12px;
+}
 .books button {
-  min-height: 58px;
+  min-width: 0;
+  min-height: 54px;
   padding: 0 10px;
 }
 .books .sp {
@@ -1718,8 +1889,43 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.rows.books .here {
-  font-weight: 400;
+.books .active {
+  background: var(--fill);
+}
+.books .open-result {
+  flex: none;
+  width: auto;
+  padding-left: 0;
+  font-size: 14px;
+}
+.open-result span {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--raised);
+  white-space: nowrap;
+}
+.open-result kbd {
+  font: inherit;
+}
+.book-count {
+  margin: 8px 0 12px;
+  font-size: 15px;
+}
+.book-count .quiet {
+  margin-left: 4px;
+}
+.book-keys {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--fill2);
+}
+@media (pointer: coarse), (max-height: 440px) {
+  .book-keys,
+  .open-result kbd {
+    display: none;
+  }
 }
 .books .w b {
   display: -webkit-box;
@@ -1825,12 +2031,12 @@ input[type="range"]::-moz-range-thumb {
   flex: none;
   width: 18px;
 }
-#book-list .panel-body:has(.selecting) {
+#book-list .panel-body:has(.selecting, .book-count) {
   display: flex;
   flex-direction: column;
   padding-bottom: 12px;
 }
-#book-list .selecting {
+#book-list .books {
   overflow-y: auto;
   min-height: 60px;
   padding: 2px;
@@ -1842,6 +2048,9 @@ input[type="range"]::-moz-range-thumb {
 #book-list .selecting button:disabled {
   opacity: 1;
   cursor: default;
+}
+#book-list .no-books .btn {
+  min-height: 46px;
 }
 #book-list .no-books {
   margin: 20% auto 0;
@@ -2101,19 +2310,24 @@ body[data-mode="reading"][data-chrome="hidden"][data-tool] #toast {
   z-index: 5;
   pointer-events: none;
 }
-#empty button {
+#empty > div {
   pointer-events: auto;
+  width: min(314px, calc(100vw - 40px));
+  max-height: max(130px, calc(100dvh - var(--t) - var(--b) - 190px));
+  overflow: auto;
+  border-radius: 26px;
+  padding: 26px 28px;
+  text-align: center;
 }
-#empty-add {
-  width: 104px;
-  height: 104px;
-  border-radius: 52px;
-  display: grid;
-  place-items: center;
+#empty button {
+  width: 100%;
 }
-#empty-add svg {
-  width: 44px;
-  height: 44px;
+#empty-folder,
+#empty small {
+  margin-top: 10px;
+}
+#empty small {
+  display: block;
 }
 body[data-mode="reading"] #empty {
   display: none;
@@ -2161,6 +2375,9 @@ body[data-mode="reading"] #empty {
   }
   #rb-mag {
     display: none;
+  }
+  .page-label {
+    display: block;
   }
   #rb-pages {
     min-width: 72px;

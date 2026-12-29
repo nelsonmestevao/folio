@@ -10,18 +10,19 @@ import { type Tab, Tabs } from "@/components/tabs";
 import { act } from "@/engine/events.ts";
 import type { SettingsPart, SettingsView } from "@/engine/views.ts";
 import { useEngine } from "@/hooks/use-engine";
-import { usePhoneShelf } from "@/hooks/use-phone-shelf";
+import { useNarrow, usePhoneShelf } from "@/hooks/use-phone-shelf";
 import { bytes } from "@/lib/bytes";
 
 const PARTS: Tab<SettingsPart>[] = [
-  { key: "app", icon: "settings", name: "Settings" },
-  { key: "help", icon: "help", name: "How to" },
+  { key: "app", name: "Settings" },
+  { key: "help", name: "How to" },
 ];
 const SWATCH = "#6b2238"; // the cloth and the leather are shown in this colour
 
 /** What holds for every book, in this browser. And how things are done. */
 export function SettingsPanel() {
   const phone = usePhoneShelf();
+  const narrow = useNarrow();
   const settings = useEngine((s) => s.settings);
   if (!settings) return null;
   const { part } = settings;
@@ -31,7 +32,7 @@ export function SettingsPanel() {
       side="right"
       label="Settings"
       title="Settings"
-      back={phone ? "more-btn" : "settings-btn"}
+      back={phone ? "more-btn" : narrow ? "account-btn" : "settings-btn"}
     >
       <Tabs label="Settings" tabs={PARTS} tab={part} onPick={(next) => act().showSettings(next)} />
       {part === "app" ? <Settings settings={settings} /> : <HowTo />}

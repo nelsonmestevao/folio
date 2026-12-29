@@ -249,7 +249,7 @@ export type EngineState = {
   /** How many books there are; null until they were counted */
   count: number | null;
   /** A shelf can have no book to show details for, even when others have books. */
-  emptyRow: boolean;
+  shelfBook: { id: string; at: string | null } | null;
   /** In the middle of the bar: the open book, or the shelf you are at in the bookcase */
   name: string;
   /** The open book */
@@ -564,7 +564,7 @@ export const engineState = createState<EngineState>({
   mode: "shelf",
   consulting: false,
   count: null,
-  emptyRow: false,
+  shelfBook: null,
   name: "",
   bookId: null,
   bookmarked: false,

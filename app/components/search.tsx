@@ -7,7 +7,9 @@ type SearchProps = {
   ref: RefObject<HTMLInputElement | null>;
   id: string;
   label: string;
+  placeholder?: string;
   value: string;
+  onStep?: (by: number) => void;
   /** How many were found; null while nothing is looked for */
   found: number | null;
   onChange: (value: string) => void;
@@ -15,8 +17,24 @@ type SearchProps = {
 };
 
 /** The field to search with, as it stands in a panel's head. */
-export function Search({ ref, id, label, value, found, onChange, onEnter }: SearchProps) {
+export function Search({
+  ref,
+  id,
+  label,
+  placeholder,
+  value,
+  found,
+  onChange,
+  onEnter,
+  onStep,
+}: SearchProps) {
   function onKeyDown(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing) return;
+    if (onStep && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      onStep(event.key === "ArrowDown" ? 1 : -1);
+      return;
+    }
     if (!enterPressed(event)) return;
     event.preventDefault(); // (the focus may go to a button, and the browser would press that with the same key)
     onEnter();
@@ -32,6 +50,7 @@ export function Search({ ref, id, label, value, found, onChange, onEnter }: Sear
         type="search"
         id={id}
         aria-label={label}
+        placeholder={placeholder ?? label}
         autoComplete="off"
         autoCapitalize="off"
         autoCorrect="off"

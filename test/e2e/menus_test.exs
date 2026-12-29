@@ -25,8 +25,54 @@ defmodule FolioWeb.E2E.MenusTest do
     |> press("#f-books", "Enter")
     |> refute_there("#book-list")
     |> wait_until("folio.currentMeta().id === '#{hugo.id}'")
-    # (the book is gone to, and not opened)
+    |> let_it_play()
+    |> assert_has("body[data-mode=reading]")
+  end
+
+  test "arrows choose a result without moving the shelf and Enter opens it", %{
+    conn: conn,
+    user: user
+  } do
+    real_book(user, title: "Lamp One")
+    real_book(user, title: "Lamp Two")
+
+    conn
+    |> open_shelf(2)
+    |> click("#now-btn")
+    |> assert_focus("f-books")
+    |> type("#f-books", "lamp")
+    |> assert_has("li:first-child.active .open-result")
+    |> evaluate("void (window.initial = folio.currentMeta().id)")
+    |> press("#f-books", "ArrowDown")
+    |> assert_has("li:last-child.active .open-result")
+    |> evaluate("folio.currentMeta().id === window.initial", &assert(&1))
+    |> press("#f-books", "ArrowUp")
+    |> assert_has("li:first-child.active .open-result")
+    |> press("#f-books", "ArrowDown")
+    |> evaluate("void (window.chosen = document.querySelector('li.active [data-id]').dataset.id)")
+    |> press("#f-books", "Enter")
+    |> let_it_play()
+    |> wait_until("folio.reader.isOpen && folio.reader.meta.id === window.chosen")
+  end
+
+  test "a title shows its cover and Open reads it", %{conn: conn, user: user} do
+    real_book(user, title: "Lamp One")
+    real_book(user, title: "Lamp Two")
+
+    conn
+    |> open_shelf(2)
+    |> click("#now-btn")
+    |> evaluate(
+      "void (window.other = document.querySelector('.books li:not(.active) [data-id]').dataset.id)"
+    )
+    |> click(".books li:not(.active) [data-id]")
+    |> let_it_play()
+    |> wait_until("folio.currentMeta().id === window.other")
     |> assert_has("body[data-mode=shelf]")
+    |> click("#now-btn")
+    |> click(".open-result")
+    |> assert_has("body[data-mode=reading]")
+    |> wait_until("folio.reader.meta.id === window.other")
   end
 
   test "the order survives a reload, and a second tap turns it round", %{conn: conn, user: user} do
@@ -224,6 +270,7 @@ defmodule FolioWeb.E2E.MenusTest do
     |> type("#f-books", "harbour")
     |> click("#book-list [aria-label='Tick several']")
     |> assert_has("#book-list .filter", text: "2 of 3 books")
+    |> refute_there("#book-list .open-result")
     |> click("#book-list .filter button", "Select 2 books")
     |> assert_has("#panel-name", text: "2 selected")
     |> click("#book-list [data-act=delete]")
@@ -254,7 +301,7 @@ defmodule FolioWeb.E2E.MenusTest do
     |> press("#account-menu button", "Escape")
     |> press("#light-btn", "Enter")
     |> press("#light-pop button >> nth=0", "ArrowRight")
-    |> evaluate("folio.shelf.pTarget === window.at", &assert/1)
+    |> evaluate("folio.shelf.pTarget === window.at", &assert(&1))
   end
 
   test "a shelf that reaches the top or the bottom keeps the focus", context do

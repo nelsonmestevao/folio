@@ -6,7 +6,7 @@ defmodule FolioWeb.E2E.SharingTest do
 
   test "a book that one person adds is there for someone who is signed out", context do
     # B has the page open already, and comes back to it.
-    b = context |> second_browser() |> visit(~p"/") |> assert_has("#details-btn[disabled]")
+    b = context |> second_browser() |> visit(~p"/") |> assert_has("#empty")
 
     context.conn
     |> sign_in(user())
@@ -17,8 +17,9 @@ defmodule FolioWeb.E2E.SharingTest do
     b
     |> evaluate("void window.dispatchEvent(new Event('focus'))")
     |> assert_has("#details-btn:not([disabled])")
-    |> click("button[aria-label='All books']")
+    |> click("button[aria-label='Search books']")
     |> assert_has("#book-list li", text: "The Quiet Harbour")
+    |> click("#panel-close")
     |> stop_drawing()
     |> open_book()
     # B may read it, but not change it.
@@ -53,11 +54,11 @@ defmodule FolioWeb.E2E.SharingTest do
 
     conn
     |> evaluate("folio.removeBook(folio.metas[0])")
-    |> assert_has("#details-btn[disabled]")
+    |> assert_has("#empty")
 
     other
     |> evaluate("void window.dispatchEvent(new Event('focus'))")
-    |> assert_has("#details-btn[disabled]")
+    |> assert_has("#empty")
   end
 
   test "the tools and bookmarks ask someone to sign in, and lead back to the book", %{conn: conn} do

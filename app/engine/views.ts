@@ -3,7 +3,7 @@
 
 import { sectionsOf } from "./arrange.ts";
 import { type BindingKind, defaultBinding } from "./binding.ts";
-import { fromOf, pageOf, readTo } from "./leaves.ts";
+import { fromOf, pageOf, pagesAt, readTo } from "./leaves.ts";
 import type { App } from "./main.ts";
 import { flagsOf } from "./markers.ts";
 import type { Emphasis } from "./note-text.ts";
@@ -33,6 +33,7 @@ export type BookView = {
   pages: number;
   /** Percent */
   read: number;
+  contents: "loading" | "ready" | "failed";
   flags: (PageRow & { name: string })[];
   marked: PageRow[];
   outline: OutlineRow[];
@@ -63,6 +64,7 @@ export type ContentsView = {
   title: string;
   /** It is one that lies there alone: it can only be searched */
   dictionary: boolean;
+  notesState?: "loading" | "ready" | "failed";
   outline: OutlineRow[];
   here: number;
   pages: (PageRow & { here: boolean; flagged: boolean })[];
@@ -164,7 +166,27 @@ export function lineAt(outline: Outline[], page: number, { rtl = false, solo = f
   return here;
 }
 
-export function bookView(app: App, meta: BookMeta, outline: Outline[], marked: number[]): BookView {
+/** The printed name of the page the reader will return to. */
+export function resumeAt(
+  meta: Pick<BookMeta, "pages" | "from" | "rtl" | "spread" | "side" | "near" | "nums" | "own">,
+) {
+  if (!readTo(meta)) return null;
+  const { left, right } = pagesAt(fromOf(meta), meta.pages, meta.spread);
+  const near = meta.near?.page;
+  const nums = new Numbers(meta);
+  if (near && (near === left || near === right)) return nums.name(near);
+  if (meta.side === 1 && right) return nums.name(right);
+  // The blank back of the last leaf still stands for the last page.
+  return nums.name(pageOf(fromOf(meta), meta.pages, meta.spread));
+}
+
+export function bookView(
+  app: App,
+  meta: BookMeta,
+  outline: Outline[],
+  marked: number[],
+  contents: BookView["contents"],
+): BookView {
   const { reader } = app;
   const reading = reader.isOpen && reader.meta.id === meta.id;
   const spread = (reading ? reader.s : meta.spread) || 0;
@@ -177,7 +199,8 @@ export function bookView(app: App, meta: BookMeta, outline: Outline[], marked: n
     author: meta.author || "",
     canEdit: !!meta.canEdit,
     reading,
-    at: spread || reading ? nums.name(page) : null,
+    at: reading ? nums.name(page) : resumeAt(meta),
+    contents,
     last: nums.name(meta.pages),
     pages: meta.pages,
     read: share({ ...meta, spread }),

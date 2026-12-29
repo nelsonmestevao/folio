@@ -199,6 +199,7 @@ export class App {
   dirty: number;
   lastT: number;
   pending: Pending | null;
+  private selectionChanged = false;
   clock: number;
   timeScale: number;
   tapMs: number;
@@ -1121,6 +1122,14 @@ export class App {
   }
 
   onSelect(entry: Entry) {
+    // A rebuild can put the book face out at once. While scrolling, wait for it to turn.
+    if (this.shelf.p === this.shelf.selected && entry.yaw === 0) {
+      this.selectionChanged = false;
+      this.ui.setShelfBook(entry.meta);
+    } else if (!this.selectionChanged) {
+      this.selectionChanged = true;
+      this.ui.setShelfBook(null);
+    }
     if (this.peek && this.peek.where === "shelf" && this.peek.entry !== entry) this.clearPeek();
     // its paper's maps, ready by the time it opens: once you've rested on it a moment (not for every book scrolled
     // past, nor at launch)
@@ -2247,17 +2256,21 @@ export class App {
     }
 
     // pending open once the shelf has settled
-    if (this.pending && this.pending.id && !this.pending.page && !this.reader.isOpen) {
+    if (
+      (this.selectionChanged || (this.pending?.id && !this.pending.page)) &&
+      !this.reader.isOpen
+    ) {
       const e = this.shelf.entries[this.shelf.selected];
-      if (
-        e &&
-        e.meta.id === this.pending.id &&
-        Math.abs(this.shelf.p - this.shelf.selected) < 0.02 &&
-        Math.abs(e.yaw) < 0.04
-      ) {
-        const at = this.pending.at ?? null;
-        this.pending = null;
-        this.reader.open(e, { at });
+      if (e && Math.abs(this.shelf.p - this.shelf.selected) < 0.02 && Math.abs(e.yaw) < 0.04) {
+        if (this.selectionChanged) {
+          this.selectionChanged = false;
+          this.ui.setShelfBook(e.meta);
+        }
+        if (this.pending?.id === e.meta.id && !this.pending.page) {
+          const at = this.pending.at ?? null;
+          this.pending = null;
+          this.reader.open(e, { at });
+        }
       }
     }
 

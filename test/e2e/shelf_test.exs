@@ -20,7 +20,7 @@ defmodule FolioWeb.E2E.ShelfTest do
     |> sign_in(user())
     |> visit(~p"/")
     |> add_file("lamps.pdf")
-    |> click("button[aria-label='All books']")
+    |> click("button[aria-label='Search books']")
     |> assert_has("#book-list li", text: "The Lamp Keeper")
   end
 
@@ -29,7 +29,7 @@ defmodule FolioWeb.E2E.ShelfTest do
     |> sign_in(user())
     |> visit(~p"/")
     |> add_file("harbour.txt")
-    |> click("button[aria-label='All books']")
+    |> click("button[aria-label='Search books']")
     |> assert_has("#book-list li", text: "The Quiet Harbour")
     |> assert_everything_loaded()
   end

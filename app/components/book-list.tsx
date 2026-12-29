@@ -17,6 +17,7 @@ export function BookList() {
     searched,
   }));
   const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(here);
   // null: a tap goes to a book, and ticks none
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
@@ -25,6 +26,11 @@ export function BookList() {
   const field = useRef<HTMLInputElement>(null);
   const several = useRef<HTMLButtonElement>(null);
   const shown = useMemo(() => matching(books, query), [books, query]);
+  const at = Math.max(
+    0,
+    shown.findIndex((book) => book.id === cursor),
+  );
+  const active = ticked ? undefined : shown[at];
   const yours = shown.filter((b) => b.canEdit);
   const selected = yours.filter((b) => ticked?.has(b.id));
   const count = selected.length;
@@ -42,18 +48,31 @@ export function BookList() {
     scroll.current = null;
   }, [confirm]);
 
-  // Once, when the list opens. Clearing a filter should not jump to this book again.
   useLayoutEffect(() => {
-    list.current?.querySelector(".here")?.scrollIntoView({ block: "center" });
-  }, []);
+    if (active) list.current?.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+  }, [active, query]);
 
   useLayoutEffect(() => {
     if (searched) field.current?.focus();
   }, [searched]);
 
+  function filterBooks(value: string) {
+    setQuery(value);
+    setCursor(null);
+  }
+
   function clear() {
-    setQuery("");
+    filterBooks("");
     (ticked ? several : field).current?.focus();
+  }
+
+  function open() {
+    if (!active) {
+      if (field.current) leave(field.current);
+      return;
+    }
+    (document.activeElement as HTMLElement | null)?.blur();
+    act().openAt(active.id);
   }
 
   function go(id: string) {
@@ -79,8 +98,10 @@ export function BookList() {
           label="Search your books"
           value={query}
           found={filter ? shown.length : null}
-          onChange={setQuery}
-          onEnter={() => (shown[0] ? go(shown[0].id) : field.current && leave(field.current))}
+          placeholder="Search by title or author"
+          onChange={filterBooks}
+          onStep={(by) => setCursor(shown[at + by]?.id ?? active?.id ?? null)}
+          onEnter={open}
         />
       ) : count && !confirm ? (
         <IconButton
@@ -176,17 +197,33 @@ export function BookList() {
           </button>
         </div>
       ) : null}
+      {active ? (
+        <div className="book-count">
+          {filter ? "Results" : "All books"} <span className="quiet">{shown.length}</span>
+          <span className="sr-only" role="status">
+            {active.title}, {at + 1} of {shown.length}
+          </span>
+        </div>
+      ) : null}
       <ul ref={list} className={ticked ? "rows books selecting" : "rows books"}>
         {(confirm ? selected : shown).map((book) => (
           <Row
             key={book.id}
             book={book}
             here={book.id === here}
+            onOpen={book === active ? open : undefined}
             ticked={ticked ? ticked.has(book.id) : null}
             onTap={confirm ? undefined : () => (ticked ? tick(book) : go(book.id))}
           />
         ))}
       </ul>
+      {active ? (
+        <div className="book-keys quiet" aria-hidden="true">
+          <span>↑ ↓ Choose</span>
+          <span>↵ Open</span>
+          <span>Esc Back</span>
+        </div>
+      ) : null}
     </Panel>
   );
 }
@@ -196,18 +233,18 @@ type RowProps = {
   here: boolean;
   /** null: nothing is ticked now */
   ticked: boolean | null;
+  onOpen: (() => void) | undefined;
   onTap: (() => void) | undefined;
 };
 
-function Row({ book, here, ticked, onTap }: RowProps) {
+function Row({ book, here, ticked, onTap, onOpen }: RowProps) {
   const { spine } = book;
 
   return (
-    <li className={ticked ? "picked" : undefined}>
+    <li className={ticked ? "picked" : onOpen ? "active" : undefined}>
       <button
         type="button"
         data-id={book.id}
-        className={here ? "here" : undefined}
         aria-current={here || undefined}
         aria-pressed={ticked ?? undefined}
         aria-disabled={(ticked !== null && !book.canEdit) || undefined}
@@ -239,6 +276,18 @@ function Row({ book, here, ticked, onTap }: RowProps) {
           />
         ) : null}
       </button>
+      {onOpen ? (
+        <button
+          type="button"
+          className="open-result"
+          onClick={onOpen}
+          aria-label={`Open ${book.title}`}
+        >
+          <span>
+            Open <kbd>↵</kbd>
+          </span>
+        </button>
+      ) : null}
     </li>
   );
 }
