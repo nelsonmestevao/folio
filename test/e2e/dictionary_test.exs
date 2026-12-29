@@ -155,9 +155,10 @@ defmodule FolioWeb.E2E.DictionaryTest do
   defp open(conn) do
     conn
     |> visit(~p"/")
+    # Before the book opens: drawing that takes a slow machine all of its time.
+    |> stop_drawing()
     |> open_book()
     |> wait_until("folio.reader.text.words(1)")
-    |> stop_drawing()
     |> let_it_play()
   end
 
