@@ -36,6 +36,9 @@ config :folio, Folio.Storage.Service,
       __DIR__
     )
 
+# The dictionaries come from files in test/support, never over the network.
+config :folio, Folio.Dictionaries.Source, plug: Folio.DictionarySite
+
 config :ash,
   policies: [show_policy_breakdowns?: true],
   keyset_signing_secret: "test-only-not-a-secret-test-only-not-a-secret",

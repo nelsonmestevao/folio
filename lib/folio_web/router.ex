@@ -87,7 +87,7 @@ defmodule FolioWeb.Router do
     plug :set_actor, :user
   end
 
-  # The files of books are public, so no session: any cache may keep them.
+  # The files of books and dictionaries are public, so no session: any cache may keep them.
   pipeline :book_files do
     plug :put_secure_browser_headers, @file_headers
   end
@@ -149,6 +149,13 @@ defmodule FolioWeb.Router do
     get "/cover", BookFileController, :cover
     get "/source", BookFileController, :source
     get "/map", BookFileController, :map
+  end
+
+  scope "/dictionaries", FolioWeb do
+    pipe_through :book_files
+
+    get "/", DictionaryController, :index
+    get "/:id/:edition/:part", DictionaryController, :file
   end
 
   # /auth/user/google and /auth/user/google/callback

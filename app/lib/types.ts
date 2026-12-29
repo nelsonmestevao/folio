@@ -74,6 +74,30 @@ export type MarkAttributesOnlySchema = {
 };
 
 
+// Dictionary Schema
+export type DictionaryResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "edition" | "fetched" | "id" | "size" | "state";
+  edition: number;
+  fetched: number;
+  id: string;
+  size: number;
+  state: "failed" | "fetching" | "ready";
+};
+
+
+
+export type DictionaryAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "edition" | "fetched" | "id" | "size" | "state";
+  edition: number;
+  fetched: number;
+  id: string;
+  size: number;
+  state: "failed" | "fetching" | "ready";
+};
+
+
 // Book Schema
 export type BookResourceSchema = {
   __type: "Resource";
@@ -479,6 +503,66 @@ export type MarkFilterInput = {
     greaterThan?: UUID;
     lessThanOrEqual?: UUID;
     greaterThanOrEqual?: UUID;
+  };
+
+
+};
+export type DictionaryFilterInput = {
+  and?: Array<DictionaryFilterInput>;
+  or?: Array<DictionaryFilterInput>;
+  not?: Array<DictionaryFilterInput>;
+
+  edition?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  fetched?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  id?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  size?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
+  state?: {
+    eq?: "failed" | "fetching" | "ready";
+    notEq?: "failed" | "fetching" | "ready";
+    in?: Array<"failed" | "fetching" | "ready">;
+    lessThan?: "failed" | "fetching" | "ready";
+    greaterThan?: "failed" | "fetching" | "ready";
+    lessThanOrEqual?: "failed" | "fetching" | "ready";
+    greaterThanOrEqual?: "failed" | "fetching" | "ready";
   };
 
 
@@ -1136,6 +1220,9 @@ export type BookmarkFilterField = (typeof bookmarkFilterFields)[number];
 export const markFilterFields = ["id", "page", "updatedAt", "version"] as const;
 export type MarkFilterField = (typeof markFilterFields)[number];
 
+export const dictionaryFilterFields = ["edition", "fetched", "id", "size", "state"] as const;
+export type DictionaryFilterField = (typeof dictionaryFilterFields)[number];
+
 export const bookFilterFields = ["aspect", "author", "bookmarkCount", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "markedPages", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
 export type BookFilterField = (typeof bookFilterFields)[number];
 
@@ -1163,6 +1250,9 @@ export type BookmarkSortField = (typeof bookmarkSortFields)[number];
 
 export const markSortFields = ["id", "page", "updatedAt", "version"] as const;
 export type MarkSortField = (typeof markSortFields)[number];
+
+export const dictionarySortFields = ["edition", "fetched", "id", "size", "state"] as const;
+export type DictionarySortField = (typeof dictionarySortFields)[number];
 
 export const bookSortFields = ["aspect", "author", "bookmarkCount", "canEdit", "coverV", "cut", "fileName", "fingerprint", "from", "id", "insertedAt", "look", "markedPages", "outline", "pageH", "pageW", "pages", "rtl", "size", "text", "title", "uploaderId"] as const;
 export type BookSortField = (typeof bookSortFields)[number];

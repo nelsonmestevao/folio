@@ -13,6 +13,7 @@ defmodule Folio.Application do
       FolioWeb.Telemetry,
       Folio.Vault,
       Folio.Repo,
+      Folio.Dictionaries.Listing,
       {Oban,
        AshOban.config(
          Application.fetch_env!(:folio, :ash_domains),

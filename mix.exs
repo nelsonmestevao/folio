@@ -105,10 +105,17 @@ defmodule Folio.MixProject do
       groups_for_modules: [
         Accounts: ~r/^Folio\.Accounts/,
         Annotations: ~r/^Folio\.Annotations/,
+        Dictionaries: ~r/^Folio\.Dictionaries/,
         Library: ~r"^Folio\.(Library|Storage)",
         Web: ~r/^FolioWeb/
       ],
-      nest_modules_by_prefix: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage]
+      nest_modules_by_prefix: [
+        Folio.Accounts,
+        Folio.Annotations,
+        Folio.Dictionaries,
+        Folio.Library,
+        Folio.Storage
+      ]
     ]
   end
 

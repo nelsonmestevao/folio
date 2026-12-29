@@ -26,7 +26,7 @@ config :ash_oban, pro?: false
 config :folio, Oban,
   engine: Oban.Engines.Basic,
   notifier: Oban.Notifiers.Postgres,
-  queues: [default: 10],
+  queues: [default: 10, dictionaries: 1],
   lifeline: [rescue_after: {2, :hours}],
   pruner: [max_age: {1, :day}],
   repo: Folio.Repo,
@@ -89,7 +89,13 @@ config :spark,
 config :folio,
   ecto_repos: [Folio.Repo],
   generators: [timestamp_type: :utc_datetime],
-  ash_domains: [Folio.Accounts, Folio.Annotations, Folio.Library, Folio.Storage],
+  ash_domains: [
+    Folio.Accounts,
+    Folio.Annotations,
+    Folio.Dictionaries,
+    Folio.Library,
+    Folio.Storage
+  ],
   # How long someone stays signed in: the token, and the cookie that holds it
   session_days: 14
 

@@ -1,0 +1,33 @@
+{
+ "made": "2026-12-29",
+ "dicts": [
+  {
+   "id": "w-aig",
+   "v": 1,
+   "mark": "b301d713",
+   "code": "aig",
+   "name": "Antigua and Barbuda Creole English",
+   "to": "en",
+   "label": "Antigua and Barbuda Creole English–English",
+   "title": "Antigua and Barbuda Creole English–English Dictionary",
+   "author": "Wiktionary",
+   "n": 536,
+   "words": 4022,
+   "vols": [
+    99899
+   ],
+   "scripts": [
+    "Latin"
+   ],
+   "often": "",
+   "letters": "abcdefghijklmnoprstuvwxyzäëü",
+   "look": {
+    "cloth": "#3d5168",
+    "ink": "#efe7d4",
+    "accent": "#c9a45c",
+    "type": 1,
+    "motif": "orbit"
+   }
+  }
+ ]
+}

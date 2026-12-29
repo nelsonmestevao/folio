@@ -1,0 +1,3 @@
+w-aig is a dictionary made for Folio by proclus381 from the English Wiktionary, as it stood on 1 October 2026.
+The text is the work of Wiktionary's contributors. It is under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+From https://github.com/proclus381/folio-dictionaries, unchanged.
