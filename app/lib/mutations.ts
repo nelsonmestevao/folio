@@ -3,7 +3,7 @@
 import type { ServerBook } from "./queries";
 import { booksQuery, dataOf, keys } from "./queries";
 import { queryClient } from "./query-client";
-import { buildCSRFHeaders, deleteBook, updateBook } from "./rpc";
+import { addDictionary, buildCSRFHeaders, deleteBook, updateBook } from "./rpc";
 
 const change = (books: (all: ServerBook[]) => ServerBook[]) =>
   queryClient.setQueryData(booksQuery.queryKey, (all) => all && books(all));
@@ -30,4 +30,10 @@ export async function removeBook(id: string) {
   await dataOf(deleteBook({ identity: id, headers: buildCSRFHeaders() }));
   await queryClient.cancelQueries({ queryKey: keys.books });
   change((all) => all.filter((book) => book.id !== id));
+}
+
+/** Ask the server to fetch a dictionary, for everyone. It goes on by itself; `dictionariesQuery` says how far it is. */
+export async function fetchDictionary(id: string) {
+  await dataOf(addDictionary({ input: { id }, fields: ["id"], headers: buildCSRFHeaders() }));
+  await queryClient.invalidateQueries({ queryKey: keys.dictionaries });
 }

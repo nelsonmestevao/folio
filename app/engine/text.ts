@@ -39,6 +39,16 @@ export type PageWords = {
   place: number;
   down?: true;
 };
+/** A page's words, and its lines without `pitch`: that takes `place`. */
+export type PageLines = Pick<PageWords, "str" | "lines">;
+/** Where pages are read from: a document of pdf.js, or a dictionary's volume (dict/volume.ts). */
+export type PageSource = {
+  getPage(n: number): Promise<{
+    getTextContent(): Promise<{ items: unknown[]; styles: Styles }>;
+    getViewport(how: { scale: number }): Pick<PageViewport, "width" | "height" | "transform">;
+    cleanup(): unknown;
+  }>;
+};
 /** Where some letters of a line stand. */
 export type WordBox = {
   line: TextLine;
@@ -68,7 +78,7 @@ const LIKE: Record<string, string | undefined> = {
 const GONE = /[\p{M}\p{Sk}\p{Cf}\u00ad\u2010\u2011¬\-'’‘ʼʹ′`´"“”„«»]/u;
 const folded = new Map<string, string>();
 /** One character as it is compared: '' for what doesn't count. */
-function foldChar(c: string) {
+export function foldChar(c: string) {
   let f = folded.get(c);
   if (f !== undefined) return f;
   f = "";
@@ -85,7 +95,7 @@ function foldChar(c: string) {
 // (Chinese runs on from line to line without a space)
 const LONG =
   /([\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uff60]) *\n *(?=[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uff60])/g;
-const HAN = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uff60]/;
+export const HAN = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uff60]/;
 /** A text as it is compared, and for each of its characters where it came from: { f, at }. */
 export function fold(s: string) {
   let f = "";
@@ -176,13 +186,13 @@ type Styles = Record<string, TextStyle | undefined>;
  * h (the size of its type), pitch (to the next line) }. All in the page box: u from its left edge, v from its head, both
  * 0 … 1, as marks are kept.
  */
-export async function readPage(doc: PDFDocumentProxy, n: number): Promise<{ str: string }>;
-export async function readPage(doc: PDFDocumentProxy, n: number, place: number): Promise<PageWords>;
+export async function readPage(doc: PageSource, n: number): Promise<PageLines>;
+export async function readPage(doc: PageSource, n: number, place: number): Promise<PageWords>;
 export async function readPage(
-  doc: PDFDocumentProxy,
+  doc: PageSource,
   n: number,
   place = 0,
-): Promise<{ str: string } | PageWords> {
+): Promise<PageLines | PageWords> {
   const page = await doc.getPage(n);
   const got = await page.getTextContent();
   const items = got.items as TextItem[]; // (what is marked comes along only when asked for)
@@ -324,7 +334,7 @@ export async function readPage(
   }
   close();
   page.cleanup();
-  if (!place) return { str };
+  if (!place) return { str, lines };
   // from each line to the one under it
   for (const l of lines) {
     let d = Infinity;
@@ -349,9 +359,9 @@ type Col = { x: number; h: number; bits: Bit[]; word?: 0 | 1; rows: Col[] };
 function readColumns(
   items: TextItem[],
   styles: Styles,
-  vp: PageViewport,
+  vp: Pick<PageViewport, "width" | "height" | "transform">,
   place: number,
-): { str: string } | PageWords {
+): PageLines | PageWords {
   const W = vp.width;
   const H = vp.height;
   let [kx, ky, ox, oy] = [1 / W, 1 / H, 0, 0];
@@ -491,7 +501,7 @@ function readColumns(
     notes.sort((a, b) => (Math.abs(a.y0 - b.y0) < 0.5 * a.h ? b.x - a.x : a.y0 - b.y0));
     for (const n of notes) put(n.bits, n.x, n.h);
   }
-  return place ? { str, xs, xe, ys, ye, lines, place, down: true } : { str };
+  return place ? { str, xs, xe, ys, ye, lines, place, down: true } : { str, lines };
 }
 
 const LETTER = /[\p{L}\p{M}\p{N}\p{Sk}'’ʼ\u00ad]/u;

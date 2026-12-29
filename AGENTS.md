@@ -51,7 +51,7 @@ Folio is a Phoenix and Ash app. Phoenix serves one page, and React draws it from
 - The Content-Security-Policy refuses `style` attributes in HTML. React's `style` prop and `element.style` are fine.
 - The engine listens to keys on the whole window. `app/engine/keys.ts` says which ones a control or a dialog keeps for itself.
 - `assets/css/engine.css` holds the look of the shelf and the reader. Tailwind's preflight is left out, because it would change that look.
-- esbuild builds three files, set in `config/config.exs`: the app, the typesetting worker and the pdf.js worker. Code finds files in `priv/static/` by a path from the root, like `/media/oak.webp`, so it works after `mix phx.digest` too.
+- esbuild builds four files, set in `config/config.exs`: the app, the typesetting worker, the worker that searches dictionaries and the pdf.js worker. Code finds files in `priv/static/` by a path from the root, like `/media/oak.webp`, so it works after `mix phx.digest` too.
 - `priv/static/pdfjs/` comes from the `pdfjs-dist` package. Copy its `cmaps` and `standard_fonts` again when you update the package.
 - Load code and styles through `app/app.tsx` and `app.css`, never with a `<script>` or `<link>` tag in a template.
 - Tests sit next to the code, as `*.test.ts` or `*.test.tsx`.

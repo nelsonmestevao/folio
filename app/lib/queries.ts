@@ -2,14 +2,17 @@
 
 import type { DataTag, QueryKey, QueryObserverOptions } from "@tanstack/query-core";
 
+import type { Dict } from "../engine/dict/types";
 import { sentenceOf } from "./messages";
 import type { AshRpcError } from "./rpc";
-import { buildCSRFHeaders, currentUser, getBook, listBooks } from "./rpc";
+import { buildCSRFHeaders, currentUser, getBook, listBooks, listDictionaries } from "./rpc";
 
 /** Every key is here, so that whoever changes something finds what to ask for again. */
 export const keys = {
   me: ["me"] as const,
   books: ["books"] as const,
+  dictionaryList: ["dictionary-list"] as const,
+  dictionaries: ["dictionaries"] as const,
   outline: (id: string) => ["outline", id] as const,
   file: (id: string, name: FileName) => ["files", id, name] as const,
 };
@@ -194,3 +197,37 @@ export const fileQuery = (id: string, name: FileName) =>
     // (the browser's own cache has it too, so it need not stay in memory)
     gcTime: 60_000,
   });
+
+/** Every dictionary there is, also those that the server doesn't have yet. */
+export const dictionaryListQuery = queryOptions({
+  queryKey: keys.dictionaryList,
+  queryFn: async (): Promise<Dict[]> => {
+    const away = (error: unknown) => {
+      throw new ServerError(AWAY, 0, [], error);
+    };
+    const answer = await fetch("/dictionaries").catch(away);
+    if (!answer.ok) throw new ServerError(`The server answered ${answer.status}.`, answer.status);
+    const { dicts }: { dicts: Dict[] } = await answer.json().catch(away);
+    return dicts;
+  },
+  staleTime: 3_600_000,
+  gcTime: Infinity,
+});
+
+const fetchDictionaries = () =>
+  dataOf(
+    listDictionaries({
+      fields: ["id", "edition", "state", "fetched", "size"],
+      headers: buildCSRFHeaders(),
+    }),
+  );
+export type ServerDictionary = Awaited<ReturnType<typeof fetchDictionaries>>[number];
+
+/** Those that the server has or is fetching. While one is on its way it is asked again and again. */
+export const dictionariesQuery = queryOptions({
+  queryKey: keys.dictionaries,
+  queryFn: fetchDictionaries,
+  staleTime: 30_000,
+  gcTime: Infinity,
+  refetchInterval: ({ state }) => (state.data?.some((d) => d.state === "fetching") ? 1000 : false),
+});
