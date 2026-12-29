@@ -12,12 +12,14 @@ import { Icon, IconButton } from "@/components/icon";
 import { Outline } from "@/components/outline";
 import { Panel } from "@/components/panel";
 import { Search } from "@/components/search";
+import { SignInLink } from "@/components/sign-in-prompt";
 import { type Tab, Tabs } from "@/components/tabs";
 import { TextField } from "@/components/text-field";
 import { NoteWords } from "@/components/typed-note";
 import { AT_ONCE } from "@/engine/contents.ts";
 import { act } from "@/engine/events.ts";
 import type { BookPart, ContentsView, FindsView, NoteRow } from "@/engine/views.ts";
+import { useAccount } from "@/hooks/use-account";
 import { useEngine } from "@/hooks/use-engine";
 import { leave } from "@/hooks/use-focus-inside";
 import { useHung } from "@/hooks/use-hung";
@@ -25,9 +27,9 @@ import { useHung } from "@/hooks/use-hung";
 const WAIT = 90; // ms after a key, before the book is searched
 
 const PARTS: Tab<BookPart>[] = [
-  { key: "contents", icon: "index", name: "Contents" },
-  { key: "pages", icon: "pages", name: "Pages" },
-  { key: "notes", icon: "mark", name: "Your notes" },
+  { key: "contents", name: "Contents" },
+  { key: "pages", name: "Pages" },
+  { key: "notes", short: "Notes", name: "Your notes" },
 ];
 
 /** The open book's own panel: a search through its words, its contents, its pages, and your notes in it. */
@@ -72,22 +74,24 @@ function Contents({ contents }: { contents: ContentsView }) {
         <Finds finds={finds} />
       ) : dictionary ? null : (
         <div id="contents">
-          <Tabs
-            label={title}
-            tabs={outline.length ? PARTS : PARTS.slice(1)}
-            tab={part}
-            onPick={(next) => act().showPart(next)}
-          >
+          <div className="contents-nav">
+            <Tabs
+              label={title}
+              tabs={outline.length ? PARTS : PARTS.slice(1)}
+              tab={part}
+              onPick={(next) => act().showPart(next)}
+            />
             <button
               type="button"
+              className="btn"
               data-act="all"
               aria-label="All books"
               title="All books"
               onClick={() => act().openIndex()}
             >
-              <Icon name="shelf" />
+              <Icon name="shelf" /> All books
             </button>
-          </Tabs>
+          </div>
           {part === "contents" ? <Chapters rows={outline} here={here} /> : null}
           {part === "pages" ? <Pages contents={contents} /> : null}
           {part === "notes" ? <Notes /> : null}
@@ -289,19 +293,42 @@ function Pages({ contents: { pages, loaded, shape } }: { contents: ContentsView 
 }
 
 // ------------------------------------------------------------------ what you marked and wrote
+function EmptyNotes() {
+  const account = useAccount();
+  const state = useEngine((s) => s.contents?.notesState);
+  const signedOut = useEngine((s) => s.notes.signedOut);
+  const guest = account.state === "out" || signedOut;
+  return (
+    <div data-pane="notes" className="empty-notes" role="status">
+      <div className="none" aria-hidden="true">
+        <Icon name="flag" />
+        <Icon name="mark" />
+      </div>
+      {guest ? (
+        <>
+          <h3>{signedOut ? "Sign in again" : "No notes yet"}</h3>
+          <p>Sign in to keep bookmarks, highlights and notes. Only you can see them.</p>
+          <SignInLink className="btn main">Sign in</SignInLink>
+        </>
+      ) : state === "failed" || account.state === "unknown" ? (
+        <p>Your notes could not be loaded yet. Folio will try again.</p>
+      ) : state !== "ready" || account.state === "asking" ? (
+        <p>Loading your notes…</p>
+      ) : (
+        <>
+          <h3>No notes yet</h3>
+          <p>Select words and choose Add Post-it. Your bookmarks and highlights appear here too.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Notes() {
   const rows = useEngine((s) => s.written) ?? [];
   const lit = rows.some((row) => row.kind !== "flag" && row.words);
 
-  if (!rows.length)
-    return (
-      <div data-pane="notes">
-        <div className="none" role="img" aria-label="No bookmarks or marks yet">
-          <Icon name="flag" />
-          <Icon name="mark" />
-        </div>
-      </div>
-    );
+  if (!rows.length) return <EmptyNotes />;
 
   return (
     <div data-pane="notes">

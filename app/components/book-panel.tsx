@@ -7,6 +7,7 @@ import { NewShelfField } from "@/components/new-shelf-field";
 import { Outline } from "@/components/outline";
 import { Panel } from "@/components/panel";
 import { PaperEditor } from "@/components/paper-panel";
+import { readingLabel } from "@/components/reading-label";
 import { type Tab, Tabs } from "@/components/tabs";
 import { TextField } from "@/components/text-field";
 import { act } from "@/engine/events.ts";
@@ -18,8 +19,8 @@ import { bytes } from "@/lib/bytes";
 
 type Part = "reading" | "book";
 const PARTS: Tab<Part>[] = [
-  { key: "reading", icon: "index", name: "Contents and marks" },
-  { key: "book", icon: "book", name: "The book itself" },
+  { key: "reading", short: "Contents", name: "Contents and marks" },
+  { key: "book", short: "Book", name: "The book itself" },
 ];
 // (the next book opens at the same part)
 let lastPart: Part = "reading";
@@ -33,6 +34,8 @@ export function BookPanel() {
 
 function Details({ book }: { book: BookView }) {
   const { title, author, reading, look } = book;
+  const empty =
+    book.contents === "ready" && !book.flags.length && !book.marked.length && !book.outline.length;
   const [part, setPart] = useState(lastPart);
   // (an open book has its contents and notes in a panel of their own; what is shown stays when it closes)
   if (reading && part !== "book") setPart("book");
@@ -53,10 +56,13 @@ function Details({ book }: { book: BookView }) {
         <div>
           <h1>{title}</h1>
           {author ? <p>{author}</p> : null}
+          <small className="quiet">
+            {book.pages} {book.pages === 1 ? "page" : "pages"}
+          </small>
         </div>
       </div>
       <GoOn book={book} />
-      {reading ? null : (
+      {reading || empty ? null : (
         <Tabs
           label="About this book"
           tabs={PARTS}
@@ -65,17 +71,25 @@ function Details({ book }: { book: BookView }) {
           style={{ marginTop: 22 }}
         />
       )}
-      {part === "reading" ? <Inside book={book} /> : <Itself book={book} cloths={cloths} />}
+      {!empty && part === "reading" ? (
+        <Inside book={book} />
+      ) : (
+        <Itself book={book} cloths={cloths} />
+      )}
     </Panel>
   );
 }
 
 /** Go on reading, and how far you are. */
-function GoOn({ book: { id, reading, at, last, pages, read } }: { book: BookView }) {
-  const name = at === null ? "Open the book" : `Go on reading at page ${at}`;
+function GoOn({ book: { id, reading, at, last, read } }: { book: BookView }) {
+  const name = readingLabel(at);
 
   return (
     <div className="goon">
+      <div className="meter">
+        <i style={{ width: `${read}%` }} />
+      </div>
+      <span className="quiet">{reading ? `${at} / ${last}` : `${read}%`}</span>
       {reading ? null : (
         <button
           type="button"
@@ -86,23 +100,26 @@ function GoOn({ book: { id, reading, at, last, pages, read } }: { book: BookView
           onClick={() => act().openAt(id)}
         >
           <Icon name="open" />
-          {at === null ? null : <span className="w">{at}</span>}
+          <span className="w">{name}</span>
         </button>
       )}
-      <div className="meter">
-        <i style={{ width: `${read}%` }} />
-      </div>
-      <span className="quiet">{reading ? `${at} / ${last}` : pages}</span>
     </div>
   );
 }
 
 /** What is in it: bookmarks, the pages you wrote on, the contents. */
-function Inside({ book: { id, flags, marked, outline, here } }: { book: BookView }) {
+function Inside({ book: { id, flags, marked, outline, here, contents } }: { book: BookView }) {
   const go = (page: number) => act().openAt(id, page);
 
   return (
     <div data-pane="reading">
+      {contents !== "ready" ? (
+        <p className="quiet" role="status">
+          {contents === "loading"
+            ? "Loading contents and marks…"
+            : "Some contents or marks could not be loaded. Reopen this panel to try again."}
+        </p>
+      ) : null}
       {flags.length ? (
         <section id="d-flags">
           <div className="chips">
@@ -249,6 +266,7 @@ function Place({ book: { id, shelf, section, sections } }: { book: BookView }) {
 
   return (
     <section>
+      <h3>Shelf</h3>
       <div className="card">
         <select
           ref={select}

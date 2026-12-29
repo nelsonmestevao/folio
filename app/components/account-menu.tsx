@@ -7,25 +7,36 @@ import { SignInLink } from "@/components/sign-in-prompt";
 import { act, engineState } from "@/engine/events.ts";
 import { useAccount } from "@/hooks/use-account";
 import { useEngine } from "@/hooks/use-engine";
+import { useNarrow } from "@/hooks/use-phone-shelf";
 import { initialsOf } from "@/lib/initials";
 import { getPhoenixCSRFToken } from "@/lib/rpc";
 
 type Person = { name: string | null; email: string; avatarUrl: string | null };
 
+function useMore() {
+  const reading = useEngine((s) => s.mode === "reading");
+  return useNarrow() && reading;
+}
+
 /** Who is signed in, at the end of the bar: the way to sign in, or a button for the menu. */
 export function AccountControl() {
   const account = useAccount();
+  const more = useMore();
 
   return (
-    <nav id="account" aria-label="Account">
-      {account.state === "in" ? (
-        <AccountButton name={account.person.name ?? account.person.email}>
+    <nav id="account" aria-label={more ? "Settings and account" : "Account"}>
+      {more ? (
+        <AccountButton name="More" guest={account.state === "out"}>
+          <Icon name="more" />
+        </AccountButton>
+      ) : account.state === "in" ? (
+        <AccountButton name={`Account: ${account.person.name ?? account.person.email}`}>
           <Avatar person={account.person} />
         </AccountButton>
       ) : account.state === "out" ? (
         <SignIn />
       ) : account.state === "unknown" ? (
-        <AccountButton name="not known">
+        <AccountButton name="Account: not known">
           <span className="avatar unknown">?</span>
         </AccountButton>
       ) : (
@@ -66,13 +77,22 @@ function SignIn() {
   );
 }
 
-function AccountButton({ name, children }: { name: string; children: ReactNode }) {
+function AccountButton({
+  name,
+  children,
+  guest,
+}: {
+  name: string;
+  children: ReactNode;
+  guest?: boolean;
+}) {
   const { ready, open, stuck } = useEngine(({ ready, menu, notes }) => ({
     ready,
     open: menu === "account-menu",
-    stuck: notes.late || notes.signedOut || notes.refused.length > 0,
+    stuck:
+      notes.late || notes.signedOut || notes.refused.length > 0 || (guest && notes.waiting > 0),
   }));
-  const label = `Account: ${name}${stuck ? ". Some of your notes are not saved yet" : ""}`;
+  const label = `${name}${stuck ? ". Some of your notes are not saved yet" : ""}`;
 
   return (
     <button
@@ -115,15 +135,41 @@ function Avatar({ person }: { person: Person }) {
 
 export function AccountMenu() {
   const account = useAccount();
-  // (its button is gone then, and `SignIn` closes the menu)
-  if (account.state !== "in" && account.state !== "unknown") return null;
+  const more = useMore();
+  const waiting = useEngine((s) => s.notes.waiting);
+  // Outside the reader on a phone, SignIn replaces the button and closes the menu.
+  if (!more && account.state !== "in" && account.state !== "unknown") return null;
 
   return (
-    <Popover id="account-menu" by="account-btn" label="Account">
+    <Popover id="account-menu" by="account-btn" label={more ? "Settings and account" : "Account"}>
+      {more ? (
+        <button
+          type="button"
+          id="settings-btn"
+          className="btn"
+          onClick={() => act().toggleSettings()}
+        >
+          <Icon name="settings" /> Settings
+        </button>
+      ) : null}
       {account.state === "in" ? (
         <SignedIn person={account.person} />
-      ) : (
+      ) : account.state === "unknown" ? (
         <Unknown asking={account.asking} onAsk={account.ask} />
+      ) : account.state === "out" ? (
+        <>
+          {waiting ? (
+            <p>
+              {waiting} {waiting === 1 ? "change" : "changes"} not saved. They stay in this browser
+              until whoever made them signs in.
+            </p>
+          ) : null}
+          <SignInLink className="btn" id="sign-in">
+            Sign in with Google
+          </SignInLink>
+        </>
+      ) : (
+        <p role="status">Checking who is signed in…</p>
       )}
     </Popover>
   );

@@ -117,6 +117,7 @@ export class Contents {
       part,
       title: meta.title,
       dictionary: false,
+      notesState: r.notesState,
       outline: outlineRows(this.outline(), (n) => r.pageName(n)),
       here: lineAt(firstLines(this.outline()), page, { rtl, solo }),
       pages: all,

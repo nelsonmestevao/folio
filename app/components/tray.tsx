@@ -79,6 +79,7 @@ function PageButtons() {
         aria-expanded={open}
         onClick={() => act().toggleMenu("goto")}
       >
+        <small className="quiet page-label">Page</small>
         <span id="rb-left">{left}</span>
         {right === null ? null : <i aria-hidden="true">–</i>}
         <span id="rb-right">{right}</span>

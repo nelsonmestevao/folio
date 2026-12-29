@@ -21,7 +21,7 @@ import type { Reader } from "./reader.ts";
 import * as store from "./store.ts";
 import { Tools } from "./tools.ts";
 import type { BookMeta, Outline } from "./types.ts";
-import { bookView, settingsView, share, shelfView } from "./views.ts";
+import { type BookView, bookView, resumeAt, settingsView, share, shelfView } from "./views.ts";
 import type { BookPart, SettingsPart } from "./views.ts";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -55,7 +55,12 @@ export class UI {
   /** A file waits for a tap: it came, or something else was said */
   declare taken?: ((yes: boolean) => void) | null;
   /** The book whose details are open, and what came for it since */
-  declare details?: { meta: BookMeta; outline: Outline[]; marked: number[] };
+  declare details?: {
+    meta: BookMeta;
+    outline: Outline[];
+    marked: number[];
+    contents: BookView["contents"];
+  };
   /** The shelf whose panel is open */
   declare shelfRow?: { shelfId: string | null; label: string };
 
@@ -169,10 +174,12 @@ export class UI {
       case "index":
         return this.syncBooks();
       case "details": {
-        const { meta, outline, marked } = details!;
+        const { meta, outline, marked, contents } = details!;
         // (someone took it off the shelf)
         if (!app.metas.includes(meta) && app.reader.meta !== meta) return this.closePanel();
-        return engineState.set({ details: bookView(app, meta, outline, marked) });
+        return engineState.set({
+          details: bookView(app, meta, outline, marked, contents),
+        });
       }
       case "book":
         return this.contents.sync();
@@ -216,41 +223,40 @@ export class UI {
   /** One book. */
   openDetails(meta: BookMeta | null) {
     if (!meta) return;
-    this.details = { meta, outline: meta.outline ?? [], marked: [] };
+    this.details = { meta, outline: meta.outline ?? [], marked: [], contents: "loading" };
     this.showPanel("details");
-    this.loadDetails();
+    void this.loadDetails();
   }
 
   /** What is in the book, and where you wrote in it. */
-  private loadDetails() {
+  private async loadDetails() {
     const { reader } = this.app;
     const its = this.details!;
     const { meta } = its;
     // (an open book has them in a panel of their own; they come when it is closed)
     if (reader.isOpen && reader.meta.id === meta.id) return;
-    const late = () => this.details === its && this.syncPanel();
-    if (!meta.outline)
-      store.getOutline(meta.id).then(
-        (outline) => {
-          its.outline = outline;
-          late();
-        },
-        (err) => console.warn("outline", err),
-      );
-    store.getMarks(meta.id).then(
-      (marks) => {
-        its.marked = [...marks.keys()].filter((p) => marks.get(p)!.length).sort((a, b) => a - b);
-        late();
-      },
-      (err) => console.warn("marks", err),
-    );
+    const [outline, marks, bookmarks] = await Promise.allSettled([
+      meta.outline ?? store.getOutline(meta.id),
+      store.getMarks(meta.id),
+      meta.bookmarkCount && !meta.bookmarks ? store.loadBookmarks(meta) : undefined,
+    ]);
+    if (this.details !== its || this.panelMode !== "details") return;
+    if (outline.status === "fulfilled") its.outline = outline.value;
+    if (marks.status === "fulfilled")
+      its.marked = [...marks.value.keys()]
+        .filter((p) => marks.value.get(p)!.length)
+        .sort((a, b) => a - b);
+    its.contents = [outline, marks, bookmarks].some((result) => result.status === "rejected")
+      ? "failed"
+      : "ready";
+    this.syncPanel();
   }
 
   /** The book is back on the shelf. Its details may still be open. */
   onClosed() {
     if (this.panelMode !== "details") return;
     this.syncPanel();
-    if (this.panelMode === "details") this.loadDetails();
+    if (this.panelMode === "details") void this.loadDetails();
   }
 
   /** The open book's own: its contents, its pages, your notes. */
@@ -285,9 +291,12 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ the bar
-  /** In a bookcase, the name of the shelf you are at stands in the bar. */
+  setShelfBook(meta: BookMeta | null) {
+    engineState.set({ shelfBook: meta ? { id: meta.id, at: resumeAt(meta) } : null });
+  }
+
   setShelfName(name: string | null, emptyRow: boolean) {
-    engineState.set({ emptyRow });
+    if (emptyRow) this.setShelfBook(null);
     this.shelfName = name || "";
     this.syncName();
   }
@@ -322,6 +331,7 @@ export class UI {
     const name = this.consulting ? this.app.lexicon.at?.dict.label : reader.meta?.title;
     canvas.setAttribute("aria-label", on ? `The open book: ${name}` : "Bookshelf");
     if (!on) {
+      this.setShelfBook(this.app.currentMeta());
       this.chromeHover = false; // (the tray goes, and can't say that the mouse left it)
       delete this.body.dataset.tool;
       if (this.panelMode === "book") this.closePanel();

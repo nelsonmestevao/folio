@@ -64,6 +64,9 @@
 #account-menu {
   width: 300px;
 }
+#account-menu #settings-btn {
+  margin-bottom: 14px;
+}
 #account-menu p {
   margin: 0 0 10px;
 }
@@ -354,14 +357,8 @@
 
 /* ------------------------------------------------------------------ narrow */
 @media (max-width: 640px) {
-  /* Over an open book the account sits below the bar. */
-  body[data-mode="reading"] #account {
-    position: absolute;
-    top: calc(var(--t) + 60px);
-    right: calc(var(--r) + 12px);
-    border-radius: 23px;
-    background: var(--panel);
-    box-shadow: var(--lift);
+  .cap .ib {
+    min-width: 44px;
   }
   #bar.phone-shelf {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -372,10 +369,9 @@
   }
   .phone-shelf #account,
   body[data-mode="shelf"] .phone-shelf #bar-name,
-  .phone-shelf #details-btn,
   .shelf-tools {
     background: var(--panel);
-    box-shadow: var(--lift);
+    box-shadow: var(--rest);
     border-radius: 23px;
     color: var(--fg);
     pointer-events: auto;
@@ -416,28 +412,14 @@
     font-size: 14px;
     gap: 2px;
   }
-  .phone-shelf #details-btn {
-    position: fixed;
-    bottom: calc(var(--b) + 94px);
-    justify-self: center;
-    left: 50%;
-    transform: translateX(-50%);
-    gap: 8px;
-    padding: 0 16px;
-    white-space: nowrap;
-  }
-  .phone-shelf #details-btn:disabled {
-    display: none;
+  #book-actions {
+    bottom: calc(var(--b) + 104px);
   }
   body[data-mode="shelf"] #toast {
-    bottom: calc(var(--b) + 152px);
+    bottom: calc(var(--b) + 170px);
   }
   body[data-mode="shelf"] :is(#light-pop, #more-menu, #add-menu, #arrange-pop) {
     max-height: calc(100dvh - var(--t) - var(--b) - 100px);
-  }
-  /* (what was found stands there) */
-  body:has(#finder) #account {
-    display: none;
   }
   .sheet-foot .btn:not(.main) {
     flex: 1;
@@ -546,12 +528,10 @@
     position: absolute;
     inset: 0;
   }
-  .cap:first-child > .ib:first-child::after,
   .panel-tools > .find + .ib::after,
   .with > .ib::after {
     left: -2px;
   }
-  .cap:last-child > .ib:nth-last-child(1 of .ib)::after,
   .panel-head > .ib::after {
     right: -2px;
   }
@@ -562,25 +542,28 @@
     min-width: 0;
   }
 }
-/* (the two groups of the bar give each other 2 px, and the name between them) */
-@media (pointer: coarse) and (min-width: 381px) and (max-width: 640px) {
-  #bar {
-    column-gap: 2px;
+@media (max-width: 375px) {
+  #read-btn .short {
+    display: inline;
   }
-  .cap:first-child > .ib:nth-last-child(1 of .ib)::after {
-    right: -2px;
+  #read-btn .long {
+    display: none;
   }
-  .cap:last-child > .ib:first-child::after {
-    left: -2px;
+  #read-btn {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 340px) {
+  body[data-mode="reading"] #bar {
+    padding-inline: calc(var(--l) + 4px) calc(var(--r) + 4px);
   }
 }
 
 /* ------------------------------------------------------------------ very narrow */
 /* Keep the action beside the book in a low window. */
 @media (max-width: 640px) and (max-height: 540px) {
-  .phone-shelf #details-btn {
+  #book-actions {
     bottom: calc(var(--b) + 80px);
-    height: 44px;
   }
   .shelf-tools {
     bottom: calc(var(--b) + 6px);
@@ -590,7 +573,7 @@
   }
 }
 /* (no room for the minutes: the light's menu has them) */
-@media (max-width: 359px) {
+@media (max-width: 380px) {
   body[data-mode="reading"] #light-time {
     display: none;
   }
@@ -630,7 +613,9 @@
   white-space: nowrap;
 }
 .goon .btn .w {
-  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chips .mark {
   align-self: center;

@@ -56,7 +56,12 @@ export function RoomPanel() {
 function Room({ room: { lights, light, daylight, dark, wall, walls, board } }: { room: RoomView }) {
   return (
     <>
-      <div className="lights" id="lp-lights" role="group" aria-label="Lights">
+      <div
+        className={light ? "lights compact" : "lights"}
+        id="lp-lights"
+        role="group"
+        aria-label="Lights"
+      >
         {lights.map(({ id, on }, i) => (
           <button
             key={id}
@@ -75,7 +80,9 @@ function Room({ room: { lights, light, daylight, dark, wall, walls, board } }: {
       <div className="line" id="lp-page">
         {/* (one that is on has its brightness among its settings; with none, there is the day's own) */}
         <div id="lp-day">
-          {light ? null : (
+          {light ? (
+            <Side light={light} />
+          ) : (
             <Slider
               name="Daylight"
               min={DIM[0]}
@@ -89,19 +96,22 @@ function Room({ room: { lights, light, daylight, dark, wall, walls, board } }: {
           )}
         </div>
         <IconButton
-          className="ib toggle"
+          className={light ? "ib toggle labelled" : "ib toggle"}
           id="lp-dark"
           icon="moon"
           name="Dark pages"
           aria-pressed={dark}
           onClick={() => act().setDark(!dark)}
-        />
+        >
+          {light ? "Dark pages" : null}
+        </IconButton>
       </div>
       <div className="room">
         <RadioGroup
           id="lp-wall"
           className="swatches"
           label="Wall"
+          heading={<span className="quiet">Wall</span>}
           value={wall}
           onPick={(next) => act().setWall(next)}
           options={walls.map(({ key, label, bg }) => ({
@@ -115,6 +125,7 @@ function Room({ room: { lights, light, daylight, dark, wall, walls, board } }: {
           id="lp-board"
           className="swatches s"
           label="Board"
+          heading={<span className="quiet">Board</span>}
           value={board}
           options={BOARDS}
           onPick={(next) => act().setBoard(next)}
@@ -140,8 +151,8 @@ type KnobProps = {
   name: string;
   track?: string;
   disabled?: boolean;
-  from: ReactNode;
-  to: ReactNode;
+  from?: ReactNode;
+  to?: ReactNode;
 };
 
 function LightKnob({ light, knob, range, ...props }: KnobProps) {
@@ -149,6 +160,7 @@ function LightKnob({ light, knob, range, ...props }: KnobProps) {
   return (
     <Slider
       {...props}
+      from={props.from ?? <small className="quiet">{props.name}</small>}
       min={min}
       max={max}
       value={light[knob] ?? min}
@@ -164,15 +176,11 @@ function Light({ light }: { light: LightView }) {
 
   return (
     <>
-      <LightKnob
-        light={light}
-        knob="brightness"
-        range={brightness}
-        step={0.05}
-        name={BRIGHT[id]}
-        from={<Icon name="dim" />}
-        to={<Icon name="bright" />}
-      />
+      <div className="light-heading">
+        <span>{LIGHTS[id].label}</span>
+        {timer ? <span className="quiet">Timer · {light.minutes} min</span> : null}
+      </div>
+      <LightKnob light={light} knob="brightness" range={brightness} step={0.05} name={BRIGHT[id]} />
       {warmth ? (
         <LightKnob
           light={light}
@@ -181,8 +189,6 @@ function Light({ light }: { light: LightView }) {
           step={25}
           name="Warmth"
           track={`linear-gradient(90deg,${glow(warmth[0])},color-mix(in srgb,${glow(warmth[1])},#fff 45%))`}
-          from={<svg aria-hidden="true" />}
-          to={<svg aria-hidden="true" />}
         />
       ) : null}
       {time ? (
@@ -213,12 +219,9 @@ function Light({ light }: { light: LightView }) {
           range={liveliness}
           step={0.05}
           name={LIVELY[id] ?? "Flicker"}
-          from={<Icon name="calm" />}
-          to={<Icon name="lively" />}
         />
       ) : null}
       {timer ? <Candle light={light} /> : null}
-      <Side light={light} />
     </>
   );
 }
@@ -269,15 +272,13 @@ const SIDES: Option<"-1" | "1">[] = [
 
 function Side({ light: { id, side } }: { light: LightView }) {
   return (
-    <div className="line" style={{ marginTop: 4 }}>
-      <RadioGroup
-        className="seg"
-        label="Side"
-        style={{ width: 112 }}
-        value={side < 0 ? "-1" : "1"}
-        options={SIDES}
-        onPick={(next) => act().setLight(id, "side", +next)}
-      />
-    </div>
+    <RadioGroup
+      className="seg"
+      label="Side"
+      style={{ width: 112 }}
+      value={side < 0 ? "-1" : "1"}
+      options={SIDES}
+      onPick={(next) => act().setLight(id, "side", +next)}
+    />
   );
 }

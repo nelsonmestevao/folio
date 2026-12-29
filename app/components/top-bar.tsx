@@ -2,6 +2,7 @@ import { type PointerEvent, useLayoutEffect } from "react";
 
 import { AccountControl } from "@/components/account-menu";
 import { Icon, IconButton } from "@/components/icon";
+import { readingLabel } from "@/components/reading-label";
 import { act, engineState } from "@/engine/events.ts";
 import { useEngine } from "@/hooks/use-engine";
 import { narrow, useNarrow, usePhoneShelf } from "@/hooks/use-phone-shelf";
@@ -16,7 +17,8 @@ export function TopBar() {
 
   const phone = usePhoneShelf();
   // (over a book there is no room for it on a phone: "Look up" leads to them)
-  const small = useNarrow() && reading && !consulting;
+  const compact = useNarrow() && reading;
+  const small = compact && !consulting;
   useLayoutEffect(() => {
     if (reading) return;
     function rotate() {
@@ -65,12 +67,13 @@ export function TopBar() {
         {reading ? null : <ArrangeButton />}
       </div>
       <BarName />
+      {reading ? null : <BookActions />}
       <div className="cap">
         {reading && !consulting ? <BookmarkButton /> : null}
-        {consulting ? null : <DetailsButton />}
+        {reading && !consulting ? <DetailsButton /> : null}
         <LightButton ready={ready} />
         {reading ? null : <AddButton ready={ready} />}
-        <SettingsButton ready={ready} />
+        {compact ? null : <SettingsButton ready={ready} />}
         <AccountControl />
       </div>
     </header>
@@ -100,7 +103,7 @@ function PhoneShelf({ ready }: { ready: boolean }) {
         </button>
       ) : null}
       <AccountControl />
-      <DetailsButton labelled />
+      <BookActions />
       <nav className="shelf-tools" aria-label="Library">
         <IconButton
           id="now-btn"
@@ -133,6 +136,21 @@ function PhoneShelf({ ready }: { ready: boolean }) {
 function FindButtons({ reading, consulting }: { reading: boolean; consulting: boolean }) {
   const none = useNoBooks();
   const open = useEngine((s) => s.panel === "index" || s.panel === "book");
+  if (!reading)
+    return (
+      <IconButton
+        id="now-btn"
+        icon="loupe"
+        name="Search books"
+        aria-keyshortcuts="/"
+        aria-pressed={open}
+        disabled={none}
+        onClick={() => (open ? act().closePanel() : act().search())}
+      >
+        <span>Search books</span>
+        <kbd>/</kbd>
+      </IconButton>
+    );
 
   return (
     <>
@@ -140,7 +158,7 @@ function FindButtons({ reading, consulting }: { reading: boolean; consulting: bo
         <IconButton
           id="now-btn"
           icon="index"
-          name={reading ? "Contents and notes" : "All books"}
+          name="Contents and notes"
           aria-pressed={open}
           disabled={none}
           onClick={() => act().toggleContents()}
@@ -149,13 +167,7 @@ function FindButtons({ reading, consulting }: { reading: boolean; consulting: bo
       <IconButton
         id="find-btn"
         icon="loupe"
-        name={
-          consulting
-            ? "Search in this dictionary"
-            : reading
-              ? "Search in this book"
-              : "Search your books"
-        }
+        name={consulting ? "Search in this dictionary" : "Search in this book"}
         disabled={none && !consulting}
         onClick={() => act().search()}
       />
@@ -224,8 +236,35 @@ function BookmarkButton() {
   );
 }
 
+function BookActions() {
+  const book = useEngine((s) => (s.count ? s.shelfBook : null));
+  if (!book) return null;
+  const name = readingLabel(book.at);
+  return (
+    <div id="book-actions">
+      <button
+        type="button"
+        className="btn main"
+        id="read-btn"
+        title={name}
+        onClick={() => act().openAt(book.id)}
+      >
+        {book.at ? (
+          <>
+            <span className="long">{book.at.length > 4 ? "Continue reading" : name}</span>
+            <span className="short">Continue reading</span>
+          </>
+        ) : (
+          name
+        )}
+      </button>
+      <DetailsButton labelled />
+    </div>
+  );
+}
+
 function DetailsButton({ labelled = false }: { labelled?: boolean }) {
-  const none = useEngine((s) => !s.count || (s.mode === "shelf" && s.emptyRow));
+  const none = useNoBooks();
   const open = useEngine((s) => s.panel === "details");
 
   return (
@@ -237,7 +276,7 @@ function DetailsButton({ labelled = false }: { labelled?: boolean }) {
       disabled={none}
       onClick={() => act().toggleDetails()}
     >
-      {labelled ? "About this book" : null}
+      {labelled ? "About" : null}
     </IconButton>
   );
 }

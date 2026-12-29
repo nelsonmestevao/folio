@@ -18,7 +18,8 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 | `--raised` | What lies on a panel, like the chosen tab |
 | `--fill`, `--fill2` | A quiet fill, and a stronger one |
 | `--text2` | Quiet text |
-| `--lift` | The shadow under what floats |
+| `--rest` | The fine edge and short shadow under the bars and tray |
+| `--lift` | The deeper shadow under a panel, popover or message |
 | `--flag` | Bookmarks in the menus and panels, and buttons that delete |
 
 - The bookmarks that stick out of a book have the colour of its binding, on the shelf and while it is open.
@@ -49,7 +50,11 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 ## On the shelf
 
-- On phones, keep the shelf name and account at the top. Books, Arrange, Add and More sit at the bottom with a word under each picture. More holds Light and room and Settings. About this book sits by the book.
+- On phones, keep the shelf name and account at the top. Books, Arrange, Add and More sit at the bottom with a word under each picture. More holds Light and room and Settings.
+- Below the selected cover, show Read and About. When you return to a book, show Continue with the printed page number, or Continue reading if space is short. Tapping the cover still opens it.
+- About shows the file length and the percentage read separately. If the contents and marks have loaded and both are empty, go straight to the book’s settings.
+- On an empty shelf, say who can see the books and notes. Offer sign-in to guests, and file and folder choices to people who can add books.
+- Search books and the slash key focus the same field. Arrow keys choose a result. Enter and Open read it. Clicking its title shows the cover on the shelf.
 - A search can be cleared in one tap. If nothing matches, show what was typed and a way back to all books.
 - While choosing several books, keep the filter and the number of matches in view. Say how many books you can select. Before deletion, list the chosen books and say who loses them.
 - Show the shelf for loose files before adding them. Picking another shelf applies to the whole batch. A folder keeps its own shelf and sections. Ask before leaving out files that are still waiting for a decision.
@@ -63,6 +68,9 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 
 ## While reading
 
+- On a phone, More holds Settings and the account. Keep the warning for unsaved notes on the button. Label the page number in the tray.
+- Name each tab in words. Keep All books beside the tabs. When there are no notes, say how to make one or sign in. Say when notes are still loading or unavailable.
+- The room starts with large pictures of the lights. When one is on, make the pictures smaller and name its controls. Leave room to see the light on the book.
 - Turn to a page only when the whole entry matches. Say how to correct it beside the field. A PDF page number in brackets works even when the printed number is different.
 - While sliding or typing, show the page, its chapter and any bookmark. Let go of the slider or press Enter to turn there.
 - The bar and the tray fade after about three seconds, and come back when the reader needs them. They stay while a panel or a popover is open, or the pointer is on them.

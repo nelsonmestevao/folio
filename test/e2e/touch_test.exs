@@ -58,6 +58,9 @@ defmodule FolioWeb.E2E.TouchTest do
     )
     |> assert_has("#account a")
     |> assert_targets("signed out", 5, [], "#bar")
+    |> assert_has("#empty", text: "Only you can see your notes")
+    |> assert_has("#empty a[href^='/auth/user/google']", text: "Sign in to add books")
+    |> refute_there("#empty-add")
   end
 
   test "the bar and its menus", %{conn: conn, user: user} do
@@ -71,7 +74,7 @@ defmodule FolioWeb.E2E.TouchTest do
     |> on_shelves(Enum.zip(books, ~w(One Two Three)))
     |> assert_has("#bar-name", text: "One")
     |> assert_has(".shelf-tools button", count: 4)
-    |> assert_targets("bar", 7, [], "#bar")
+    |> assert_targets("bar", 8, [], "#bar")
     |> click("#bar-name")
     |> assert_has("#shelves-menu", text: "Three")
     |> click("#shelves-menu button", "Three")
@@ -216,13 +219,13 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#account-btn")
         |> on_long_shelf(book)
-        |> assert_bar_fits(7)
+        |> assert_bar_fits(8)
         # A candle's minutes are in More, away from the shelf's name.
         |> evaluate("void (folio.lighting.lightCandle(60), folio.ui.syncLight(folio.lighting))")
         |> click("#more-btn")
         |> wait_until("/60|59/.test(document.querySelector('#light-time').textContent)")
         |> press("#light-btn", "Escape")
-        |> assert_bar_fits(7)
+        |> assert_bar_fits(8)
       end
 
       test "signed out", %{conn: conn, book: book} do
@@ -231,7 +234,7 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#sign-in")
         |> on_long_shelf(book)
-        |> assert_bar_fits(7)
+        |> assert_bar_fits(8)
       end
 
       test "signed out, with notes that wait", %{conn: conn, user: user, book: book} do
@@ -248,7 +251,7 @@ defmodule FolioWeb.E2E.TouchTest do
         |> stop_drawing()
         |> assert_has("#sign-in", text: "1 change not saved")
         |> on_long_shelf(book)
-        |> assert_bar_fits(7)
+        |> assert_bar_fits(8)
       end
     end
   end
@@ -273,7 +276,7 @@ defmodule FolioWeb.E2E.TouchTest do
         "document.querySelector('#bar-name').getBoundingClientRect().bottom",
         &assert(&1 <= 60)
       )
-      |> assert_bar_fits(7)
+      |> assert_bar_fits(8)
       |> evaluate("document.querySelector('#sort-btn').click()")
       |> assert_has("#ap-shelves li", text: "One")
     end
@@ -288,7 +291,30 @@ defmodule FolioWeb.E2E.TouchTest do
     |> stop_drawing()
     |> open_book()
     |> evaluate("void (folio.ui.restChrome = () => {}, folio.ui.setChrome(true))")
-    |> assert_targets("open book", 8, ~w(now-btn details-btn light-btn), "#bar")
+    |> assert_targets("open book", 7, [], "#bar")
+    |> assert_has("#rb-pages .page-label", text: "Page")
+    |> click("#account-btn")
+    |> assert_has("#account-menu .who")
+    |> click("#settings-btn")
+    |> assert_has("#panel [data-tab=app]", text: "Settings")
+    |> press("#panel", "Escape")
+    |> evaluate("document.activeElement.id", &assert(&1 == "account-btn"))
+  end
+
+  test "a guest can sign in from More or Notes and return to the book", %{conn: conn, user: user} do
+    book = real_book(user)
+
+    conn
+    |> visit(~p"/")
+    |> stop_drawing()
+    |> open_book()
+    |> press("#account-btn", "Enter")
+    |> assert_has("#account-menu a[href*='#{book.id}']", text: "Sign in with Google")
+    |> press("#settings-btn", "Escape")
+    |> press("#now-btn", "Enter")
+    |> click("#panel [data-tab=notes]")
+    |> assert_has(".empty-notes", text: "Only you can see them")
+    |> assert_has(".empty-notes a[href*='#{book.id}']", text: "Sign in")
   end
 
   test "the upload dialog", %{conn: conn, user: user} do
@@ -327,6 +353,15 @@ defmodule FolioWeb.E2E.TouchTest do
       |> click("#light-btn")
       |> assert_has("#light-pop")
       |> assert_small("light", "#light-pop", %{"swatches" => {42, 44}})
+      |> click("#lp-lights [data-light=candle]")
+      |> assert_has("#lp-more", text: "Brightness")
+      |> assert_has("#lp-more", text: "Warmth")
+      |> assert_has("#lp-more", text: "Flicker")
+      |> assert_small("candle", "#light-pop", %{"swatches" => {42, 44}})
+      |> evaluate(
+        "new Set([...document.querySelectorAll('#lp-lights button')].map(b => b.offsetTop)).size",
+        &assert(&1 == 1)
+      )
     end
 
     test "an open book's", %{conn: conn} do

@@ -110,6 +110,9 @@ export function Binding({ book, cloths }: { book: BookView; cloths: string[] }) 
   return (
     <>
       <section>
+        <h3 className="binding-heading">
+          Binding <small className="quiet">{CLOTH_NAMES[look.cloth] ?? "Its own colour"}</small>
+        </h3>
         <RadioGroup
           className="cloths"
           label="Colour"
@@ -137,7 +140,7 @@ export function Binding({ book, cloths }: { book: BookView; cloths: string[] }) 
             data-act="material-all"
             onClick={() => act().bindAll(kind)}
           >
-            All books
+            Use for all
           </button>
         </Kinds>
       </section>
