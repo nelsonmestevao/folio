@@ -45,6 +45,17 @@
         driver = pkgs.playwright-driver;
         chromeDir = chromeDirs.${pkgs.stdenv.hostPlatform.system} or null;
         chromium = "${driver.browsers}/chromium-${driver.browsersJSON.chromium.revision}/${chromeDir}/chrome";
+
+        # .tool-versions names the Elixir and Erlang. When nixpkgs has just those, they
+        # come from its cache. Else beam-flakes builds them from source, if it knows them:
+        # it can be months behind. If neither has them, run `nix flake update nixpkgs`.
+        beam = beam-flakes.lib;
+        toolVersions = beam.parseToolVersions ./.tool-versions;
+        elixirVersion = beam.normalizeElixir toolVersions.elixir;
+        beamPackages = pkgs.beam.packages."erlang_${lib.versions.major toolVersions.erlang}";
+        elixir = beamPackages."elixir_${lib.replaceStrings ["."] ["_"] (lib.versions.majorMinor elixirVersion)}";
+        inherit (beamPackages) erlang;
+        inNixpkgs = erlang.version == toolVersions.erlang && elixir.version == elixirVersion;
       in {
         formatter = pkgs.alejandra;
 
@@ -81,7 +92,8 @@
               ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [inotify-tools]
               ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [fswatch];
           };
-          versions.fromToolVersions = ./.tool-versions;
+          packages = lib.mkIf inNixpkgs {inherit elixir erlang;};
+          versions.fromToolVersions = lib.mkIf (!inNixpkgs) ./.tool-versions;
         };
       };
     };
