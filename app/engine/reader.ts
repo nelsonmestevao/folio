@@ -1,6 +1,7 @@
 // The open book: how it opens and closes, its frame-by-frame life, flags, paper, tools and the bar. Turning leaves,
 // gestures, the fit on screen and the pages' images are in modules of their own, joined on at the end.
 
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as THREE from "three";
 
 import { shorten } from "../lib/messages.ts";
@@ -147,6 +148,7 @@ export class Reader {
     this.lightFrame.matrixAutoUpdate = false;
     this.active = false;
     this.phase = null;
+    this.aside = null;
     this.tool = null;
     this.zoom = 1;
     this.zoomTarget = 1;
@@ -205,6 +207,7 @@ export class Reader {
   async open(entry: Entry, { at = null }: { at?: number | null } = {}) {
     if (this.active) return;
     const app = this.app;
+    if (app.lexicon.alone && app.reader === this) app.lexicon.drop(); // (the desk is for this one now)
     this.entry = entry;
     this.meta = entry.meta;
     const d = (this.d = entry.d);
@@ -311,15 +314,10 @@ export class Reader {
     const late = setTimeout(() => {
       if (this.visit === visit && this.phase !== "closing") this.say(`Loading “${name}”`);
     }, 2000);
-    Promise.all([this.fetchPdf(() => clearTimeout(late)), known])
-      .then(([blob]) => {
-        if (!blob) throw new Error("Its file is missing.");
-        return blob.arrayBuffer();
-      })
-      .then((buf) => openPdf(buf))
-      .then((doc) => {
+    Promise.all([this.bringDoc(() => clearTimeout(late)), known])
+      .then(([doc]) => {
         if (!this.active || this.visit !== visit) {
-          doc.destroy();
+          this.letDocsGo([doc]);
           return;
         }
         this.unsay();
@@ -351,6 +349,16 @@ export class Reader {
     app.ui.setReading(true);
     this.updateBar();
     app.invalidate();
+  }
+
+  /** Its pages, opened. */
+  async bringDoc(onTrouble: () => void) {
+    const blob = await this.fetchPdf(onTrouble);
+    if (!blob) throw new Error("Its file is missing.");
+    return openPdf(await blob.arrayBuffer());
+  }
+  letDocsGo(docs: PDFDocumentProxy[]) {
+    for (const doc of docs) void doc.destroy();
   }
 
   /** The book's PDF. While the server is away it is asked for again and again, as long as the book is open. */
@@ -391,6 +399,7 @@ export class Reader {
 
   close() {
     if (!this.active || this.phase === "closing") return;
+    if (this.aside && this.app.lexicon.on) return this.app.lexicon.putAway(); // (that first)
     this.unsay();
     this.showShelf(true);
     // whatever is in the air lands where it was going (a leaf in your hand, on the nearer side)
@@ -443,7 +452,7 @@ export class Reader {
     for (const rec of this.pages.values()) rec.tex && rec.tex.dispose();
     this.pages.clear();
     renderQueue.cancelWhere((j) => j.key.startsWith(this.meta.id + ":"));
-    for (const doc of this.docs) doc.destroy();
+    this.letDocsGo(this.docs);
     this.docs = [];
     this.doc = this.visit = null;
     this.dropThumbs();
@@ -451,7 +460,7 @@ export class Reader {
     clearTimeout(this._ahead);
     clearTimeout(this._sayT);
     clearTimeout(this._years);
-    renderQueue.lanes = 1;
+    if (app.reader === this) renderQueue.lanes = 1; // (a dictionary's leaves your book its own)
     pagestore.trim();
     this.ink.dispose();
     this.disposeMarkers();
@@ -646,6 +655,7 @@ export class Reader {
     const { palette, lighting } = this.app;
     palette.under(u);
     const here = smoothstep(0.6, 1, lighting.at);
+    u.over.value = this.aside ? this.aside.k : 0; // (a dictionary lies under it)
     u.dish.value.forEach((v, i) => {
       const l = lighting.slots && lighting.slots[i];
       if (!l || !l.active || l.far || l.cone || !l.feet || here <= 0) v.set(0, 0, 0, 0);
@@ -1270,6 +1280,10 @@ export class Reader {
     }
     if (this.picked && k === "h") {
       this.markPicked("yellow");
+      return true;
+    }
+    if (this.picked && k === "d") {
+      void this.app.ui.dictionaries.lookUp();
       return true;
     }
     if (this.picked && k === "u") {

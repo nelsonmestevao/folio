@@ -6,6 +6,7 @@
 import { clamp } from "./anim.ts";
 import { bindingKind } from "./binding.ts";
 import { Contents } from "./contents.ts";
+import { Dictionaries } from "./dictionaries.ts";
 import { engineState, spots } from "./events.ts";
 import type { Menu, PanelMode, Toast } from "./events.ts";
 import { inkSettings, MARKER_COLORS } from "./ink.ts";
@@ -16,6 +17,7 @@ import { pageOf } from "./leaves.ts";
 import type { App } from "./main.ts";
 import type { Flag, FlagBox } from "./markers.ts";
 import { spineSize } from "./pictures.ts";
+import type { Reader } from "./reader.ts";
 import * as store from "./store.ts";
 import { Tools } from "./tools.ts";
 import type { BookMeta, Outline } from "./types.ts";
@@ -61,6 +63,11 @@ export class UI {
   readonly contents: Contents;
   readonly tools: Tools;
   readonly lamp: Lamp;
+  readonly dictionaries: Dictionaries;
+  /** A dictionary lies there alone */
+  consulting = false;
+  /** Where the words were picked up: your book, or a dictionary */
+  declare pickedIn: Reader;
   private named = 0;
   private settingsPart: SettingsPart = "app";
 
@@ -69,6 +76,7 @@ export class UI {
     this.contents = new Contents(this);
     this.tools = new Tools(this);
     this.lamp = new Lamp(this);
+    this.dictionaries = new Dictionaries(this);
   }
 
   /** The mouse is on the bars, or gone. */
@@ -97,7 +105,7 @@ export class UI {
       return false;
     }
     this.app.reader?.finishTyping();
-    this.app.reader?.dropPicked();
+    this.dropWords();
     this.app.clearPeek();
     this.popped = { id };
     engineState.set({ menu: id, byShortcut });
@@ -106,7 +114,8 @@ export class UI {
 
   /** Close whatever popover is open. True if one was. */
   closePopovers() {
-    if (!this.popped) return false;
+    const chose = this.dictionaries.closeChoice();
+    if (!this.popped) return chose;
     this.popped = null;
     engineState.set({ menu: null });
     return true;
@@ -122,9 +131,14 @@ export class UI {
 
   // ------------------------------------------------------------------ the panels
   /** Open one. What it shows is put into the state by `syncPanel`. */
-  private showPanel(panel: PanelMode) {
-    this.app.reader?.finishTyping();
+  /** Whatever words are picked up, here or in a dictionary, are let go. */
+  private dropWords() {
     this.app.reader?.dropPicked();
+    if (this.app.lexicon?.on) this.app.lexicon.reader.dropPicked();
+  }
+  showPanel(panel: PanelMode) {
+    this.app.reader?.finishTyping();
+    this.dropWords();
     this.app.clearPeek();
     this.closePopovers();
     this.closePanel();
@@ -137,6 +151,7 @@ export class UI {
     leaveField(); // (a name being typed is kept)
     this.panelMode = null;
     if (was === "book") this.syncFinder();
+    if (was === "dictionaries") this.dictionaries.shut();
   }
 
   /** What holds for every book, and how things are done. */
@@ -251,10 +266,10 @@ export class UI {
 
   /** The loupe: through the open book, or on the shelf through all of them. */
   openSearch(words: string | null = null) {
-    const { reader } = this.app;
-    const here = reader.isOpen ? "book" : "index";
+    const reads = this.app.reader.isOpen || this.consulting;
+    const here = reads ? "book" : "index";
     if (this.panelMode !== here) {
-      if (reader.isOpen) this.openBook(null, true);
+      if (reads) this.openBook(null, true);
       else this.openIndex();
     }
     if (words != null) this.contents.search(words);
@@ -279,8 +294,9 @@ export class UI {
 
   syncName() {
     const { reading } = this;
-    const m = reading ? this.app.reader.meta : null;
-    engineState.set({ name: (reading ? m?.title : this.shelfName) || "", bookId: m?.id ?? null });
+    const m = reading && !this.consulting ? this.app.reader.meta : null;
+    const open = this.consulting ? this.app.lexicon.at?.dict.label : m?.title;
+    engineState.set({ name: (reading ? open : this.shelfName) || "", bookId: m?.id ?? null });
     this.syncFinder();
   }
 
@@ -303,7 +319,8 @@ export class UI {
     engineState.set({ mode: on ? "reading" : "shelf", pages: [] });
     // (the open book's words are beside it: page-text.tsx)
     const { canvas, reader } = this.app;
-    canvas.setAttribute("aria-label", on ? `The open book: ${reader.meta.title}` : "Bookshelf");
+    const name = this.consulting ? this.app.lexicon.at?.dict.label : reader.meta?.title;
+    canvas.setAttribute("aria-label", on ? `The open book: ${name}` : "Bookshelf");
     if (!on) {
       this.chromeHover = false; // (the tray goes, and can't say that the mouse left it)
       delete this.body.dataset.tool;
@@ -313,6 +330,13 @@ export class UI {
     this.syncName();
     this.syncPanel();
     this.pokeChrome();
+  }
+
+  /** A dictionary lies there by itself, or is put away again: the bar is as over a book, without what is only for yours. */
+  setConsulting(on: boolean) {
+    this.consulting = on;
+    engineState.set({ consulting: on });
+    this.setReading(on);
   }
 
   setChrome(shown: boolean) {
@@ -349,7 +373,7 @@ export class UI {
   }
 
   chromeHeld() {
-    const r = this.app.reader;
+    const r = this.consulting ? this.app.lexicon.reader : this.app.reader;
     return !!(
       this.panelMode ||
       this.chromeHover ||
@@ -443,13 +467,18 @@ export class UI {
 
   // ------------------------------------------------------------------ words picked up, and a raised flag
   /** What can be done with them, beside them. */
-  showPicked() {
+  showPicked(reader: Reader = this.app.reader) {
     this.closePopovers();
+    this.pickedIn = reader;
     this.app.clearPeek();
     // (on a phone a message would lie over the bar)
     const { on, action, done } = engineState.get().toast;
     if (on && !action && done === null) this.hideToast();
-    const { reader } = this.app;
+    const { lexicon } = this.app;
+    const word = reader.pickedWord();
+    const mine = reader === this.app.reader;
+    if (mine && word && lexicon.chosen.length)
+      lexicon.warm(word, reader.pickedAround()).catch(() => {}); // (it is only sooner there)
     const { name, ui: colour } = inkSettings.markerColor("yellow");
     const line = inkSettings.underColor();
     spots.set({ picked: reader.pickedBox() });
@@ -459,6 +488,9 @@ export class UI {
         paper: inkSettings.paperColor().rgb,
         marker: { name: name.toLowerCase(), colour },
         line: { name: line.name.toLowerCase(), colour: line.ui },
+        word: mine && lexicon.knows(word),
+        lacks: !mine && !!word && !lexicon.leads(word),
+        alone: !mine && lexicon.alone,
       },
     });
   }
@@ -471,6 +503,7 @@ export class UI {
   }
 
   hidePicked() {
+    this.dictionaries.closeChoice();
     engineState.set({ picked: null });
   }
 
@@ -493,11 +526,11 @@ export class UI {
 
   /** They have moved. */
   placePicked() {
-    if (engineState.get().picked) spots.set({ picked: this.app.reader.pickedBox() });
+    if (engineState.get().picked) spots.set({ picked: this.pickedIn.pickedBox() });
   }
 
   copyPicked() {
-    const r = this.app.reader;
+    const r = this.pickedIn;
     void this.copy(r.pickedText()).then((ok) => ok && r.dropPicked());
   }
 

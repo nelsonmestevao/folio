@@ -12,7 +12,7 @@ const HOLD = 420; // ms: this long on a tool opens its settings
 
 /** Under an open book: its pages, the tools, and what can be undone. */
 export function Tray() {
-  const reading = useEngine((s) => s.mode === "reading");
+  const reading = useEngine((s) => s.mode === "reading" && !s.consulting);
   if (!reading) return null;
 
   // (the tray fades: not while the mouse is on it, a finger holds a button, or the Tab key has come to it)

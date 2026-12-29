@@ -32,6 +32,7 @@ import { UI } from "./interface.ts";
 import { isField, isForControl, isPressed, MENUS, TYPED } from "./keys.ts";
 import { LampShow } from "./lampshow.ts";
 import { fromFor, fromOf, relay } from "./leaves.ts";
+import { Lexicon } from "./lexicon.ts";
 import { exportAnnotated, filesFromDrop, folderShelves, importFile } from "./library.ts";
 import { Lighting } from "./lighting.ts";
 import { Loupe } from "./loupe.ts";
@@ -217,6 +218,8 @@ export class App {
   shelf!: Shelf;
   reader!: Reader;
   lighting!: Lighting;
+  /** A dictionary, beside the open book or alone */
+  lexicon!: Lexicon;
   magnifier!: Loupe;
 
   // the screen
@@ -269,6 +272,10 @@ export class App {
   rowWheelT?: number;
 
   // the frames
+  /** Something moved besides the dictionary (Lexicon.draw) */
+  stirred = true;
+  /** The pointers that came down on the dictionary */
+  forLexicon = new Set<number>();
   lightUiT?: number;
   lightOnly?: boolean;
   lastRenderT?: number;
@@ -320,6 +327,7 @@ export class App {
     this.initScene();
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
+    this.lexicon = new Lexicon(this);
     this.reader = new Reader(this);
     // (few books have typed notes: nothing waits for their letters)
     void loadTypewriter().then((ok) => ok && this.reader.isOpen && this.reader.redrawTyped());
@@ -392,6 +400,7 @@ export class App {
     this.lighting.beams.restore();
     this.stage.stale = true;
     this.reader.repaint();
+    this.lexicon.repaint();
     this.invalidate();
   }
 
@@ -462,6 +471,7 @@ export class App {
       );
     this.titles.layout();
     if (this.reader) this.reader.resize();
+    if (this.lexicon) this.lexicon.resize();
     this.invalidate();
   }
 
@@ -472,6 +482,7 @@ export class App {
 
   invalidate() {
     this.dirty = Math.max(this.dirty, 2);
+    this.stirred = true;
   }
 
   // ================================================================= library
@@ -1163,6 +1174,7 @@ export class App {
         return;
       }
       this.pending = { id, page };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -1283,6 +1295,7 @@ export class App {
   async removeBook(meta: BookMeta) {
     if (this.reader.isOpen && this.reader.meta.id === meta.id) {
       this.pending = { remove: meta };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -1305,6 +1318,7 @@ export class App {
     const ids = new Set(metas.map((m) => m.id));
     if (this.reader.isOpen && ids.has(this.reader.meta.id)) {
       this.pending = { removeMany: metas };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -1763,7 +1777,27 @@ export class App {
     return new THREE.Vector2((x / this.width) * 2 - 1, -(y / this.height) * 2 + 1);
   }
 
+  /** A dictionary is out: a touch on its part of the screen is for it, one on your book for that (gestures.ts: aside). */
+  besideDown(e: PointerEvent) {
+    if (this.lexicon.alone && this.ui.chromeHidden && e.clientY < 70) return this.ui.pokeChrome();
+    try {
+      this.canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* as below */
+    }
+    if (document.activeElement && document.activeElement !== document.body)
+      (document.activeElement as HTMLElement).blur();
+    const shut = !!this.ui.panelMode;
+    if (shut) this.ui.closePanel();
+    if (this.ui.closePopovers() || shut) return;
+    if (this.lexicon.has(e.clientX, e.clientY)) {
+      this.forLexicon.add(e.pointerId);
+      this.lexicon.input("pointerDown", e);
+    } else if (this.reader.isOpen) this.reader.pointerDown(e);
+  }
+
   onPointerDown(e: PointerEvent) {
+    if (this.lexicon.on) return this.besideDown(e);
     if (
       this.reader.isOpen &&
       this.ui.chromeHidden &&
@@ -1851,6 +1885,13 @@ export class App {
   }
 
   onPointerMove(e: PointerEvent) {
+    if (this.lexicon.on) {
+      const free = e.pointerType === "mouse" && !e.buttons;
+      if (this.lexicon.alone && free && e.clientY < 80) this.ui.pokeChrome();
+      const its = free ? this.lexicon.has(e.clientX, e.clientY) : this.forLexicon.has(e.pointerId);
+      if (its) return this.lexicon.input("pointerMove", e);
+      if (this.lexicon.alone) return;
+    }
     if (this.reader.isOpen && e.pointerType === "mouse" && !e.buttons) {
       // the mouse near the top or the bottom brings the bars; while you're close to the text, only right at the edge, and if it stays
       const near = this.reader.zoomed;
@@ -1912,6 +1953,10 @@ export class App {
   }
 
   onPointerUp(e: PointerEvent) {
+    if (this.forLexicon.delete(e.pointerId)) {
+      if (this.lexicon.on) this.lexicon.input("pointerUp", e);
+      return;
+    }
     if (this.lens && this.lens.id === e.pointerId) {
       this.lens = null;
       return;
@@ -1995,6 +2040,8 @@ export class App {
 
   onWheel(e: WheelEvent) {
     e.preventDefault();
+    if (this.lexicon.has(e.clientX, e.clientY)) return this.lexicon.input("wheel", e);
+    if (this.lexicon.alone) return; // (on its way)
     if (this.reader.isOpen) {
       this.reader.wheel(e);
       return;
@@ -2060,16 +2107,18 @@ export class App {
       if (this.peek) return this.clearPeek();
     }
     if (e.key === "/" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")) {
-      if (this.metas.length) this.ui.openSearch();
+      if (this.metas.length || this.lexicon.alone) this.ui.openSearch();
       e.preventDefault();
       return;
     }
+    if (this.lexicon.on && this.lexicon.key(e)) return e.preventDefault();
     const plain = !e.ctrlKey && !e.metaKey;
     if (plain && (e.key === "l" || (e.key === "c" && this.reader.isOpen))) {
       this.ui.toggleLightPop(undefined, true);
       e.preventDefault();
       return;
     }
+    if (this.lexicon.on) return; // (what else a key does is for a book that is read, or for the shelf)
     if (this.reader.isOpen) {
       if (e.key === "m") {
         this.toggleMagnifier();
@@ -2124,6 +2173,16 @@ export class App {
     this.ui.syncLight();
   }
 
+  /** Does a book lie on the table (yours, or a dictionary by itself), and is not on its way back? */
+  get atTable() {
+    const { reader, lexicon } = this;
+    return (reader.isOpen && reader.phase !== "closing") || (lexicon.alone && !lexicon.leaving);
+  }
+  /** The reader it lies before. */
+  get tableReader(): Reader {
+    return this.lexicon.alone ? this.lexicon.reader : this.reader;
+  }
+
   /** Debug/testing: step the simulation by `sec` seconds without waiting for frames. */
   advance(sec: number, step = 1 / 60) {
     const n = Math.max(1, Math.round(sec / step));
@@ -2133,11 +2192,34 @@ export class App {
       this.clock += dt;
       this.shelf.update(dt);
       this.reader.update(dt, this.clock);
+      this.lexicon.update(dt, this.clock);
       this.lighting.update(dt);
       this.palette.update(dt, this.lighting.evening);
     }
     this.stepping = false;
     this.invalidate();
+  }
+
+  /** The camera follows zoom and pan while you read. True if it moved. */
+  aim() {
+    const cam = this.camera;
+    const { isOpen, zoom, pan, aside } = this.reader;
+    const z = isOpen ? zoom : 1;
+    const x = this.cameraBase.x + (isOpen ? pan.x : 0);
+    const y = this.cameraBase.y + (isOpen ? pan.y : 0);
+    // (moved over for a dictionary: the picture goes, not the book)
+    const ax = aside ? aside.x * aside.k : 0;
+    const ay = aside ? aside.y * aside.k : 0;
+    const off = cam.view?.enabled ? cam.view : null;
+    const lies = off ? off.offsetX === -ax && off.offsetY === -ay : !ax && !ay;
+    if (cam.zoom === z && cam.position.x === x && cam.position.y === y && lies) return false;
+    if (ax || ay) cam.setViewOffset(this.width, this.height, -ax, -ay, this.width, this.height);
+    else if (off) cam.clearViewOffset();
+    cam.zoom = z;
+    cam.position.set(x, y, this.cameraBase.z);
+    cam.updateProjectionMatrix();
+    this.stage.stale = true;
+    return true;
   }
 
   // ================================================================= loop
@@ -2182,34 +2264,24 @@ export class App {
     if (this.titles.update(dt, this.shelf.p)) busy = true;
     if (this.peek) this.placePeek();
 
-    // camera: zoom/pan while reading
-    const cam = this.camera;
-    const z = this.reader.isOpen ? this.reader.zoom : 1;
-    const px = this.reader.isOpen ? this.reader.pan.x : 0;
-    const py = this.reader.isOpen ? this.reader.pan.y : 0;
-    if (
-      cam.zoom !== z ||
-      cam.position.x !== this.cameraBase.x + px ||
-      cam.position.y !== this.cameraBase.y + py
-    ) {
-      cam.zoom = z;
-      cam.position.set(this.cameraBase.x + px, this.cameraBase.y + py, this.cameraBase.z);
-      cam.updateProjectionMatrix();
+    const beside = this.lexicon.update(dt, this.clock); // (that alone: your book lies still)
+    if (this.aim()) {
       if (this.reader.ink?.typing) this.reader.placeTyping();
-      this.stage.stale = true;
       busy = true;
     }
-    if (busy) this.dirty = Math.max(this.dirty, 2);
+    if (busy) this.stirred = true;
+    if (busy || beside) this.dirty = Math.max(this.dirty, 2);
     // a light alone needs only the frames it asks for (flames, leaves and rain 30 a second, or 15 where that is
     // hard work, a lamp none): kinder to the battery during a long sitting
     if (
       lightFps &&
       !busy &&
+      !beside &&
       this.dirty === 0 &&
       t - (this.lastRenderT || 0) >= 1 / (lightFps + 1)
     ) {
       this.dirty = 1;
-      this.lightOnly = true;
+      this.lightOnly = this.stirred = true;
     }
     if (this.dirty > 0) {
       this.lastRenderT = t;
@@ -2228,7 +2300,10 @@ export class App {
     // The page's background is drawn here too, so that every pixel leaves this canvas finished. (A clear canvas over the
     // page would have to ask the browser to add light to it, and not every browser does: some cut it off.)
     this.renderer.setClearColor(this.palette.bg, 1);
-    this.renderer.render(this.scene, cam);
+    const mine = () => this.renderer.render(this.scene, cam);
+    if (this.lexicon.on) this.lexicon.draw(this.renderer, mine, this.stirred);
+    else mine();
+    this.stirred = false;
     this.renderer.setClearColor(0x000000, 0);
     if (this.magnifier.enabled && this.reader.isOpen)
       this.magnifier.render(

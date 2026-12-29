@@ -355,7 +355,11 @@ export class Pages {
     const l = 2 * s + this.d.from - 1;
     const r = l + 1;
     // the place you are at comes first: what was meant for later, or for pages already leafed past, can go
-    renderQueue.cancelWhere((j) => j.ahead || j.page! < l - 4 || j.page! > r + 4);
+    // (its own pages: a dictionary beside it has others)
+    const own = `${this.meta.id}:`;
+    renderQueue.cancelWhere(
+      (j) => j.key.startsWith(own) && (j.ahead || j.page! < l - 4 || j.page! > r + 4),
+    );
     clearTimeout(this._ahead);
     this._ahead = setTimeout(() => this.readAhead(), 1800);
     this.ageAhead();

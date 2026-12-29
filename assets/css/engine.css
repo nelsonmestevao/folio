@@ -190,6 +190,7 @@ body[data-mode="reading"] .cap,
 #settings-btn[aria-pressed="true"],
 #details-btn[aria-pressed="true"],
 #now-btn[aria-pressed="true"],
+#dict-btn[aria-pressed="true"],
 #rb-mag[aria-pressed="true"],
 .toggle[aria-pressed="true"] {
   background: var(--fill2);
@@ -766,7 +767,8 @@ input[type="range"]::-moz-range-thumb {
   pointer-events: none;
 }
 #picked,
-#line-bar {
+#line-bar,
+#dictionary-bar {
   display: flex;
   padding: 0 3px;
   border-radius: 23px;
@@ -834,6 +836,90 @@ input[type="range"]::-moz-range-thumb {
   height: 44px;
   margin: 1px 0;
   background: var(--fill);
+}
+/* a dictionary: the few things over it, and which one a word is looked up in */
+#dictionary-bar {
+  max-width: calc(100vw - 16px);
+}
+#dictionary-bar .say {
+  font-family: var(--serif);
+  font-size: 18px;
+}
+#dictionary-bar .say[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+#dictionary-choice {
+  width: min(340px, calc(100vw - 20px));
+  z-index: 13;
+}
+#dictionary-choice .head {
+  display: flex;
+  align-items: center;
+  margin: -8px 0 4px -8px;
+}
+#dictionary-choice h3 {
+  margin: 0;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dictionary-choice .rows {
+  margin: 0 0 8px;
+}
+#dictionary-choice .btn {
+  width: 100%;
+}
+.dictionaries li {
+  display: flex;
+  align-items: center;
+}
+.dictionaries [data-dictionary] {
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+}
+.dictionaries .w {
+  flex: 1;
+  min-width: 0;
+}
+.dictionaries .w > * {
+  display: block;
+}
+.dictionaries b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dictionaries small {
+  font-size: 14px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.dictionaries .here {
+  font-weight: 400;
+}
+.dictionaries svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.dictionaries .ib {
+  width: 46px;
+  flex: none;
+  padding: 0;
+  justify-content: center;
+  color: var(--text2);
+}
+.dictionaries .ib[aria-pressed="true"] {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+.rows.entries {
+  margin-bottom: 14px;
+}
+.entries span {
+  font: 400 19px/1.3 var(--serif);
+  overflow-wrap: anywhere;
 }
 /* the word that a finger covers */
 #covered {
@@ -2123,14 +2209,21 @@ body[data-mode="reading"] #empty {
   #picked :is([data-mark], [data-act="post"]) > :is(.dot, .sign, svg) {
     display: none;
   }
+  #picked .long {
+    display: none;
+  }
+  #picked :is(.ib, [data-act="look-up"]) {
+    min-width: 44px;
+    justify-content: center;
+  }
   .cols {
     flex-direction: column;
   }
 }
-/* (three words and More, on the smallest phones) */
+/* (three words, Look up and More, on the smallest phones) */
 @media (max-width: 380px) {
   #picked .say {
-    padding: 0 6px;
+    padding: 0 3px;
     font-size: 15px;
   }
 }

@@ -4,6 +4,7 @@
 
 import type { GroupKey, OrderKey } from "./arrange.ts";
 import type { BindingKind } from "./binding.ts";
+import type { ChoiceView, DictionariesView, LexiconView } from "./dictionaries.ts";
 import type { Tool, ToolKind, ToolSettings } from "./ink.ts";
 import type { LightId } from "./lights.ts";
 import type { Emphasis, NoteStyle } from "./note-text.ts";
@@ -33,7 +34,7 @@ export type Menu =
   | "tools-menu"
   | "ink-pop";
 /** The panel that is open */
-export type PanelMode = "index" | "book" | "shelf" | "settings" | "details";
+export type PanelMode = "index" | "book" | "shelf" | "settings" | "details" | "dictionaries";
 
 /** A book in the list of all books. */
 export type BookRow = {
@@ -243,6 +244,8 @@ export type EngineState = {
   /** It listens: before that, its buttons do nothing */
   ready: boolean;
   mode: "shelf" | "reading";
+  /** What is open is a dictionary, and no book of yours */
+  consulting: boolean;
   /** How many books there are; null until they were counted */
   count: number | null;
   /** A shelf can have no book to show details for, even when others have books. */
@@ -277,7 +280,18 @@ export type EngineState = {
     paper: Rgb;
     marker: { name: string; colour: string };
     line: { name: string; colour: string };
+    /** It can be looked up */
+    word: boolean;
+    /** They stand in a dictionary, which doesn't have this word */
+    lacks: boolean;
+    /** … which lies there alone, so that it can be searched */
+    alone: boolean;
   } | null;
+  /** Which dictionary a word is looked up in */
+  choice: ChoiceView | null;
+  /** The dictionary that is open */
+  lexicon: LexiconView | null;
+  dictionaries: DictionariesView | null;
   /** A line under words has its bar open. `colour`: which of the six it is */
   line: { colour: string | null; rgb: Rgb } | null;
   /** The word that a finger covers while it selects */
@@ -392,6 +406,25 @@ export type EngineActions = {
   closeLine(): void;
   /** No more than the first word */
   keepWord(): void;
+  /** Look the word up in a dictionary */
+  lookUpPicked(): void;
+  // dictionaries
+  openDictionaries(): void;
+  /** Look for a word in them, or for one of them by name */
+  lookInDictionaries(query: string): void;
+  moreDictionaries(): void;
+  /** Open one, or have the server fetch it */
+  takeDictionary(id: string): void;
+  openEntry(dict: string, k: number): void;
+  preferDictionary(id: string): void;
+  /** … of the few beside a word */
+  chooseDictionary(id: string): void;
+  otherDictionaries(): void;
+  closeChoice(): void;
+  /** The word before; another word of the same form */
+  wordBefore(): void;
+  otherWord(at: number): void;
+  putDictionaryAway(): void;
   /** Look for them in the book */
   findPicked(): void;
   goToFlag(): void;
@@ -529,6 +562,7 @@ export function remember<S, T>(get: () => S, select: (state: S) => T) {
 export const engineState = createState<EngineState>({
   ready: false,
   mode: "shelf",
+  consulting: false,
   count: null,
   emptyRow: false,
   name: "",
@@ -559,6 +593,9 @@ export const engineState = createState<EngineState>({
   tools: { all: [], open: null, settings: null, bobs: null, spare: "pen" },
   goto: null,
   picked: null,
+  choice: null,
+  lexicon: null,
+  dictionaries: null,
   line: null,
   covered: null,
   flag: null,
@@ -584,6 +621,8 @@ export type Spots = {
   covered: ScreenBox | null;
   flag: ScreenBox | null;
   typing: ScreenBox | null;
+  /** The part of the screen that a dictionary has */
+  lexicon: ScreenBox | null;
 };
 /**
  * Apart from the rest: it changes with each frame while something moves, and only what stands beside them listens
@@ -595,6 +634,7 @@ export const spots = createState<Spots>({
   covered: null,
   flag: null,
   typing: null,
+  lexicon: null,
 });
 
 // ------------------------------------------------------------------ the actions

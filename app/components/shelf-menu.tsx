@@ -30,6 +30,9 @@ export function MoreMenu() {
       >
         <Icon name="settings" /> Settings
       </button>
+      <button type="button" role="menuitem" id="dict-btn" onClick={() => act().openDictionaries()}>
+        <Icon name="book" /> Dictionaries
+      </button>
     </Popover>
   );
 }

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { LV, NR } from "./airleaf.ts";
 import { clamp } from "./anim.ts";
 import { NARC, STATIONS } from "./block.ts";
+import { isGreek } from "./dict/greek.ts";
 import type { PageHit } from "./gestures.ts";
 import { inkSettings, makeStroke, TOOL_KIND } from "./ink.ts";
 import type { Drawer, Find, NewStroke, Tool } from "./ink.ts";
@@ -24,7 +25,7 @@ import {
   printedNumbers,
   wordAt,
 } from "./text.ts";
-import type { PageWords, TextLine, WordBox } from "./text.ts";
+import type { Hit, PageWords, TextLine, WordBox } from "./text.ts";
 import { anchorOf, type Box, isLine, type Line, lineOf } from "./typed.ts";
 import type { Stroke } from "./types.ts";
 
@@ -283,6 +284,19 @@ export class Words {
     this.goToFind(f.at < 0 ? this.findHere() : f.at + by);
   }
 
+  /** The words round a find, and what stands beside it in the list. */
+  around(hit: Hit) {
+    return this.text!.around(hit);
+  }
+  placeOf(hit: Hit) {
+    return this.pageName(hit.n);
+  }
+  /** How much of it has been looked through (0 … 1); empty: a scan has no words. */
+  get read() {
+    const { ready, done, empty } = this.text!;
+    return { ready, done: done / this.meta.pages, empty };
+  }
+
   /** Zoomed in: the find comes to the middle. */
   showFind() {
     const f = this.search;
@@ -470,6 +484,7 @@ export class Words {
   pick(page: number, t: PageWords, a: number, b: number) {
     this.picked = { page, t, a, b } as Picked; // (showPicked adds the wash)
     this.showPicked();
+    if (this.aside) this.app.lexicon.foresee(this.pickedWord());
   }
 
   showPicked() {
@@ -544,7 +559,9 @@ export class Words {
 
   /** Let go: what can be done with it is shown beside it. */
   offerPicked() {
-    if (this.picked) this.app.ui.showPicked();
+    if (!this.picked) return;
+    if (this.aside && this.pickedWord()) void this.app.ui.dictionaries.lookAgain();
+    else this.app.ui.showPicked();
   }
 
   /** What is picked up as the screen shows it: { l, r, t, b }, or null. */
@@ -576,6 +593,23 @@ export class Words {
   pickedText() {
     const P = this.picked;
     return P ? plain(P.t.str.slice(P.a, P.b)) : "";
+  }
+
+  /** The first word of it to look up, put together where a line parts it. */
+  pickedWord() {
+    const P = this.picked;
+    if (!P) return "";
+    const { str } = P.t;
+    const before = /\S+[-\u00ad\u2010]\s*\n\s*$/.exec(str.slice(Math.max(0, P.a - 80), P.a));
+    const after = /^\S*[-\u00ad\u2010]\s*\n\s*\S+/.exec(str.slice(P.a));
+    const all = (before ? before[0] : "") + (after ? after[0] : str.slice(P.a, P.b));
+    const words = plain(all.replace(/[-\u00ad\u2010]\s*\n\s*/g, "")).split(/\s+/);
+    return words.find(isGreek) ?? words.find((w) => /\p{L}/u.test(w)) ?? "";
+  }
+  /** … and the lines around it: they tell what language that is. */
+  pickedAround() {
+    const P = this.picked;
+    return P ? P.t.str.slice(Math.max(0, P.a - 700), P.b + 700) : "";
   }
 
   /** Highlight what is picked up. */

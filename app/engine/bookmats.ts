@@ -997,6 +997,7 @@ export function makeHollowMaterial(color = "#8d8372") {
 
 type TableUniforms = {
   strength: U<number>;
+  over: U<number>;
   paint: U<THREE.Vector3>;
   under: U<THREE.Vector3>;
   black: U<number>;
@@ -1021,6 +1022,7 @@ uniform vec3 under;
 uniform float black;
 uniform vec4 dish[2]; // the lamps' feet: where, how wide, how much of them is there
 uniform vec4 lies; // the book on it: from x, to x, half its height, how thick it is
+uniform float over; // 1: a dictionary lies under the book, and all that falls on it from here is the book's shade
 uniform vec4 swing; // the left half on its way down: where its edge is (out from the gutter, up), half its height, how far from lying
 ${PAST_RIMS_GLSL}
 // What of the light above gets past a cover standing up at a slant from the gutter: a soft shade that draws in and
@@ -1057,7 +1059,7 @@ void main() {
     if (dish[i].w <= 0.0) continue;
     float q = length(vP.xy - dish[i].xy);
     ring *= 1.0 - 0.6 * dish[i].w * exp(-max(0.0, q / dish[i].z - 0.94) * 4.5);
-    float own = mix(1.0, pastRims(i, q), dish[i].w);
+    float own = mix(1.0, pastRims(i, q), dish[i].w * (1.0 - over)); // (on what lies there instead, it falls otherwise)
     if (i == 0) g0 *= own;
     else g1 *= own;
   }
@@ -1074,12 +1076,22 @@ void main() {
   vec3 r = mix(vec3(1.0), want / max(under, vec3(1e-3)), step(1e-3, under));
   float m = min(1.0, min(r.r, min(r.g, r.b)));
   vec3 add = max(vec3(0.0), want - under * m);
-  float dither = (folioHash(gl_FragCoord.xy) - 0.5) / 255.0;
   float veil = 1.0 - m;
+  if (over > 0.0) {
+    float b0 = flameP0.w * max(0.0, d0.z) / (r0 * sqrt(r0));
+    float b1 = flameP1.w * max(0.0, d1.z) / (r1 * sqrt(r1)) * shadeAtLamp(vP) * beamAt(vP);
+    vec3 bare = vec3(0.48, 0.5, 0.526) * domeK + vec3(0.52, 0.5, 0.474) * nearer(vP * 1.5) * keyK + bothLamps(b0 * flame0, b1 * flame1);
+    vec3 left = (vec3(0.48, 0.5, 0.526) * gets.x * domeK * (1.0 - 0.16 * soft) + vec3(0.52, 0.5, 0.474) * gets.w * s.x * nearer(vP * 1.5) * keyK * (1.0 - 0.42 * soft)) + bothLamps(g0 * flame0, g1 * flame1);
+    float k = clamp(dot(left, vec3(1.0)) / max(1e-4, dot(bare, vec3(1.0))), 0.0, 1.0);
+    veil = mix(veil, 1.0 - pow(k, 0.4545), over);
+    add *= 1.0 - over;
+  }
+  float dither = (folioHash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(add + step(0.002, dot(add, vec3(1.0))) * dither, veil + step(0.002, veil) * dither) * strength;
 }`,
       {
         strength: { value: 1 },
+        over: { value: 0 },
         paint: { value: new THREE.Vector3(1, 1, 1) },
         under: { value: new THREE.Vector3(1, 1, 1) },
         black: { value: 0 },

@@ -38,7 +38,7 @@ export function ContentsPanel() {
 }
 
 function Contents({ contents }: { contents: ContentsView }) {
-  const { title, part, outline, here } = contents;
+  const { title, part, outline, here, dictionary } = contents;
   const { finds, searched } = useEngine((s) => ({ finds: s.finds, searched: s.searched }));
   const field = useRef<HTMLInputElement>(null);
 
@@ -57,12 +57,20 @@ function Contents({ contents }: { contents: ContentsView }) {
       label={title}
       title={title}
       titleHidden
-      tools={<FindField key={searched} ref={field} query={contents.query} found={found} />}
+      tools={
+        <FindField
+          key={searched}
+          ref={field}
+          query={contents.query}
+          found={found}
+          dictionary={dictionary}
+        />
+      }
       back="now-btn"
     >
       {finds ? (
         <Finds finds={finds} />
-      ) : (
+      ) : dictionary ? null : (
         <div id="contents">
           <Tabs
             label={title}
@@ -93,9 +101,10 @@ type FindFieldProps = {
   ref: RefObject<HTMLInputElement | null>;
   query: string;
   found: number | null;
+  dictionary: boolean;
 };
 
-function FindField({ ref, query, found }: FindFieldProps) {
+function FindField({ ref, query, found, dictionary }: FindFieldProps) {
   const [words, setWords] = useState(query);
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(wait.current), []);
@@ -110,7 +119,7 @@ function FindField({ ref, query, found }: FindFieldProps) {
     <Search
       ref={ref}
       id="f-q"
-      label="Search in this book"
+      label={dictionary ? "Search in this dictionary" : "Search in this book"}
       value={words}
       found={found}
       onChange={change}

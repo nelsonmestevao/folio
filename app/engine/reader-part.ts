@@ -133,7 +133,15 @@ export type Gesture = {
   /** Most likely the hand that writes */
   hand?: boolean;
 } & (
-  Picking | Sliding | Pinching | Panning | Catching | Pending | { mode: "turn" | "queued" | "none" }
+  | Picking
+  | Sliding
+  | Pinching
+  | Panning
+  | Catching
+  | Pending
+  | { mode: "turn" | "queued" | "none" }
+  /** A dictionary lies beside the book: a word is looked up, a tap puts it away. far (px): the most it has moved */
+  | { mode: "aside"; hit: PageHit | null; far: number }
 );
 
 /** The page's edge under the mouse. */
@@ -237,6 +245,8 @@ export interface ReaderPart {
   side: number;
 
   // how you see it
+  /** Moved over for a dictionary (lexicon.ts): how far (px), and how much of that it has gone (0 … 1) */
+  aside: { x: number; y: number; k: number } | null;
   zoom: number;
   zoomTarget: number;
   zoomV: Speed;
@@ -319,6 +329,7 @@ export interface ReaderPart {
   readonly zoomed: boolean;
   readonly nearing: boolean;
   across: View["across"];
+  closest(): number;
   column: View["column"];
   endSlide: View["endSlide"];
   holdView: View["holdView"];
@@ -341,7 +352,7 @@ export interface ReaderPart {
   // the pages' images (pages.ts)
   assignLeafTextures: Pages["assignLeafTextures"];
   computeTexHeight: Pages["computeTexHeight"];
-  prefetchSpread: Pages["prefetchSpread"];
+  prefetchSpread(...a: Parameters<Pages["prefetchSpread"]>): void;
 
   // small pictures of them (thumbs.ts)
   keepThumb(n: number, canvas: HTMLCanvasElement): Promise<void>;
@@ -391,8 +402,8 @@ export interface ReaderPart {
   followFrom: Words["followFrom"];
   followTo: Words["followTo"];
   gripPicked: Words["gripPicked"];
-  markFinds: Words["markFinds"];
-  offerPicked: Words["offerPicked"];
+  markFinds(): void;
+  offerPicked(): void;
   pagePx: Words["pagePx"];
   readyWords: Words["readyWords"];
   spotOn: Words["spotOn"];

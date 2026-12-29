@@ -4,8 +4,10 @@
 
 import * as THREE from "three";
 
+import { NR } from "./airleaf.ts";
 import { clamp, lerp } from "./anim.ts";
 import type { smoothDamp } from "./anim.ts";
+import { NARC, STATIONS } from "./block.ts";
 import { FLAG } from "./markers.ts";
 import { DEG } from "./reader-common.ts";
 import type { Gesture, ReaderPart, Sliding, Spot } from "./reader-part.ts";
@@ -45,6 +47,11 @@ export class View {
     this.alone = 0; // the zoom at which one page fills the screen (0: this one shows both)
     this.cameFrom = null; // zoomed in, the page you came from and where you were on it
     this.refit = false;
+  }
+
+  /** As close as it goes. */
+  closest() {
+    return 4;
   }
 
   /** One page at a time? */
@@ -223,7 +230,7 @@ export class View {
   toSpot({ side, u, v, cm }: Omit<Spot, "s">, whole = false): void {
     if (whole) {
       let z = this.zoomTarget;
-      for (let i = 0; i < 3; i++) z = clamp((z * cm) / this.pageAt(side, z).cm, 1, 4);
+      for (let i = 0; i < 3; i++) z = clamp((z * cm) / this.pageAt(side, z).cm, 1, this.closest());
       if (this.alone) {
         this.both = false;
         this.side = this.sideOf(this.s, side);
@@ -319,6 +326,33 @@ export class View {
     this.app.invalidate();
   }
 
+  /**
+   * A line down a page, u of its width from its left: where the view has to go to have it in the middle of the screen, and
+   * how far a px is there. As the paper lies: near the spine it bends down and in.
+   */
+  edgeAt(side: number, u: number) {
+    const { d, app } = this;
+    const z = this.zoomTarget;
+    const { pos, quat, scale } = this.readPose(_view, z);
+    const out = side ? u : 1 - u;
+    let x = (side ? 1 : -1) * out * d.Wp;
+    let h = d.tp * 0.5;
+    const n = this.spreadPages()[side ? "right" : "left"];
+    const leaf = n && this.leafOf.get(this.leafWith(n));
+    if (leaf && leaf.resting) {
+      let i = 0;
+      while (i < NARC - 1 && STATIONS[i + 1] < out) i++;
+      const f = clamp((out - STATIONS[i]) / (STATIONS[i + 1] - STATIONS[i]), 0, 1);
+      const at = 3 * ((NR >> 1) * (NARC + 1) + i);
+      x = lerp(leaf.P[at], leaf.P[at + 3], f);
+      h = lerp(leaf.P[at + 2], leaf.P[at + 5], f);
+    }
+    const q = _p.set(x, 0, h).sub(d.center).multiplyScalar(scale).applyQuaternion(quat).add(pos);
+    const far = app.cameraBase.z - q.z;
+    const per = (2 * Math.tan((app.camera.fov * DEG) / 2) * far) / (app.height * z);
+    return { x: q.x - app.cameraBase.x, per };
+  }
+
   /** Zoomed in: a spot of a page to the middle of the screen. */
   lookAt(page: number, u: number, v: number) {
     const side = this.sideWith(page);
@@ -394,7 +428,7 @@ export class View {
   /** The zoom a step of `k` leads to; past the whole book or a page's own size, in or out, it stops there first. */
   zoomStep(k: number) {
     const z0 = this.zoomTarget;
-    const z1 = clamp(z0 * k, 0.85, 4);
+    const z1 = clamp(z0 * k, 0.85, this.closest());
     if (this.alone) {
       if (!this.both && z1 < this.alone * 0.999) {
         if (z0 > this.alone * 1.001) return this.alone;

@@ -23,7 +23,7 @@ export function actionsOf(app: App): EngineActions {
   };
   const bookPanel = () => ui.panelMode === "index" || ui.panelMode === "book";
   return {
-    closeBook: () => reader.close(),
+    closeBook: () => (ui.consulting ? app.lexicon.putAway() : reader.close()),
     toggleBookmark: () => reader.toggleBookmark(),
     toggleMenu(menu) {
       if (menu === "light-pop") ui.lamp.toggle();
@@ -46,6 +46,7 @@ export function actionsOf(app: App): EngineActions {
     },
     search: () => ui.openSearch(),
     openName() {
+      if (ui.consulting) return ui.dictionaries.open();
       if (reader.isOpen) ui.openBook();
       else ui.openShelfPanel(app.shelf.row);
     },
@@ -170,11 +171,29 @@ export function actionsOf(app: App): EngineActions {
     closeLine: () => void reader.dropLine(),
     keepWord: () => reader.keepWord(),
     findPicked() {
-      const words = reader.pickedText();
-      reader.dropPicked();
+      const { pickedIn } = ui;
+      const words = pickedIn.pickedText();
+      pickedIn.dropPicked();
       if (words) ui.openSearch(words);
     },
     goToFlag: () => app.goToFlag(),
+
+    lookUpPicked: () => void ui.dictionaries.lookUp(),
+    openDictionaries() {
+      if (ui.panelMode === "dictionaries") ui.closePanel();
+      else ui.dictionaries.open();
+    },
+    lookInDictionaries: (query) => void ui.dictionaries.look(query),
+    moreDictionaries: () => ui.dictionaries.more(),
+    takeDictionary: (id) => void ui.dictionaries.take(id),
+    openEntry: (dict, k) => void ui.dictionaries.openEntry(dict, k),
+    preferDictionary: (id) => ui.dictionaries.prefer(id),
+    chooseDictionary: (id) => void ui.dictionaries.choose(id),
+    otherDictionaries: () => void ui.dictionaries.others(),
+    closeChoice: () => void ui.dictionaries.closeChoice(),
+    wordBefore: () => void app.lexicon.back(),
+    otherWord: (at) => void app.lexicon.other(at),
+    putDictionaryAway: () => app.lexicon.putAway(),
 
     styleNote: (hand, points) => reader.styleNote(hand, points),
     formatNote: (style, start, end) => reader.formatNote(style, start, end),
@@ -200,11 +219,11 @@ export function actionsOf(app: App): EngineActions {
     goOn: (words) => ui.contents.goOn(words),
     goToFind(at) {
       ui.closePanel();
-      reader.goToFind(at);
+      ui.contents.searched.goToFind(at);
     },
     moreFinds: (where) => ui.contents.more(where),
-    stepFinds: (by) => reader.nextFind(by),
-    endSearch: () => reader.endSearch(),
+    stepFinds: (by) => ui.contents.searched.nextFind(by),
+    endSearch: () => ui.contents.searched.endSearch(),
     thumb: (page) => reader.thumb(page),
     keepThumbs: (pages) => reader.forgetThumbs((n) => pages.has(n)),
     nameBookmark: (spread, name) => ui.contents.nameBookmark(spread, name),

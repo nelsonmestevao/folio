@@ -2,6 +2,9 @@ import { AccountMenu } from "@/components/account-menu";
 import { BookList } from "@/components/book-list";
 import { BookPanel } from "@/components/book-panel";
 import { ContentsPanel } from "@/components/contents-panel";
+import { DictionariesPanel } from "@/components/dictionaries-panel";
+import { DictionaryBar } from "@/components/dictionary-bar";
+import { DictionaryChoice } from "@/components/dictionary-choice";
 import { EmptyShelf } from "@/components/empty-shelf";
 import { Finder } from "@/components/finder";
 import { FlagTip } from "@/components/flag-tip";
@@ -49,8 +52,11 @@ export function Interface() {
       {panel === "details" ? <BookPanel /> : null}
       {panel === "settings" ? <SettingsPanel /> : null}
       {panel === "shelf" ? <ShelfPanel /> : null}
+      {panel === "dictionaries" ? <DictionariesPanel /> : null}
       <Finder />
       <PickedWords />
+      <DictionaryBar />
+      <DictionaryChoice />
       <LineBar />
       <CoveredWord />
       <TypedNote />

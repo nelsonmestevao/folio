@@ -4,6 +4,7 @@
 import { engineState } from "./events.ts";
 import type { UI } from "./interface.ts";
 import { firstInside, pageOf } from "./leaves.ts";
+import type { Reader } from "./reader.ts";
 import { scrapOf } from "./scribble.ts";
 import * as store from "./store.ts";
 import type { PageWords } from "./text.ts";
@@ -35,13 +36,17 @@ export class Contents {
   private get reader() {
     return this.ui.app.reader;
   }
+  /** What a search goes through: the open book, or a dictionary that lies there alone. */
+  get searched(): Reader {
+    return this.ui.consulting ? this.ui.app.lexicon.reader : this.reader;
+  }
   private get open() {
-    return this.ui.panelMode === "book" && this.reader.isOpen;
+    return this.ui.panelMode === "book" && this.searched.isOpen;
   }
 
   /** What the panel starts with. `finding`: at what was looked for last. */
   start(asked: BookPart | null, finding: boolean) {
-    const { search } = this.reader;
+    const { search } = this.searched;
     const { contents } = engineState.get();
     const has = this.outline().length > 0;
     let part = asked ?? this.last ?? "contents";
@@ -79,6 +84,7 @@ export class Contents {
   }
 
   private outline() {
+    if (this.ui.consulting) return [];
     const { outline, meta } = this.reader;
     return outline || meta.outline || [];
   }
@@ -89,6 +95,13 @@ export class Contents {
   }
 
   private view(part: BookPart) {
+    const { at } = this.ui.app.lexicon;
+    if (this.ui.consulting) {
+      // (it is only searched)
+      const title = at?.dict.label ?? "";
+      const none = { outline: [], pages: [], here: -1, loaded: false, shape: "1" };
+      return { part, title, dictionary: true, ...none };
+    }
     const r = this.reader;
     const { meta, solo } = r;
     const { from, pages, Wp, Hp } = r.d;
@@ -103,6 +116,7 @@ export class Contents {
     return {
       part,
       title: meta.title,
+      dictionary: false,
       outline: outlineRows(this.outline(), (n) => r.pageName(n)),
       here: lineAt(firstLines(this.outline()), page, { rtl, solo }),
       pages: all,
@@ -114,7 +128,7 @@ export class Contents {
   // ------------------------------------------------------------------ the search
   /** Look for these words; for none: stop looking. */
   search(words: string) {
-    const r = this.reader;
+    const r = this.searched;
     const { contents } = engineState.get();
     if (!this.open || !contents || !r.text) return;
     engineState.set({ contents: { ...contents, query: words } });
@@ -133,10 +147,11 @@ export class Contents {
   /** Enter: go to the find after the last one, or the first from here on. */
   goOn(words: string) {
     this.search(words);
-    const s = this.reader.search;
+    const r = this.searched;
+    const s = r.search;
     if (!s?.hits.length) return;
     this.ui.closePanel();
-    this.reader.goToFind(s.at < 0 ? this.reader.findHere() : s.at + 1);
+    r.goToFind(s.at < 0 ? r.findHere() : s.at + 1);
   }
 
   /** The list was scrolled to one of its ends. */
@@ -149,31 +164,32 @@ export class Contents {
 
   /** The find that the list opens at */
   private place() {
-    const { search } = this.reader;
+    const { search } = this.searched;
     if (!search?.hits.length) return 0;
-    return search.at >= 0 ? search.at : this.reader.findHere();
+    return search.at >= 0 ? search.at : this.searched.findHere();
   }
 
   /** `anew`: it is another search, and the list opens at your place. */
   private syncFinds(anew = false) {
-    const r = this.reader;
+    const r = this.searched;
     const { search: s, text } = r;
     const { finds } = engineState.get();
     if (!this.laid || !s || !text) return engineState.set({ finds: null });
     const { from, to } = this.laid;
+    const { ready, done, empty } = r.read;
     engineState.set({
       finds: {
         run: (finds?.run ?? 0) + (anew ? 1 : 0),
         place: anew ? this.place() : (finds?.place ?? 0),
         count: s.hits.length,
-        ready: text.ready,
-        done: Math.round((100 * text.done) / r.meta.pages),
-        wordless: text.ready && text.empty,
+        ready,
+        done: Math.round(100 * done),
+        wordless: ready && empty,
         from,
         more: to < s.hits.length,
         rows: s.hits.slice(from, to).map((hit, i) => {
-          const [before, words, after] = text.around(hit);
-          const label = r.pageName(hit.n);
+          const [before, words, after] = r.around(hit);
+          const label = r.placeOf(hit);
           return { at: from + i, here: from + i === s.at, before, words, after, label };
         }),
       },
@@ -188,8 +204,8 @@ export class Contents {
 
   /** The finds to step through, over the page while the panel is shut. */
   syncFinder() {
-    const r = this.reader;
-    const s = r.isOpen && r.phase !== "closing" && this.ui.panelMode !== "book" ? r.search : null;
+    const r = this.searched;
+    const s = r?.isOpen && r.phase !== "closing" && this.ui.panelMode !== "book" ? r.search : null;
     engineState.set({ finder: s && { q: s.q, at: s.at, count: s.hits.length } });
   }
 

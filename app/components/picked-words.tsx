@@ -31,17 +31,26 @@ export function standBy(el: HTMLElement, box: ScreenBox) {
 
 /** What can be done with words that were picked up from a page. */
 export function PickedWords() {
-  const picked = useEngine((s) => s.picked);
+  const picked = useEngine((s) => (s.choice ? null : s.picked)); // (a question takes the place of the buttons)
   return picked ? <Tools {...picked} /> : null;
 }
 
 type Picked = NonNullable<EngineState["picked"]>;
 
-function Tools({ first, ...colours }: Picked) {
+function Tools({ first, word, lacks, alone, ...colours }: Picked) {
   const box = useRef<HTMLDivElement>(null);
   const phone = useNarrow();
   const [more, setMore] = useState(false);
-  const shows = first ? "first" : phone ? (more ? "more" : "marks") : "all";
+  const inDictionary = !word && (lacks || alone);
+  const shows = inDictionary
+    ? "dictionary"
+    : first
+      ? "first"
+      : phone
+        ? more
+          ? "more"
+          : "marks"
+        : "all";
   useSpot(box, "picked", standBy, shows);
 
   // (the button that was pressed went: by keyboard you go on from the one that takes you back)
@@ -66,6 +75,21 @@ function Tools({ first, ...colours }: Picked) {
         </>
       ) : null}
       {shows === "marks" || shows === "all" ? <Marks {...colours} /> : null}
+      {word && (shows === "marks" || shows === "all") ? (
+        <button
+          type="button"
+          className="say"
+          data-act="look-up"
+          aria-label="Look up"
+          title="Look up in a dictionary"
+          onClick={() => act().lookUpPicked()}
+        >
+          <Icon name="book" />
+          <span className="long">Look up</span>
+        </button>
+      ) : null}
+      {shows === "dictionary" && lacks ? <p role="status">Not in this dictionary</p> : null}
+      {shows === "dictionary" ? <Uses words={false} find={alone} /> : null}
       {shows === "marks" ? (
         <IconButton icon="more" name="More" data-turn="more" onClick={() => turn(true)} />
       ) : null}
@@ -77,7 +101,7 @@ function Tools({ first, ...colours }: Picked) {
   );
 }
 
-function Marks({ paper, marker, line }: Omit<Picked, "first">) {
+function Marks({ paper, marker, line }: Pick<Picked, "paper" | "marker" | "line">) {
   return (
     <>
       <button
@@ -110,14 +134,16 @@ function Marks({ paper, marker, line }: Omit<Picked, "first">) {
         onClick={() => act().postPicked()}
       >
         <Icon name="fold" />
-        Add Post-it
+        <span>
+          <span className="long">Add </span>Post-it
+        </span>
       </button>
     </>
   );
 }
 
 /** What leaves the page as it is. `words`: there is room to say so. */
-function Uses({ words }: { words: boolean }) {
+function Uses({ words, find = true }: { words: boolean; find?: boolean }) {
   const look = words ? "say" : "ib";
   return (
     <>
@@ -130,15 +156,17 @@ function Uses({ words }: { words: boolean }) {
       >
         {words ? "Copy" : null}
       </IconButton>
-      <IconButton
-        className={look}
-        icon="loupe"
-        name="Find in this book"
-        data-act="find"
-        onClick={() => act().findPicked()}
-      >
-        {words ? "Find" : null}
-      </IconButton>
+      {find ? (
+        <IconButton
+          className={look}
+          icon="loupe"
+          name="Find in this book"
+          data-act="find"
+          onClick={() => act().findPicked()}
+        >
+          {words ? "Find" : null}
+        </IconButton>
+      ) : null}
     </>
   );
 }

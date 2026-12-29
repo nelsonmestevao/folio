@@ -604,7 +604,7 @@ export class BookText {
   folds: ReturnType<typeof fold>[];
   near: Map<number, PageWords>;
   asked: Map<number, Promise<PageWords | null>>;
-  doc: PDFDocumentProxy | null;
+  doc: PageSource | null;
   done: number;
   fast: boolean;
   listeners: Set<(text: BookText) => void>;

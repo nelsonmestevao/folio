@@ -148,7 +148,9 @@ export type LampFrame = {
 export type LightingApp = {
   lightRate: number;
   shelf: { lampFrame(): LampFrame };
-  reader: { isOpen: boolean; phase: string | null; lampFrame(): LampFrame };
+  /** A book lies on the table, and isn't on its way back; and the reader it lies before */
+  atTable: boolean;
+  tableReader: { lampFrame(): LampFrame };
   stage?: { stale: boolean } | null;
   ui: { toast(text: string, ms?: number): void; syncLight(): void };
   invalidate(): void;
@@ -383,7 +385,7 @@ export class Lighting {
     const { app } = this;
     const lit = this.active;
     // from the shelf to the table with the book, and back
-    const goal = app.reader.isOpen && app.reader.phase !== "closing" ? 1 : 0;
+    const goal = app.atTable ? 1 : 0;
     if (!lit.length)
       this.at = goal; // (the next light lit starts where it belongs, no glide)
     else if (this.at !== goal) this.at = clamp(this.at + (goal ? dt : -dt) / 1.1, 0, 1);
@@ -419,7 +421,7 @@ export class Lighting {
     if (!lit.length) return;
     const { app } = this;
     const e = smoothstep(0, 1, this.at);
-    const F = [e < 1 && app.shelf.lampFrame(), e > 0 && app.reader.lampFrame()].map(
+    const F = [e < 1 && app.shelf.lampFrame(), e > 0 && app.tableReader.lampFrame()].map(
       (f) => f || null,
     );
     for (const s of lit) {

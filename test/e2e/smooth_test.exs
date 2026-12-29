@@ -88,7 +88,7 @@ defmodule FolioWeb.E2E.SmoothTest do
       const places = new Set();
       const box = folio.reader.pickedBox();
       let by = 0;
-      folio.reader.pickedBox = () => ({ l: box.l + by, r: box.r + by, t: box.t + 200, b: box.b + 200 });
+      folio.reader.pickedBox = () => ({ l: box.l + 200 + by, r: box.r + 200 + by, t: box.t + 200, b: box.b + 200 });
       for (let i = 0; i < 60; i++) {
         by = i;
         folio.ui.placePicked();

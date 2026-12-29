@@ -61,6 +61,8 @@ export type ContentsView = {
   query: string;
   part: BookPart;
   title: string;
+  /** It is one that lies there alone: it can only be searched */
+  dictionary: boolean;
   outline: OutlineRow[];
   here: number;
   pages: (PageRow & { here: boolean; flagged: boolean })[];

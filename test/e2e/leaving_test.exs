@@ -418,7 +418,7 @@ defmodule FolioWeb.E2E.LeavingTest do
       conn
       |> open_shelf_with_names(user)
       |> walk(
-        ~w(now-btn find-btn sort-btn bar-name details-btn light-btn add-btn settings-btn account-btn)
+        ~w(now-btn find-btn dict-btn sort-btn bar-name details-btn light-btn add-btn settings-btn account-btn)
       )
       # The books on no shelf have a panel of their own.
       |> evaluate("void folio.shelf.goToRow(1)")
@@ -436,7 +436,7 @@ defmodule FolioWeb.E2E.LeavingTest do
       |> open_book()
       |> wait_for_notes()
       |> walk(
-        ~w(rb-close now-btn find-btn bar-name rb-bookmark details-btn light-btn settings-btn account-btn)
+        ~w(rb-close now-btn find-btn dict-btn bar-name rb-bookmark details-btn light-btn settings-btn account-btn)
       )
       # The bookmark opens nothing, and keeps the focus.
       |> tab_to("rb-bookmark")

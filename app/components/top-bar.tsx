@@ -4,13 +4,19 @@ import { AccountControl } from "@/components/account-menu";
 import { Icon, IconButton } from "@/components/icon";
 import { act, engineState } from "@/engine/events.ts";
 import { useEngine } from "@/hooks/use-engine";
-import { narrow, usePhoneShelf } from "@/hooks/use-phone-shelf";
+import { narrow, useNarrow, usePhoneShelf } from "@/hooks/use-phone-shelf";
 
 /** The bar over the shelf and over an open book. */
 export function TopBar() {
-  const { ready, reading } = useEngine((s) => ({ ready: s.ready, reading: s.mode === "reading" }));
+  const { ready, reading, consulting } = useEngine((s) => ({
+    ready: s.ready,
+    reading: s.mode === "reading",
+    consulting: s.consulting,
+  }));
 
   const phone = usePhoneShelf();
+  // (over a book there is no room for it on a phone: "Look up" leads to them)
+  const small = useNarrow() && reading && !consulting;
   useLayoutEffect(() => {
     if (reading) return;
     function rotate() {
@@ -54,13 +60,14 @@ export function TopBar() {
             onClick={() => act().closeBook()}
           />
         ) : null}
-        <FindButtons reading={reading} />
+        <FindButtons reading={reading} consulting={consulting} />
+        {small ? null : <DictionariesButton ready={ready} />}
         {reading ? null : <ArrangeButton />}
       </div>
       <BarName />
       <div className="cap">
-        {reading ? <BookmarkButton /> : null}
-        <DetailsButton />
+        {reading && !consulting ? <BookmarkButton /> : null}
+        {consulting ? null : <DetailsButton />}
         <LightButton ready={ready} />
         {reading ? null : <AddButton ready={ready} />}
         <SettingsButton ready={ready} />
@@ -123,28 +130,51 @@ function PhoneShelf({ ready }: { ready: boolean }) {
   );
 }
 
-function FindButtons({ reading }: { reading: boolean }) {
+function FindButtons({ reading, consulting }: { reading: boolean; consulting: boolean }) {
   const none = useNoBooks();
   const open = useEngine((s) => s.panel === "index" || s.panel === "book");
 
   return (
     <>
-      <IconButton
-        id="now-btn"
-        icon="index"
-        name={reading ? "Contents and notes" : "All books"}
-        aria-pressed={open}
-        disabled={none}
-        onClick={() => act().toggleContents()}
-      />
+      {consulting ? null : (
+        <IconButton
+          id="now-btn"
+          icon="index"
+          name={reading ? "Contents and notes" : "All books"}
+          aria-pressed={open}
+          disabled={none}
+          onClick={() => act().toggleContents()}
+        />
+      )}
       <IconButton
         id="find-btn"
         icon="loupe"
-        name={reading ? "Search in this book" : "Search your books"}
-        disabled={none}
+        name={
+          consulting
+            ? "Search in this dictionary"
+            : reading
+              ? "Search in this book"
+              : "Search your books"
+        }
+        disabled={none && !consulting}
         onClick={() => act().search()}
       />
     </>
+  );
+}
+
+function DictionariesButton({ ready }: { ready: boolean }) {
+  const open = useEngine((s) => s.panel === "dictionaries");
+
+  return (
+    <IconButton
+      id="dict-btn"
+      icon="book"
+      name="Dictionaries"
+      aria-pressed={open}
+      disabled={!ready}
+      onClick={() => act().openDictionaries()}
+    />
   );
 }
 

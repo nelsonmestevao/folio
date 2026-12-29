@@ -158,6 +158,14 @@ export class Gestures {
     if (this.phase !== "reading") return;
 
     clearTimeout(this.holdT);
+    if (this.aside) {
+      // a dictionary lies beside it: a word held is looked up, a tap puts the dictionary away (pointerUp)
+      if (this.pointers.size > 1) return;
+      const hit = this.hitPage(e.clientX, e.clientY);
+      this.gesture = { mode: "aside", hit, far: 0 };
+      this.armHold(hit, p);
+      return;
+    }
     // (the note that is open can be taken hold of, whatever is in your hand)
     const open = this.finishTyping();
     const types = this.tool === "type" || open;
@@ -338,8 +346,9 @@ export class Gestures {
     if (g && g.mode === "pinch" && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      const z1 = clamp((g.z0 * dist) / g.d0, 0.85, 4);
-      if (z1 === 4) g.d0 = (g.z0 * dist) / 4; // (as close as it goes: back out from here, at once)
+      const most = this.closest();
+      const z1 = clamp((g.z0 * dist) / g.d0, 0.85, most);
+      if (z1 === most) g.d0 = (g.z0 * dist) / most; // (as close as it goes: back out from here, at once)
       const mx = (a.x + b.x) / 2;
       const my = (a.y + b.y) / 2;
       if (g.hand && Math.max(Math.abs(dist - g.d0), Math.hypot(mx - g.mx, my - g.my)) < HAND.far)
@@ -422,9 +431,17 @@ export class Gestures {
       return;
     }
     if (!g) return;
-    if (g.mode === "pick") {
-      this.dragPicked(g, e.clientX, e.clientY);
-      if (e.pointerType !== "mouse") this.app.ui.showCovered(g.now ?? null, e.clientX, e.clientY);
+    if (g.mode === "aside") {
+      g.far = Math.max(g.far, Math.hypot(e.clientX - p.x0, e.clientY - p.y0));
+      // (a mouse picks words up as it moves, as ever)
+      const picks = e.pointerType === "mouse" && g.far > STILL.word;
+      if (!picks || !this.startPicking(g, g.hit)) return;
+    }
+    if ((g as Gesture).mode === "pick") {
+      const picking = g as Gesture as Picking;
+      this.dragPicked(picking, e.clientX, e.clientY);
+      if (e.pointerType !== "mouse")
+        this.app.ui.showCovered(picking.now ?? null, e.clientX, e.clientY);
       return;
     }
     if (g.mode === "catch" && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) {
@@ -521,6 +538,12 @@ export class Gestures {
       // (held and let go: a tap on another word picks up all between them)
       if (g.held && P && P.a === g.word[0] && P.b === g.word[1]) P.waits = "hold";
       this.offerPicked();
+      return;
+    }
+    if (g && g.mode === "aside") {
+      this.gesture = null;
+      const quick = (e.timeStamp || performance.now()) - p.t0 < this.app.tapMs;
+      if (e.type !== "pointercancel" && g.far < 12 && quick) this.app.lexicon.putAway();
       return;
     }
     if (g && g.mode === "slide") {
@@ -710,6 +733,11 @@ export class Gestures {
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
   mouseHover(x: number, y: number, onPage = true) {
     const h = this.hover;
+    if (this.aside) {
+      h.target = 0;
+      this.app.canvas.style.cursor = this.wordUnder(this.hitPage(x, y)) ? "text" : "default";
+      return;
+    }
     const flag = this.pickFlag(x, y);
     const reads = !this.tool || this.tool === "select";
     const hit = onPage && !flag && (reads || this.tool === "type") ? this.hitPage(x, y) : null;
@@ -775,7 +803,7 @@ export class Gestures {
   }
 
   wheel(e: WheelEvent) {
-    if (!this.active || this.phase !== "reading") return;
+    if (!this.active || this.phase !== "reading" || this.aside) return;
     if (e.ctrlKey || e.metaKey) {
       const z0 = this.zoomTarget;
       this.zoomAround(
@@ -843,7 +871,7 @@ export class Gestures {
   }
 
   setZoom(z: number) {
-    z = clamp(z, 0.85, 4);
+    z = clamp(z, 0.85, this.closest());
     this.zoomAround(
       this.app.width / 2,
       this.app.height / 2,
