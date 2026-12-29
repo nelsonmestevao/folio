@@ -88,7 +88,18 @@ Use the tokens in `assets/css/engine.css`, never a new colour.
 - With a finger, hold a word first, because a swipe turns the page. Then drag on, or let go and tap the last word.
 - Select does it at once for a mouse, a finger or a pen, and turns no page. Drag over words, or tap the first and the last one. It works without an account.
 - A finger covers the word it is on, so show that word above it.
-- The bar beside the words says in words what it can do to them: Highlight, Underline and Add Post-it. Copy and Find are icons. On a phone it stands low, over the tray, and Copy and Find are behind More.
+- The bar beside the words says in words what it can do to them: Highlight, Underline, Add Post-it and Look up. Copy and Find are icons. On a phone it stands low, over the tray. There Look up is an icon, and Copy and Find are behind More.
+
+## Dictionaries
+
+- A dictionary is a book too, and looks like one. Look up brings it in from the side of the page's outer edge, open at the word. The book moves over just far enough and stays on top. On a phone held upright the dictionary comes above or below, whichever is nearer to the word.
+- A tap on the book puts it away, and turns no page. Escape and the × do the same.
+- Folio guesses the language from the words around. It asks only when several dictionaries fit or none is here, and only once for each language. The question takes the place of the buttons beside the word, and offers at most four.
+- A dictionary that the server doesn't have says how large it is, and that it is added for everyone. A ring shows how far it is, and it opens by itself at the word.
+- A word that is held in the dictionary leads on to that one, and Back returns. If the dictionary doesn't have it, say so.
+- The Dictionaries button opens a panel with every one of them, those that are here first, and a field for a word. On a phone it is in More, and over a book Look up leads there.
+- With no book open, a dictionary has the desk to itself and can be searched like a book.
+- Press D with a word selected to look it up.
 
 ## Underlined words
 

@@ -10,6 +10,10 @@ books of EPUB and plain text files.
 - **Your notes are private.** What you draw, mark and bookmark is saved on the
   server for you alone. If the connection breaks or your session ends, your notes
   wait in the browser until the server has them.
+- **Look words up in a dictionary.** Select a word and press **Look up**. The
+  dictionary slides in beside the book, open at the word. There are more than 400,
+  made from Wiktionary. Someone who is signed in adds one, and then everyone can use
+  it. The **Dictionaries** button opens one without a book.
 - **How things look is up to you.** The light, the paper, the bindings, your own
   shelves and your place in each book stay in your browser. They don't follow you
   to another one.
@@ -300,3 +304,16 @@ your backups have them too.
 - The login has only been tried with the fake Google, never with the real one.
 - A backup, made in the settings, does not hold the whole shelf. It holds only the books that
   you added, opened or wrote in.
+
+## Where the dictionaries come from
+
+The dictionaries are made by the author of the
+[first Folio](https://github.com/proclus381/folio) from Wiktionary, and may be
+shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The
+server downloads one from `proclus381.github.io` when someone adds it, and never
+from another place. It keeps them under `STORAGE_PATH`, in `dictionaries/`.
+
+The code in `app/engine/dict/` and `app/engine/lexicon*.ts` was carried over from
+that Folio, which has the
+[GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html).
+Whoever shares a Folio with this code in it has to follow that licence too.

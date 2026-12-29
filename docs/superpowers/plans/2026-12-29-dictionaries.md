@@ -32,7 +32,7 @@
 
 **Produces:** RPC `list_dictionaries` (`id, edition, state, fetched, size`) and `add_dictionary(id)`; `GET /dictionaries` (the list), `GET /dictionaries/:id/:edition/:part` (`words` or a volume's number).
 
-- [ ] Tests for adding, policies, size check, failure and retry, bad ids. See them fail, build, see them pass, commit.
+- [x] Tests for adding, policies, size check, failure and retry, bad ids. See them fail, build, see them pass, commit.
 
 ### Task 2: Reading a dictionary's files
 
@@ -40,7 +40,7 @@
 
 **Produces:** `Finder.find(text)`, `Finder.begin(text, many)`, `library.index/usable/part/suited/likely`, `Searcher`.
 
-- [ ] Tests: a word, an inflected form, a word that isn't there, the text of a page. Port, pass, commit.
+- [x] Tests: a word, an inflected form, a word that isn't there, the text of a page. Port, pass, commit.
 
 ### Task 3: The dictionary on the desk
 
@@ -48,14 +48,14 @@
 
 **Produces:** `Lexicon` with `lookUp`, `putAway`, `begins`, `suited`, and engine state for the page.
 
-- [ ] Port, type-check, look at it in a browser at desktop and phone size, commit.
+- [x] Port, type-check, look at it in a browser at desktop and phone size, commit.
 
 ### Task 4: The interface
 
 **Files:** `app/components/{dictionaries-panel,dictionary-choice,dictionary-bar}.tsx`, `picked-words.tsx`, `top-bar.tsx`, `events.ts`, `actions.ts`, `engine.css`; `test/e2e/dictionary_test.exs`.
 
-- [ ] Browser tests: look up from the book, look up in the dictionary, put away, type a word, search, add as a signed-in person, be refused signed out. Build, pass, commit.
+- [x] Browser tests: look up from the book, look up in the dictionary, put away, type a word, search, add as a signed-in person, be refused signed out. Build, pass, commit.
 
 ### Task 5: Docs and the last check
 
-- [ ] `README.md`, `DESIGN.md`, `docs/data-model.md`, licence notice. `mix precommit` and `mix test.e2e`.
+- [x] `README.md`, `DESIGN.md`, `docs/data-model.md`, licence notice. `mix precommit` and `mix test.e2e`.

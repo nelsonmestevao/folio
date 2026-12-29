@@ -6,10 +6,10 @@ What Folio keeps, where it keeps it, and who may do what with it.
 
 | Place | What is there |
 | --- | --- |
-| **Postgres** | Books, people, sessions, marks and bookmarks |
-| **The server's disk** (`STORAGE_PATH`) | The files of each book: PDF, cover, source text and line map |
-| **The browser's `localStorage`** | How things look, your shelves, and your place in each book |
-| **The browser's IndexedDB** | Notes that the server does not have yet, and pages that were drawn before |
+| **Postgres** | Books, people, sessions, marks and bookmarks, and which dictionaries the server has |
+| **The server's disk** (`STORAGE_PATH`) | The files of each book: PDF, cover, source text and line map. The files of each dictionary: its words and its volumes |
+| **The browser's `localStorage`** | How things look, your shelves, your place in each book, and which dictionaries you chose |
+| **The browser's IndexedDB** | Notes that the server does not have yet, pages that were drawn before, and the parts of dictionaries that you opened |
 
 What is in the browser stays in that browser. The server never sees it, except the
 notes that wait to be sent.
@@ -37,6 +37,7 @@ erDiagram
 | `Folio.Storage.Blob` | A file on the disk: its random name, size and checksum |
 | `Folio.Annotations.Mark` | All that one person drew and typed on one page of a book |
 | `Folio.Annotations.Bookmark` | A page that one person marked, with a name if they gave it one |
+| `Folio.Dictionaries.Dictionary` | A dictionary that the server has or is fetching, its edition, and how far it is |
 | `Folio.Accounts.User` | A person: email, name and picture, as Google gave them |
 | `Folio.Accounts.UserIdentity` | The Google account that belongs to a person |
 | `Folio.Accounts.Token` | A session, so that it can be ended |
@@ -52,6 +53,8 @@ Ash policies enforce this on the server. The page only hides what would be refus
 | Rename a book, or take it off the shelf | no | no | yes |
 | Read a book's old versions | no | no | yes |
 | Read and change marks and bookmarks | no | only their own | only their own |
+| Read a dictionary | yes | yes | yes |
+| Add a dictionary, for everyone | no | yes | yes |
 | Read a person's details | no | only their own | only their own |
 
 Someone with the password of `/sysadmin` sees books and people there, but no notes.
@@ -81,6 +84,12 @@ Someone who can read the database can read the notes too: they are not encrypted
   has to say `knows_lines` to change a page that has some, for the same reason.
 - **There is a limit to strokes:** 100 MB for each person in each book.
 - **A book's files never change,** so browsers may keep them for a year.
+- **A dictionary comes from one place only.** `Folio.Dictionaries.Listing` asks the
+  site of the dictionaries for its list, and only what is in there can be added. A job
+  (`Folio.Dictionaries.Fetch`) downloads the files and checks their size. After four
+  failed tries it is marked as failed, and somebody can add it again.
+- **An added dictionary stays.** It can't be removed in the interface, and a newer
+  edition isn't fetched.
 
 ## When a person has to go
 
