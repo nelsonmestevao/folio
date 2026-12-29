@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: ☁️ Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: 💧 Setup Elixir
         uses: marmelasoft/elixir-setup@v1
@@ -55,7 +55,7 @@ jobs:
 
       # The setup above only keeps the build for tests.
       - name: 🧊 Restore production build cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: _build/prod
           key: prod-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'mix.lock', 'config/config.exs', 'config/prod.exs') }}
@@ -88,7 +88,7 @@ jobs:
 
     steps:
       - name: ☁️ Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # The version in `config :bun`, which `mix bun` runs everywhere else.
       - name: 🥟 Setup Bun
@@ -99,7 +99,7 @@ jobs:
       # The format check sorts Tailwind classes against assets/css/app.css,
       # which resolves its imports from assets/node_modules, so install both.
       - name: 🧊 Restore node_modules cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             app/node_modules
@@ -157,13 +157,13 @@ jobs:
 
     steps:
       - name: ☁️ Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: 💧 Setup Elixir
         uses: marmelasoft/elixir-setup@v1
 
       - name: 🧊 Restore node_modules cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             assets/node_modules
@@ -181,7 +181,7 @@ jobs:
 
       # browsers.json pins the browser build, so the key changes only when it does.
       - name: 🧊 Restore Chromium cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-chromium
         with:
           path: ~/.cache/ms-playwright
