@@ -132,7 +132,10 @@ defmodule Folio.MixProject do
 
       # database
       {:ash_postgres, "~> 2.0"},
-      # Not on Hex yet, so pinned to one commit. Read the changes before moving it.
+      # Not on Hex yet, so pinned to one commit. The commits after it, up to
+      # ac216023 (December 2026), add columns, drop `service_opts`, which our
+      # rows use, and change the checksums. Move it in its own pull request, with
+      # its guide "Migrating to 1.0", or once there is a release on Hex.
       {:ash_storage,
        github: "ash-project/ash_storage", ref: "86887abaa1a1d86b14d67ad5cfde1e2f13ce5dd5"},
       {:ecto_sql, "~> 3.13"},
