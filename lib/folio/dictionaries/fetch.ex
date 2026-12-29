@@ -53,13 +53,14 @@ defmodule Folio.Dictionaries.Fetch do
       :ok
     else
       Process.put(:noted, 0)
+      Source.download(dictionary.entry, part, path, size, &note_step(dictionary, before, &1))
+    end
+  end
 
-      Source.download(dictionary.entry, part, path, size, fn came ->
-        if came - Process.get(:noted) >= @step do
-          Process.put(:noted, came)
-          note(dictionary, before + came)
-        end
-      end)
+  defp note_step(dictionary, before, came) do
+    if came - Process.get(:noted) >= @step do
+      Process.put(:noted, came)
+      note(dictionary, before + came)
     end
   end
 
